@@ -1,6 +1,8 @@
 # Release the mobile app
 
-Publishing a GitHub Release starts a production release (including a published prerelease). Draft releases and ordinary pushes do not deploy. The Release workflow checks out the release tag and runs [apps/mobile/.eas/workflows/deploy-production.yml](../apps/mobile/.eas/workflows/deploy-production.yml) for its exact commit SHA. Both native builds and over-the-air updates follow this release trigger. Manual workflow dispatch publishes store metadata only, without invoking EAS. After a successful release, metadata is published from the same release tag.
+Publishing a GitHub Release starts a production release (including a published prerelease). Draft releases and ordinary pushes do not start native builds or OTA updates. The Release workflow checks out the release tag and runs [apps/mobile/.eas/workflows/deploy-production.yml](../apps/mobile/.eas/workflows/deploy-production.yml) for its exact commit SHA. Both native builds and over-the-air updates follow this release trigger.
+
+The separate [Store metadata workflow](../.github/workflows/store-metadata.yml) runs on every push to `main`, or by manual dispatch using the selected ref. It publishes Android and iOS metadata directly through Fastlane on GitHub, independently of release success, without consuming EAS Workflow minutes or build quota. GitHub Actions usage still applies. iOS requires an editable matching App Store version; Google may automatically send listing changes for review. Publishing a GitHub Release does not separately trigger metadata publishing.
 
 The committed `version` in [apps/mobile/app.config.ts](../apps/mobile/app.config.ts) is the store version. `runtimeVersion` uses policy `appVersion`, so that same value is the runtime version. An over-the-air update applies only to binaries built with that version. Leave `version` unchanged when the update should reach those binaries. Raise `version` when the native project changes, so the new binaries have their own runtime version.
 
@@ -9,7 +11,7 @@ The fingerprint decides the release. `version`, `ios.buildNumber`, and `android.
 - A platform with a production build for its fingerprint: publish that platform's over-the-air update. Binaries built with the committed version receive it.
 - A platform with no production build for its fingerprint, including the first release: build and submit that platform. Today the first version is `1.0.0`.
 
-Android uploads a draft release on the Play production track (`releaseStatus: "draft"` in [apps/mobile/eas.json](../apps/mobile/eas.json)) until the Play Console app is fully set up. After that, switch `releaseStatus` to `completed` so later submits go live on production. iOS is uploaded to TestFlight. After an iOS submit, the workflow runs `eas metadata:push` from [apps/mobile/store.config.json](../apps/mobile/store.config.json) (Apple only). A person submits the iOS build for App Review. Pull requests, `staging`, and other branches do not release.
+Android uploads a draft release on the Play production track (`releaseStatus: "draft"` in [apps/mobile/eas.json](../apps/mobile/eas.json)) until the Play Console app is fully set up. After that, switch `releaseStatus` to `completed` so later submits go live on production. iOS is uploaded to TestFlight. Store metadata is managed by the separate Fastlane workflow. A person submits the iOS build for App Review. Pull requests and branch pushes do not trigger native releases.
 
 The store version and the runtime version are the committed `version`. EAS `autoIncrement` sets `ios.buildNumber` and `android.versionCode`. Those build numbers stay off the runtime version.
 

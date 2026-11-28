@@ -1,21 +1,23 @@
 # Store publishing
 
-EAS builds/submits binaries and publishes OTA updates. After the production EAS
-workflow succeeds, independent GitHub Actions matrix jobs publish Google Play
-and Apple metadata with Ruby 3.3.6 and Fastlane 2.242.0. Either store can fail
+EAS builds/submits binaries and publishes OTA updates on published GitHub Releases.
+The separate Store metadata workflow runs on every push to `main`, independently
+of EAS. GitHub Actions matrix jobs publish Google Play and Apple metadata with
+Ruby 3.3 and Fastlane 2.242.0. Either store can fail
 without cancelling the other. Directly running the EAS workflow does not publish
 store metadata.
 
-For metadata-only publishing, manually dispatch the GitHub **Release** workflow.
+For metadata-only publishing, manually dispatch the GitHub **Store metadata** workflow.
 Manual runs skip EAS entirely (no fingerprint, build, submission, or OTA update)
 and run both store metadata jobs using the selected ref:
 
 ```sh
-gh workflow run release.yml --ref main
+gh workflow run store-metadata.yml --ref main
 ```
 
 The usual credentials and iOS review-information validation still apply.
-Push-triggered runs continue to require a successful EAS release first.
+Push-triggered runs do not wait for an EAS release and consume no EAS Workflow
+minutes or build quota. GitHub Actions usage still applies.
 
 Neither lane uploads binaries, promotes tracks, submits an Apple review, or
 releases an app directly. Google metadata edits use the automatic review policy:
@@ -160,6 +162,5 @@ bundle exec fastlane android metadata
 bundle exec fastlane ios metadata
 ```
 
-Production publishing waits for the
-entire EAS workflow, so an EAS failure on either platform prevents both metadata
-jobs from starting.
+Metadata publishing is independent of EAS release success. The iOS version must
+still be editable; Google may automatically send listing changes for review.

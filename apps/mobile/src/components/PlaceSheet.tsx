@@ -102,8 +102,8 @@ export const PlaceSheet = ({
       const released = startHeight.value - event.translationY;
       if (
         !event.canceled &&
-        (released < heights.collapsed - 80 ||
-          (index === 0 && event.velocityY > 1100 && released < heights.collapsed + 24))
+        (released < heights.collapsed - 40 ||
+          (index === 0 && event.velocityY > 650 && released < heights.collapsed + 48))
       ) {
         height.value = withTiming(0, { duration: 180 }, (finished) => {
           if (finished) scheduleOnRN(onClose);
@@ -218,7 +218,9 @@ export const PlaceSheet = ({
                 <Text style={styles.roomBadgeText}>{roomType}</Text>
               </View>
             ) : (target.kind === "building" || target.kind === "floor") && subtitle ? (
-              <Text style={styles.buildingAlias}>{subtitle}</Text>
+              <View style={styles.roomBadge}>
+                <Text style={styles.roomBadgeText}>{subtitle}</Text>
+              </View>
             ) : null}
           </View>
 
@@ -397,14 +399,6 @@ const styles = StyleSheet.create({
     height: 38,
     justifyContent: "center",
     width: 38,
-  },
-  buildingAlias: {
-    color: theme.muted,
-    fontSize: 14,
-    minWidth: 38,
-    flexShrink: 0,
-    maxWidth: "35%",
-    textAlign: "right",
   },
   actions: {
     alignItems: "center",

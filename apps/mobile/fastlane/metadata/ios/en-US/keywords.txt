@@ -1,1 +1,1 @@
-CMU,campus,maps,navigation,ScottyLabs,floor plans
+Carnegie Mellon University,CMU,campus,maps,navigation,ScottyLabs,Pittsburgh,rooms,indoor,floor plans

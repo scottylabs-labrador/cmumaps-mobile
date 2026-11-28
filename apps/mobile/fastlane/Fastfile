@@ -97,7 +97,7 @@ platform :ios do
       force: true,
       run_precheck_before_submit: false,
       primary_category: "NAVIGATION",
-      secondary_category: "EDUCATION",
+      secondary_category: "UTILITIES",
       app_rating_config_path: File.join(fastlane_dir, "age_rating.json")
     )
   end

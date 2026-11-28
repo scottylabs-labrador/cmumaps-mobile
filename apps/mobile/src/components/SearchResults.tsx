@@ -1,5 +1,5 @@
 import { Building, DoorClosed, Layers, LocateFixed } from "lucide-react-native";
-import { Dimensions, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Dimensions, Pressable, ScrollView, Text, View } from "react-native";
 import { useSearch } from "@/api/client";
 
 import {
@@ -34,18 +34,25 @@ export const SearchResults = ({
   }
 
   return (
-    <View style={styles.dropdown}>
+    // The dropdown cap depends on the runtime window height.
+    <View
+      className="overflow-hidden rounded-[14px] bg-paper shadow-[0_4px_10px_#000000] [-rn-elevation:6] [-rn-shadow-opacity:0.14]"
+      style={{ maxHeight: MAX_DROPDOWN_HEIGHT }}
+    >
       <ScrollView
-        style={styles.scroll}
+        className="grow-0"
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.list}
+        contentContainerClassName="py-[4px]"
       >
         {showYourLocation ? (
-          <Pressable style={styles.row} onPress={() => onPickWaypoint("user")}>
-            <View style={styles.iconBox}>
+          <Pressable
+            className="flex-row items-center gap-[12px] border-b-hairline border-b-[#eeeeee] px-[16px] py-[13px]"
+            onPress={() => onPickWaypoint("user")}
+          >
+            <View className="h-[22px] w-[22px] items-center justify-center">
               <LocateFixed strokeWidth={2} size={19} color={theme.brand} />
             </View>
-            <Text style={[styles.title, styles.locationText]} numberOfLines={1}>
+            <Text className="text-[15px] font-semibold text-brand" numberOfLines={1}>
               Your Location
             </Text>
           </Pressable>
@@ -54,7 +61,7 @@ export const SearchResults = ({
           ? results.data?.map((result) => (
               <Pressable
                 key={`${result.type}-${result.id}`}
-                style={styles.row}
+                className="flex-row items-center gap-[12px] border-b-hairline border-b-[#eeeeee] px-[16px] py-[13px]"
                 onPress={() => {
                   const target = targetFromSearchDocument(result);
                   if (!target) {
@@ -70,7 +77,7 @@ export const SearchResults = ({
                   onSelectTarget(target);
                 }}
               >
-                <View style={styles.iconBox}>
+                <View className="h-[22px] w-[22px] items-center justify-center">
                   {result.type === "building" ? (
                     <Building strokeWidth={1.8} size={18} color={theme.muted} />
                   ) : result.type === "floor" ? (
@@ -79,11 +86,11 @@ export const SearchResults = ({
                     <DoorClosed strokeWidth={1.8} size={18} color={theme.muted} />
                   )}
                 </View>
-                <View style={styles.rowText}>
-                  <Text style={styles.title} numberOfLines={1}>
+                <View className="flex-1 gap-[2px]">
+                  <Text className="text-[15px] font-medium text-ink" numberOfLines={1}>
                     {result.fullNameWithSpace}
                   </Text>
-                  <Text style={styles.meta} numberOfLines={1}>
+                  <Text className="text-[12px] capitalize text-muted" numberOfLines={1}>
                     {result.type === "building" ? result.id : result.type}
                   </Text>
                 </View>
@@ -91,73 +98,16 @@ export const SearchResults = ({
             ))
           : null}
         {trimmed && results.isError ? (
-          <View style={styles.statusRow}>
-            <Text style={styles.meta}>Search is unavailable.</Text>
+          <View className="px-[16px] py-[14px]">
+            <Text className="text-[12px] capitalize text-muted">Search is unavailable.</Text>
           </View>
         ) : null}
         {trimmed && results.isSuccess && (results.data?.length ?? 0) === 0 ? (
-          <View style={styles.statusRow}>
-            <Text style={styles.meta}>No places match that search.</Text>
+          <View className="px-[16px] py-[14px]">
+            <Text className="text-[12px] capitalize text-muted">No places match that search.</Text>
           </View>
         ) : null}
       </ScrollView>
     </View>
   );
 };
-
-const styles = StyleSheet.create({
-  dropdown: {
-    backgroundColor: theme.paper,
-    borderRadius: 14,
-    maxHeight: MAX_DROPDOWN_HEIGHT,
-    overflow: "hidden",
-    shadowColor: theme.shadow,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.14,
-    shadowRadius: 10,
-    elevation: 6,
-  },
-  scroll: {
-    flexGrow: 0,
-  },
-  list: {
-    paddingVertical: 4,
-  },
-  row: {
-    alignItems: "center",
-    borderBottomColor: "#eeeeee",
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    flexDirection: "row",
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 13,
-  },
-  iconBox: {
-    alignItems: "center",
-    height: 22,
-    justifyContent: "center",
-    width: 22,
-  },
-  rowText: {
-    flex: 1,
-    gap: 2,
-  },
-  title: {
-    color: theme.ink,
-    fontSize: 15,
-    fontWeight: "500",
-  },
-  locationText: {
-    color: theme.brand,
-    fontWeight: "600",
-  },
-  meta: {
-    color: theme.muted,
-    fontSize: 12,
-    textTransform: "capitalize",
-  },
-  statusRow: {
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-  },
-});

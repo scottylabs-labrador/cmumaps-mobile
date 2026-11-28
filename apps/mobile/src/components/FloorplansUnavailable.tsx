@@ -1,67 +1,28 @@
 import { FileX } from "lucide-react-native";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import type { Region } from "react-native-maps";
-import { theme } from "@/theme";
 
 export const FloorplansUnavailable = ({ region }: { region: Region | null }) => {
   const [tooltipRegion, setTooltipRegion] = useState<Region | null>(null);
   const expanded = region !== null && tooltipRegion === region;
 
   return (
-    <View style={styles.row}>
+    <View className="left-[-25px] flex-row items-center gap-[10px]">
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Floorplans Unavailable"
         accessibilityState={{ expanded }}
         onPress={() => setTooltipRegion(expanded ? null : region)}
-        style={styles.button}
+        className="h-[46px] w-[46px] items-center justify-center rounded-[23px] bg-[#FEF3C7] shadow-[0_4px_8px_#000000] [-rn-shadow-opacity:0.2] [-rn-elevation:6]"
       >
         <FileX size={24} color="#92400E" strokeWidth={1.9} />
       </Pressable>
       {expanded ? (
-        <View style={styles.tooltip}>
-          <Text style={styles.label}>Floorplans Unavailable</Text>
+        <View className="rounded-[10px] bg-[#FEF3C7] px-[12px] py-[10px] shadow-[0_4px_8px_#000000] [-rn-shadow-opacity:0.12] [-rn-elevation:6]">
+          <Text className="text-[14px] font-semibold text-[#92400E]">Floorplans Unavailable</Text>
         </View>
       ) : null}
     </View>
   );
 };
-
-const styles = StyleSheet.create({
-  row: {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: 10,
-    left: -25,
-  },
-  button: {
-    alignItems: "center",
-    backgroundColor: "#FEF3C7",
-    borderRadius: 23,
-    height: 46,
-    justifyContent: "center",
-    width: 46,
-    shadowColor: theme.shadow,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 6,
-  },
-  tooltip: {
-    backgroundColor: "#FEF3C7",
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    shadowColor: theme.shadow,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    elevation: 6,
-  },
-  label: {
-    color: "#92400E",
-    fontSize: 14,
-    fontWeight: "600",
-  },
-});

@@ -1,6 +1,6 @@
 import * as Haptics from "expo-haptics";
 import { useEffect, useMemo, useRef } from "react";
-import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, PanResponder, Pressable, Text, View } from "react-native";
 
 interface Props {
   floors: string[];
@@ -8,10 +8,6 @@ interface Props {
   onSelect: (floor: string) => void;
 }
 
-const WHEEL_SIZE = 208;
-const ACTIVE_SIZE = 46;
-const CENTER_LEFT = 156;
-const CENTER_TOP = 81;
 const STEP_PX = 58;
 const ARC_RADIUS = 76;
 const ANGLE_STEP = (50 * Math.PI) / 180;
@@ -121,8 +117,11 @@ export const FloorSwitcher = ({ floors, current, onSelect }: Props) => {
   }
 
   return (
-    <View style={styles.shadowWrap} {...pan.panHandlers}>
-      <View style={styles.wheel}>
+    <View
+      className="h-[208px] w-[208px] rounded-[104px] shadow-[0_4px_8px_#000000] [-rn-shadow-opacity:0.2] [-rn-elevation:6]"
+      {...pan.panHandlers}
+    >
+      <View className="h-[208px] w-[208px] overflow-hidden rounded-[104px] bg-white">
         {floors.map((floor, floorIndex) => {
           const inputRange = DELTAS.map((delta) => floorIndex - delta);
           const translateX = progress.interpolate({
@@ -148,16 +147,15 @@ export const FloorSwitcher = ({ floors, current, onSelect }: Props) => {
           const selected = floor === current;
           const visible = Math.abs(floorIndex - index) <= 2;
 
+          // Native-driver interpolation values cannot be represented by static classes.
           return (
             <Animated.View
               key={floor}
-              style={[
-                styles.item,
-                {
-                  opacity,
-                  transform: [{ translateX }, { translateY }, { scale }],
-                },
-              ]}
+              className="absolute left-[156px] top-[81px] h-[46px] w-[46px]"
+              style={{
+                opacity,
+                transform: [{ translateX }, { translateY }, { scale }],
+              }}
               pointerEvents={visible ? "box-none" : "none"}
             >
               <Pressable
@@ -170,10 +168,10 @@ export const FloorSwitcher = ({ floors, current, onSelect }: Props) => {
                   }
                   onSelect(floor);
                 }}
-                style={[styles.floor, selected ? styles.floorOn : null]}
+                className={`h-[46px] w-[46px] items-center justify-center rounded-[23px] px-[4px] ${selected ? "bg-brand" : "bg-brandLight"}`}
               >
                 <Text
-                  style={[styles.text, selected ? styles.textOn : null]}
+                  className={`font-semibold text-white ${selected ? "text-[20px]" : "text-[16px]"}`}
                   numberOfLines={1}
                   adjustsFontSizeToFit
                 >
@@ -187,52 +185,3 @@ export const FloorSwitcher = ({ floors, current, onSelect }: Props) => {
     </View>
   );
 };
-
-const styles = StyleSheet.create({
-  shadowWrap: {
-    borderRadius: WHEEL_SIZE / 2,
-    height: WHEEL_SIZE,
-    shadowColor: "#000000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    width: WHEEL_SIZE,
-    elevation: 6,
-  },
-  wheel: {
-    backgroundColor: "#ffffff",
-    borderRadius: WHEEL_SIZE / 2,
-    height: WHEEL_SIZE,
-    overflow: "hidden",
-    width: WHEEL_SIZE,
-  },
-  item: {
-    height: ACTIVE_SIZE,
-    left: CENTER_LEFT,
-    position: "absolute",
-    top: CENTER_TOP,
-    width: ACTIVE_SIZE,
-  },
-  floor: {
-    alignItems: "center",
-    backgroundColor: "#8ACBE8",
-    borderRadius: ACTIVE_SIZE / 2,
-    height: ACTIVE_SIZE,
-    justifyContent: "center",
-    paddingHorizontal: 4,
-    width: ACTIVE_SIZE,
-  },
-  floorOn: {
-    backgroundColor: "#0E96D1",
-  },
-  text: {
-    color: "#ffffff",
-    fontSize: 16,
-    fontWeight: "600",
-  },
-  textOn: {
-    color: "#ffffff",
-    fontSize: 20,
-    fontWeight: "600",
-  },
-});

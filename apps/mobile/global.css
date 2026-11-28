@@ -1,0 +1,17 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Preserve the original native shadow; preset shadows normalize opacity. */
+@layer utilities {
+  .shadow-map-search {
+    -rn-shadow-color: #000000;
+    @rn-move -rn-shadow-offset-width \&shadow-offset\.width;
+    -rn-shadow-offset-width: 0px;
+    @rn-move -rn-shadow-offset-height \&shadow-offset\.height;
+    -rn-shadow-offset-height: 4px;
+    -rn-shadow-opacity: 0.12;
+    -rn-shadow-radius: 8px;
+    -rn-elevation: 4;
+  }
+}

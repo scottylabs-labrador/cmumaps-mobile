@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { router, useGlobalSearchParams, usePathname } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { authClient } from "@/auth/client";
 import { subscribeSession } from "@/auth/sessionEvents";
 import { sessionScreen, signInReturnPath } from "@/auth/sessionPolicy";
@@ -79,17 +79,19 @@ export const SessionGate = () => {
   });
   if (clearing || screen === "loading") {
     return (
-      <View style={styles.center}>
+      <View className="flex-1 items-center justify-center gap-[16px] bg-paper p-[28px]">
         <ActivityIndicator accessibilityLabel="Restoring session" color={theme.brand} />
       </View>
     );
   }
   if (screen === "retry") {
     return (
-      <View style={styles.center}>
-        <Text style={styles.text}>Unable to restore your session. Check your connection.</Text>
+      <View className="flex-1 items-center justify-center gap-[16px] bg-paper p-[28px]">
+        <Text className="text-center text-ink">
+          Unable to restore your session. Check your connection.
+        </Text>
         <Pressable accessibilityRole="button" onPress={() => void session.refetch()}>
-          <Text style={styles.retry}>Retry</Text>
+          <Text className="p-[16px] text-brand">Retry</Text>
         </Pressable>
       </View>
     );
@@ -97,16 +99,3 @@ export const SessionGate = () => {
   if (screen === "map") return <MapScreen />;
   return <WelcomeScreen returnPath={returnPath} onAuthenticated={authenticated} />;
 };
-
-const styles = StyleSheet.create({
-  center: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 28,
-    gap: 16,
-    backgroundColor: theme.paper,
-  },
-  text: { color: theme.ink, textAlign: "center" },
-  retry: { color: theme.brand, padding: 16 },
-});

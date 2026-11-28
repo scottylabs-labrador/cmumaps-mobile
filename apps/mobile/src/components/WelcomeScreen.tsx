@@ -8,7 +8,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   TextInput,
   View,
@@ -62,22 +61,28 @@ export const WelcomeScreen = ({
   };
 
   return (
-    <SafeAreaView style={styles.fill}>
+    <SafeAreaView className="flex-1 bg-paper">
       <KeyboardAvoidingView
-        style={styles.fill}
+        className="flex-1 bg-paper"
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-          <View style={styles.card}>
-            <View style={styles.heading}>
-              <Image source={require("../../assets/icon.png")} style={styles.icon} />
-              <Text style={styles.title}>CMU Maps</Text>
+        <ScrollView
+          contentContainerClassName="grow items-center justify-center p-[28px]"
+          keyboardShouldPersistTaps="handled"
+        >
+          <View className="w-full max-w-[400px] gap-[16px]">
+            <View className="mb-[8px] flex-row items-center gap-[14px]">
+              <Image
+                source={require("../../assets/icon.png")}
+                className="h-[64px] w-[64px] rounded-[14px]"
+              />
+              <Text className="text-[32px] font-bold text-ink">CMU Maps</Text>
             </View>
-            <Text style={styles.body}>
+            <Text className="text-[16px] leading-[24px] text-muted">
               CMU Maps is built with ❤ by{" "}
               <Text
                 accessibilityRole="link"
-                style={styles.link}
+                className="text-brand underline"
                 onPress={() => {
                   WebBrowser.openBrowserAsync("https://www.scottylabs.org/").catch(() =>
                     setError("Unable to open the ScottyLabs website."),
@@ -91,20 +96,20 @@ export const WelcomeScreen = ({
             <Pressable
               accessibilityRole="button"
               disabled={busy}
-              style={styles.primary}
+              className="items-center rounded-[14px] bg-brand p-[16px]"
               onPress={() => void submit(false)}
             >
-              <Text style={styles.primaryText}>Sign in with CMU</Text>
+              <Text className="text-[16px] font-semibold text-paper">Sign in with CMU</Text>
             </Pressable>
             {capability.data?.passwordSignInEnabled && (
               <>
                 <Pressable
                   accessibilityRole="button"
                   disabled={busy}
-                  style={styles.primary}
+                  className="items-center rounded-[14px] bg-brand p-[16px]"
                   onPress={() => setPasswordOpen(!passwordOpen)}
                 >
-                  <Text style={styles.primaryText}>App Review Sign-In</Text>
+                  <Text className="text-[16px] font-semibold text-paper">App Review Sign-In</Text>
                 </Pressable>
                 {passwordOpen && (
                   <>
@@ -117,7 +122,7 @@ export const WelcomeScreen = ({
                       value={password}
                       onChangeText={setPassword}
                       editable={!busy}
-                      style={styles.input}
+                      className="rounded-[12px] border-[1px] border-line p-[14px] text-ink"
                       onSubmitEditing={() => {
                         if (password && !busy) void submit(true);
                       }}
@@ -125,10 +130,10 @@ export const WelcomeScreen = ({
                     <Pressable
                       accessibilityRole="button"
                       disabled={busy || !password}
-                      style={styles.primary}
+                      className="items-center rounded-[14px] bg-brand p-[16px]"
                       onPress={() => void submit(true)}
                     >
-                      <Text style={styles.primaryText}>Sign in</Text>
+                      <Text className="text-[16px] font-semibold text-paper">Sign in</Text>
                     </Pressable>
                   </>
                 )}
@@ -136,12 +141,14 @@ export const WelcomeScreen = ({
             )}
             {capability.isError && (
               <Pressable accessibilityRole="button" onPress={() => void capability.refetch()}>
-                <Text style={styles.body}>Unable to load review sign-in. Tap to retry.</Text>
+                <Text className="text-[16px] leading-[24px] text-muted">
+                  Unable to load review sign-in. Tap to retry.
+                </Text>
               </Pressable>
             )}
             {busy && <ActivityIndicator accessibilityLabel="Signing in" color={theme.brand} />}
             {error && (
-              <Text accessibilityRole="alert" style={styles.error}>
+              <Text accessibilityRole="alert" className="text-[14px] leading-[20px] text-danger">
                 {error}
               </Text>
             )}
@@ -151,25 +158,3 @@ export const WelcomeScreen = ({
     </SafeAreaView>
   );
 };
-
-const styles = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: theme.paper },
-  container: { flexGrow: 1, justifyContent: "center", alignItems: "center", padding: 28 },
-  card: { width: "100%", maxWidth: 400, gap: 16 },
-  heading: { flexDirection: "row", alignItems: "center", gap: 14, marginBottom: 8 },
-  icon: { width: 64, height: 64, borderRadius: 14 },
-  title: { color: theme.ink, fontSize: 32, fontWeight: "700" },
-  body: { color: theme.muted, fontSize: 16, lineHeight: 24 },
-  prompt: { color: theme.ink, fontSize: 17, marginTop: 8 },
-  link: { color: theme.brand, textDecorationLine: "underline" },
-  primary: { backgroundColor: theme.brand, padding: 16, borderRadius: 14, alignItems: "center" },
-  primaryText: { color: theme.paper, fontSize: 16, fontWeight: "600" },
-  input: {
-    borderWidth: 1,
-    borderColor: theme.line,
-    borderRadius: 12,
-    padding: 14,
-    color: theme.ink,
-  },
-  error: { color: theme.danger, fontSize: 14, lineHeight: 20 },
-});

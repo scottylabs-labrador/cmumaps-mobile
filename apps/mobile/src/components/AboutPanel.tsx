@@ -1,8 +1,7 @@
 import * as WebBrowser from "expo-web-browser";
-import { Animated, Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Image, Pressable, Text, View } from "react-native";
 import { aboutDescription, credits, privacyPolicyUrl } from "@/content/about";
 import { useSwipeToDismiss } from "@/hooks/useSwipeToDismiss";
-import { theme } from "@/theme";
 
 interface Props {
   visible: boolean;
@@ -18,43 +17,53 @@ export const AboutPanel = ({ visible, onClose, onReport }: Props) => {
   }
 
   return (
-    <Animated.View {...panHandlers} style={[styles.sheet, { transform: [{ translateY: dragY }] }]}>
-      <View style={styles.handle} accessibilityRole="adjustable">
-        <View style={styles.grabber} />
+    // The swipe translation is driven by Animated at runtime.
+    <Animated.View
+      {...panHandlers}
+      className="rounded-t-[20px] bg-paper pb-[28px]"
+      style={{ transform: [{ translateY: dragY }] }}
+    >
+      <View className="items-center py-[10px]" accessibilityRole="adjustable">
+        <View className="h-[4px] w-[48px] rounded-[4px] bg-line" />
       </View>
-      <View style={styles.content}>
-        <Image source={require("../../assets/icon.png")} style={styles.icon} />
-        <Text style={styles.title}>About CMU Maps</Text>
-        <Text style={styles.body}>{aboutDescription}</Text>
+      <View className="items-center px-[24px] pb-[8px]">
+        <Image
+          source={require("../../assets/icon.png")}
+          className="mb-[12px] h-[72px] w-[72px] rounded-[16px]"
+        />
+        <Text className="mb-[8px] text-[22px] font-bold text-ink">About CMU Maps</Text>
+        <Text className="text-center leading-[22px] text-muted">{aboutDescription}</Text>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Report a problem"
           onPress={onReport}
-          style={styles.hint}
+          className="mt-[12px] min-h-[44px] justify-center rounded-[10px] bg-canvas px-[14px] py-[10px]"
         >
-          <Text style={[styles.body, styles.hintText]}>Shake your device to report a problem.</Text>
+          <Text className="text-center text-[13px] font-medium leading-[22px] text-brandDark">
+            Shake your device to report a problem.
+          </Text>
         </Pressable>
         <Pressable
           onPress={() => {
             WebBrowser.openBrowserAsync(privacyPolicyUrl).catch(() => undefined);
           }}
-          style={styles.linkRow}
+          className="mt-[16px] py-[8px]"
         >
-          <Text style={[styles.link, styles.privacyLink]}>Privacy Policy</Text>
+          <Text className="font-bold text-greenDark underline">Privacy Policy</Text>
         </Pressable>
-        <Text style={styles.section}>Credits</Text>
-        <Text style={styles.body}>
-          <Text style={styles.role}>Developer:</Text> {credits.developer}
+        <Text className="mb-[6px] mt-[20px] text-[16px] font-bold text-ink">Credits</Text>
+        <Text className="text-center leading-[22px] text-muted">
+          <Text className="font-bold">Developer:</Text> {credits.developer}
         </Text>
-        <Text style={styles.body}>
-          <Text style={styles.role}>Designer:</Text> {credits.designer}
+        <Text className="text-center leading-[22px] text-muted">
+          <Text className="font-bold">Designer:</Text> {credits.designer}
         </Text>
-        <Text style={[styles.body, styles.thanks]}>
-          <Text style={styles.role}>Special Thanks</Text>
+        <Text className="mt-[8px] text-center leading-[22px] text-muted">
+          <Text className="font-bold">Special Thanks</Text>
           {" to the "}
           <Text
             accessibilityRole="link"
-            style={styles.link}
+            className="text-greenDark underline"
             onPress={() => {
               WebBrowser.openBrowserAsync("https://cmumaps.com").catch(() => undefined);
             }}
@@ -64,7 +73,7 @@ export const AboutPanel = ({ visible, onClose, onReport }: Props) => {
           {" and "}
           <Text
             accessibilityRole="link"
-            style={styles.link}
+            className="text-greenDark underline"
             onPress={() => {
               WebBrowser.openBrowserAsync(
                 "https://www.cmu.edu/enterprise-space/esim/index.html",
@@ -79,82 +88,3 @@ export const AboutPanel = ({ visible, onClose, onReport }: Props) => {
     </Animated.View>
   );
 };
-
-const styles = StyleSheet.create({
-  sheet: {
-    backgroundColor: theme.paper,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    paddingBottom: 28,
-  },
-  handle: {
-    alignItems: "center",
-    paddingVertical: 10,
-  },
-  grabber: {
-    backgroundColor: theme.line,
-    borderRadius: 4,
-    height: 4,
-    width: 48,
-  },
-  content: {
-    alignItems: "center",
-    paddingBottom: 8,
-    paddingHorizontal: 24,
-  },
-  icon: {
-    borderRadius: 16,
-    height: 72,
-    marginBottom: 12,
-    width: 72,
-  },
-  title: {
-    color: theme.ink,
-    fontSize: 22,
-    fontWeight: "700",
-    marginBottom: 8,
-  },
-  body: {
-    color: theme.muted,
-    lineHeight: 22,
-    textAlign: "center",
-  },
-  hint: {
-    marginTop: 12,
-    backgroundColor: theme.canvas,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    minHeight: 44,
-    justifyContent: "center",
-  },
-  hintText: {
-    color: theme.brandDark,
-    fontSize: 13,
-    fontWeight: "500",
-  },
-  linkRow: {
-    marginTop: 16,
-    paddingVertical: 8,
-  },
-  link: {
-    color: theme.greenDark,
-    textDecorationLine: "underline",
-  },
-  privacyLink: {
-    fontWeight: "700",
-  },
-  section: {
-    color: theme.ink,
-    fontSize: 16,
-    fontWeight: "700",
-    marginBottom: 6,
-    marginTop: 20,
-  },
-  thanks: {
-    marginTop: 8,
-  },
-  role: {
-    fontWeight: "700",
-  },
-});

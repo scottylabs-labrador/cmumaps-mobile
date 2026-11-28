@@ -1,13 +1,17 @@
 import type { Buildings, GeoCoordinate, GeoRooms, Pois } from "@cmumaps/common";
 import { getRoomTypeDetails } from "@cmumaps/common";
 import { useEffect, useRef, useState } from "react";
-import { Dimensions, Platform, StyleSheet, Text, View } from "react-native";
+import { Dimensions, Platform, Text, View } from "react-native";
+import { cssInterop } from "nativewind";
 import MapView, { Marker, Polygon, Polyline, type Region } from "react-native-maps";
 import { useUserHeading } from "@/hooks/useUserHeading";
 import { cameraForRegion, isInPolygon } from "@/lib/geometry";
 import type { VisibleRoomLabel } from "@/lib/mapSession";
 import { headingArrow, headingArrowRadius } from "@/lib/userHeading";
 import { theme } from "@/theme";
+
+// MapView is a native third-party component, so explicitly map className to style.
+cssInterop(MapView, { className: "style" });
 
 interface CameraTarget {
   latitude: number;
@@ -143,7 +147,7 @@ export const CampusMap = ({
   return (
     <MapView
       ref={mapRef}
-      style={StyleSheet.absoluteFill}
+      className="absolute inset-0"
       initialRegion={initialRegion}
       cameraZoomRange={cameraZoomRange}
       maxZoomLevel={Platform.OS === "ios" ? iosMaxZoomLevel : undefined}
@@ -246,15 +250,18 @@ export const CampusMap = ({
                 }}
                 tracksViewChanges={false}
               >
-                <View style={styles.roomLabel}>
+                <View className="items-center max-w-[76px] px-[2px]">
                   <Text
-                    style={[styles.roomLabelNumber, selected ? styles.roomLabelSelected : null]}
+                    className={`text-[11px] tracking-[0.1px] text-center [text-shadow:0_0_3px_rgba(255,255,255,0.95)] ${selected ? "text-[#9a3412] font-bold" : "text-ink font-semibold"}`}
                     numberOfLines={1}
                   >
                     {label.roomName}
                   </Text>
                   {label.alias ? (
-                    <Text style={styles.roomLabelAlias} numberOfLines={2}>
+                    <Text
+                      className="text-[#334155] text-[9.5px] italic leading-[11px] text-center [text-shadow:0_0_3px_rgba(255,255,255,0.95)]"
+                      numberOfLines={2}
+                    >
                       {label.alias}
                     </Text>
                   ) : null}
@@ -281,8 +288,12 @@ export const CampusMap = ({
                 }}
                 tracksViewChanges={false}
               >
-                <View style={styles.roundel}>
-                  <Text style={styles.roundelText} numberOfLines={1} adjustsFontSizeToFit>
+                <View className="items-center bg-[#525C68] border-white rounded-[15px] border-[1.5px] h-[30px] w-[30px] justify-center px-[2px]">
+                  <Text
+                    className="text-white text-[9.5px] font-bold tracking-[-0.3px]"
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                  >
                     {code}
                   </Text>
                 </View>
@@ -329,52 +340,3 @@ export const CampusMap = ({
     </MapView>
   );
 };
-
-const styles = StyleSheet.create({
-  roundel: {
-    alignItems: "center",
-    backgroundColor: "#525C68",
-    borderColor: "#ffffff",
-    borderRadius: 15,
-    borderWidth: 1.5,
-    height: 30,
-    justifyContent: "center",
-    paddingHorizontal: 2,
-    width: 30,
-  },
-  roundelText: {
-    color: "#ffffff",
-    fontSize: 9.5,
-    fontWeight: "700",
-    letterSpacing: -0.3,
-  },
-  roomLabel: {
-    alignItems: "center",
-    maxWidth: 76,
-    paddingHorizontal: 2,
-  },
-  roomLabelNumber: {
-    color: theme.ink,
-    fontSize: 11,
-    fontWeight: "600",
-    letterSpacing: 0.1,
-    textAlign: "center",
-    textShadowColor: "rgba(255, 255, 255, 0.95)",
-    textShadowOffset: { width: 0, height: 0 },
-    textShadowRadius: 3,
-  },
-  roomLabelSelected: {
-    color: "#9a3412",
-    fontWeight: "700",
-  },
-  roomLabelAlias: {
-    color: "#334155",
-    fontSize: 9.5,
-    fontStyle: "italic",
-    lineHeight: 11,
-    textAlign: "center",
-    textShadowColor: "rgba(255, 255, 255, 0.95)",
-    textShadowOffset: { width: 0, height: 0 },
-    textShadowRadius: 3,
-  },
-});

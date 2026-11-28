@@ -12,15 +12,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
-import {
-  Image,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-} from "react-native";
+import { Image, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { locationImage } from "@/lib/locationImage";
@@ -127,6 +119,7 @@ export const PlaceSheet = ({
       scheduleOnRN(onChange, states[nearest]!);
     },
   });
+  // UI-thread animation values and safe-area measurements remain runtime styles.
   const sheetStyle = useAnimatedStyle(() => ({
     height: height.value,
   }));
@@ -159,17 +152,17 @@ export const PlaceSheet = ({
   // Keep the component identity stable across settled state updates so React
   // never unmounts the handle at the end of a drag.
   const renderHandle = () => (
-    <View style={styles.handleAnchor}>
+    <View className="z-[1] h-0">
       <Pressable
         onPress={() => {
           onChange(states[(index + 1) % 3]!);
         }}
-        style={styles.persistentHandle}
+        className="absolute left-0 right-0 top-0 items-center pb-[18px] pt-[10px]"
         accessibilityRole="button"
         accessibilityLabel="Resize place card"
         accessibilityHint="Tap to cycle card sizes, or drag up or down"
       >
-        <Animated.View style={[styles.grabber, grabberStyle]} />
+        <Animated.View className="h-[5px] w-[50px] rounded-[3px]" style={grabberStyle} />
       </Pressable>
     </View>
   );
@@ -188,24 +181,27 @@ export const PlaceSheet = ({
     return (
       <View>
         {showHero && photo ? (
-          <Animated.View style={[styles.heroWrap, !measuring ? heroStyle : null]}>
-            <Image source={photo} style={styles.hero} resizeMode="cover" />
+          <Animated.View
+            className="relative h-[184px] w-full overflow-hidden"
+            style={!measuring ? heroStyle : undefined}
+          >
+            <Image source={photo} className="h-full w-full" resizeMode="cover" />
           </Animated.View>
         ) : null}
-        {!photo ? <View style={styles.handleSpacer} /> : null}
+        {!photo ? <View className="h-[21px]" /> : null}
 
         <View
-          style={[
-            styles.body,
-            photo ? styles.bodyWithHero : null,
-            { paddingBottom: Math.max(28, insets.bottom + 12) },
-          ]}
+          className={`px-[18px] ${photo ? "pt-[24px]" : "pt-[6px]"}`}
+          style={{ paddingBottom: Math.max(28, insets.bottom + 12) }}
         >
-          <View style={styles.titleRow}>
-            <Text style={styles.title} numberOfLines={2}>
+          <View className="flex-row items-center gap-[12px]">
+            <Text
+              className="flex-1 text-[22px] font-semibold leading-[28px] text-ink"
+              numberOfLines={2}
+            >
               {roomPrefix ? (
                 <>
-                  <Text style={styles.roomCodeUnderline}>{roomPrefix}</Text>
+                  <Text className="underline">{roomPrefix}</Text>
                   {title.slice(roomPrefix.length)}
                 </>
               ) : (
@@ -213,23 +209,30 @@ export const PlaceSheet = ({
               )}
             </Text>
             {target.kind === "room" && roomType ? (
-              <View style={styles.roomBadge}>
+              <View className="max-w-[45%] flex-row items-center gap-[5px] rounded-[4px] border border-line px-[8px] py-[4px]">
                 <DoorClosed strokeWidth={1.8} size={15} color={theme.brandDark} />
-                <Text style={styles.roomBadgeText}>{roomType}</Text>
+                <Text className="text-[13px] font-medium text-brandDark">{roomType}</Text>
               </View>
             ) : (target.kind === "building" || target.kind === "floor") && subtitle ? (
-              <View style={styles.roomBadge}>
-                <Text style={styles.roomBadgeText}>{subtitle}</Text>
+              <View className="max-w-[45%] flex-row items-center gap-[5px] rounded-[4px] border border-line px-[8px] py-[4px]">
+                <Text className="text-[13px] font-medium text-brandDark">{subtitle}</Text>
               </View>
             ) : null}
           </View>
 
-          <View style={styles.actions}>
-            <Pressable style={styles.primary} onPress={onDirections}>
+          <View className="mt-[14px] flex-row items-center justify-between">
+            <Pressable
+              className="flex-row items-center gap-[8px] rounded-[100px] bg-green px-[16px] py-[10px]"
+              onPress={onDirections}
+            >
               <ArrowRight strokeWidth={2.2} size={18} color="#ffffff" />
-              <Text style={styles.primaryText}>Directions</Text>
+              <Text className="text-[15px] font-semibold text-white">Directions</Text>
             </Pressable>
-            <Pressable accessibilityLabel="Share" onPress={onShare} style={styles.shareIcon}>
+            <Pressable
+              accessibilityLabel="Share"
+              onPress={onShare}
+              className="h-[38px] w-[38px] items-center justify-center rounded-[19px] bg-canvas"
+            >
               <Share strokeWidth={1.9} size={19} color={theme.ink} />
             </Pressable>
           </View>
@@ -239,15 +242,18 @@ export const PlaceSheet = ({
   };
 
   return (
-    <View style={styles.container} pointerEvents="box-none">
+    <View className="flex-1" pointerEvents="box-none">
       <GestureDetector gesture={pan}>
-        <Animated.View style={[styles.inlineSheet, styles.shadowWrap, styles.sheet, sheetStyle]}>
+        <Animated.View
+          className="absolute bottom-0 left-0 right-0 overflow-hidden rounded-t-[14px] bg-paper shadow-[0_-2px_10px_#000000] [-rn-shadow-opacity:0.14] [-rn-elevation:8]"
+          style={sheetStyle}
+        >
           {renderHandle()}
           <ScrollView bounces={false} scrollEnabled={sheet === "expanded"}>
             {content(sheet)}
             {sheet === "expanded" ? (
-              <View style={styles.placeholder}>
-                <Text style={styles.placeholderText}>
+              <View className="min-h-[180px] items-center justify-center border-t border-line p-[28px]">
+                <Text className="text-[16px] italic text-muted">
                   More information coming after Winter Break 2026...
                 </Text>
               </View>
@@ -261,7 +267,7 @@ export const PlaceSheet = ({
           pointerEvents="none"
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
-          style={styles.measure}
+          className="absolute left-0 right-0 -z-[1] opacity-0"
           onLayout={({ nativeEvent }) => {
             const next = Math.ceil(nativeEvent.layout.height);
             setMeasured((current) =>
@@ -275,149 +281,3 @@ export const PlaceSheet = ({
     </View>
   );
 };
-
-const styles = StyleSheet.create({
-  inlineSheet: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-  },
-  container: {
-    flex: 1,
-  },
-  shadowWrap: {
-    borderTopLeftRadius: 14,
-    borderTopRightRadius: 14,
-    shadowColor: theme.shadow,
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.14,
-    shadowRadius: 10,
-    elevation: 8,
-  },
-  sheet: {
-    backgroundColor: theme.paper,
-    borderTopLeftRadius: 14,
-    borderTopRightRadius: 14,
-    overflow: "hidden",
-  },
-  measure: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    opacity: 0,
-    zIndex: -1,
-  },
-  placeholder: {
-    borderTopWidth: 1,
-    borderTopColor: theme.line,
-    padding: 28,
-    minHeight: 180,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  placeholderText: {
-    color: theme.muted,
-    fontSize: 16,
-    fontStyle: "italic",
-  },
-  heroWrap: {
-    height: 184,
-    overflow: "hidden",
-    position: "relative",
-    width: "100%",
-  },
-  hero: {
-    height: "100%",
-    width: "100%",
-  },
-  handleAnchor: {
-    height: 0,
-    zIndex: 1,
-  },
-  persistentHandle: {
-    alignItems: "center",
-    left: 0,
-    paddingTop: 10,
-    paddingBottom: 18,
-    position: "absolute",
-    right: 0,
-    top: 0,
-  },
-  handleSpacer: {
-    height: 21,
-  },
-  grabber: {
-    backgroundColor: "#8e8e8e",
-    borderRadius: 3,
-    height: 5,
-    width: 50,
-  },
-  body: {
-    paddingBottom: 28,
-    paddingHorizontal: 18,
-    paddingTop: 6,
-  },
-  bodyWithHero: {
-    paddingTop: 24,
-  },
-  roomBadge: {
-    alignItems: "center",
-    maxWidth: "45%",
-    borderColor: theme.line,
-    borderRadius: 4,
-    borderWidth: 1,
-    flexDirection: "row",
-    gap: 5,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  roomBadgeText: {
-    color: theme.brandDark,
-    fontSize: 13,
-    fontWeight: "500",
-  },
-  titleRow: {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: 12,
-  },
-  title: {
-    color: theme.ink,
-    flex: 1,
-    fontSize: 22,
-    fontWeight: "600",
-    lineHeight: 28,
-  },
-  roomCodeUnderline: {
-    textDecorationLine: "underline",
-  },
-  shareIcon: {
-    alignItems: "center",
-    backgroundColor: theme.canvas,
-    borderRadius: 19,
-    height: 38,
-    justifyContent: "center",
-    width: 38,
-  },
-  actions: {
-    alignItems: "center",
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginTop: 14,
-  },
-  primary: {
-    alignItems: "center",
-    backgroundColor: theme.green,
-    borderRadius: 100,
-    flexDirection: "row",
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-  },
-  primaryText: {
-    color: "#ffffff",
-    fontSize: 15,
-    fontWeight: "600",
-  },
-});

@@ -2,16 +2,7 @@ import { Search, X } from "lucide-react-native";
 import type { GeoCoordinate } from "@cmumaps/common";
 import { router, useGlobalSearchParams, usePathname } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import {
-  BackHandler,
-  Dimensions,
-  Keyboard,
-  Pressable,
-  Share,
-  StyleSheet,
-  TextInput,
-  View,
-} from "react-native";
+import { BackHandler, Dimensions, Keyboard, Pressable, Share, TextInput, View } from "react-native";
 import type { Region } from "react-native-maps";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBuildings, useFloorplan, useFloorplans, usePois } from "@/api/client";
@@ -322,7 +313,7 @@ export const MapScreen = () => {
   ]);
 
   return (
-    <View style={styles.fill}>
+    <View className="flex-1">
       <CampusMap
         buildings={buildings.data}
         rooms={mergedRooms}
@@ -359,7 +350,8 @@ export const MapScreen = () => {
       />
 
       {navigating && step.instructions.length > 0 ? (
-        <View style={[styles.topOverlay, { top: searchTop }]}>
+        // Runtime safe-area inset determines the overlay's vertical position.
+        <View className="absolute left-[16px] right-[16px] z-[20]" style={{ top: searchTop }}>
           <TurnByTurnBanner
             instructions={step.instructions}
             index={instructionIndex}
@@ -374,7 +366,7 @@ export const MapScreen = () => {
           />
         </View>
       ) : navOpen ? (
-        <View style={[styles.topOverlay, { top: searchTop }]}>
+        <View className="absolute left-[16px] right-[16px] z-[20]" style={{ top: searchTop }}>
           <NavHeader
             src={src}
             startLabel={start.label}
@@ -410,16 +402,16 @@ export const MapScreen = () => {
           />
         </View>
       ) : (
-        <View style={[styles.topOverlay, { top: searchTop }]}>
-          <View style={styles.searchPill}>
-            <View style={styles.searchIconBox}>
+        <View className="absolute left-[16px] right-[16px] z-[20]" style={{ top: searchTop }}>
+          <View className="shadow-map-search h-[48px] flex-row items-center rounded-[100px] bg-paper pl-[16px] pr-[14px]">
+            <View className="mr-[10px]">
               <Search strokeWidth={2} size={19} color={theme.muted} />
             </View>
             <TextInput
               value={searchFocused || searchQuery.length > 0 ? searchQuery : selectedTargetTitle}
               placeholder="Search..."
               placeholderTextColor={theme.subtle}
-              style={styles.search}
+              className="flex-1 py-[10px] text-[16px] text-ink"
               onFocus={() => {
                 setNavEdit(null);
                 setSearchOpen(true);
@@ -445,7 +437,7 @@ export const MapScreen = () => {
                   }
                 }}
                 hitSlop={8}
-                style={styles.clearButton}
+                className="h-[28px] w-[28px] items-center justify-center"
               >
                 <X strokeWidth={2} size={18} color={theme.muted} />
               </Pressable>
@@ -455,18 +447,20 @@ export const MapScreen = () => {
       )}
 
       {showFloorplansUnavailable && !(chrome.bottomPanel === "place" && sheet === "expanded") ? (
+        // Runtime window height anchors the floor controls to the current viewport.
         <View
-          style={[
-            styles.unavailableFloors,
-            { top: Math.round(Dimensions.get("window").height * 0.34) + 81 },
-          ]}
+          className="absolute left-[36px] z-[16]"
+          style={{ top: Math.round(Dimensions.get("window").height * 0.34) + 81 }}
         >
           <FloorplansUnavailable key={floorplanTooltipKey} region={viewRegion} />
         </View>
       ) : chrome.showFloorSwitcher &&
         switcherBuilding &&
         !(chrome.bottomPanel === "place" && sheet === "expanded") ? (
-        <View style={[styles.floors, { top: Math.round(Dimensions.get("window").height * 0.34) }]}>
+        <View
+          className="absolute left-[-120px] z-[16]"
+          style={{ top: Math.round(Dimensions.get("window").height * 0.34) }}
+        >
           <FloorSwitcher
             floors={switcherBuilding.floors}
             current={switcherFloor?.floor}
@@ -478,13 +472,14 @@ export const MapScreen = () => {
       {chrome.showDialBackdrop ? (
         <Pressable
           accessibilityLabel="Close menu"
-          style={styles.dialBackdrop}
+          className="absolute inset-0 z-[24] bg-shadow/[0.28]"
           onPress={closeModal}
         />
       ) : null}
 
       {chrome.showAccountDial ? (
-        <View style={[styles.dialWrap, { bottom: insets.bottom + 36 }]}>
+        // Runtime safe-area inset keeps the account dial above the home indicator.
+        <View className="absolute left-[10px] z-[25]" style={{ bottom: insets.bottom + 36 }}>
           <AccountDial
             open={activeModal === "dial"}
             onToggle={toggleDial}
@@ -538,7 +533,11 @@ export const MapScreen = () => {
 
       <View
         pointerEvents="box-none"
-        style={[styles.bottom, chrome.bottomPanel === "place" ? { top: 0 } : null]}
+        className={
+          chrome.bottomPanel === "place"
+            ? "absolute bottom-0 left-0 right-0 top-0 z-[17]"
+            : "absolute bottom-0 left-0 right-0 z-[17]"
+        }
       >
         {chrome.bottomPanel === "about" ? (
           <AboutPanel visible onClose={closeModal} onReport={() => setReportAboveAbout(true)} />
@@ -591,10 +590,12 @@ export const MapScreen = () => {
       </View>
 
       {showSearchResults ? (
-        <View style={styles.searchOverlay} pointerEvents="box-none">
-          <Pressable style={StyleSheet.absoluteFill} onPress={clearSearch} />
+        <View className="absolute inset-0 z-[18]" pointerEvents="box-none">
+          <Pressable className="absolute inset-0" onPress={clearSearch} />
+          {/* Runtime safe-area inset and navigation state determine dropdown placement. */}
           <View
-            style={[styles.searchDropdownWrap, { top: navOpen ? searchTop + 158 : searchTop + 56 }]}
+            className="absolute left-[16px] right-[16px]"
+            style={{ top: navOpen ? searchTop + 158 : searchTop + 56 }}
           >
             <SearchResults
               query={searchQuery}
@@ -622,80 +623,3 @@ export const MapScreen = () => {
     </View>
   );
 };
-
-const styles = StyleSheet.create({
-  fill: {
-    flex: 1,
-  },
-  topOverlay: {
-    left: 16,
-    position: "absolute",
-    right: 16,
-    zIndex: 20,
-  },
-  searchPill: {
-    alignItems: "center",
-    backgroundColor: theme.paper,
-    borderRadius: 100,
-    flexDirection: "row",
-    height: 48,
-    paddingLeft: 16,
-    paddingRight: 14,
-    shadowColor: theme.shadow,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  searchIconBox: {
-    marginRight: 10,
-  },
-  dialBackdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(0, 0, 0, 0.28)",
-    zIndex: 24,
-  },
-  dialWrap: {
-    left: 10,
-    position: "absolute",
-    zIndex: 25,
-  },
-  search: {
-    color: theme.ink,
-    flex: 1,
-    fontSize: 16,
-    paddingVertical: 10,
-  },
-  clearButton: {
-    alignItems: "center",
-    height: 28,
-    justifyContent: "center",
-    width: 28,
-  },
-  floors: {
-    left: -120,
-    position: "absolute",
-    zIndex: 16,
-  },
-  unavailableFloors: {
-    left: 36,
-    position: "absolute",
-    zIndex: 16,
-  },
-  bottom: {
-    bottom: 0,
-    left: 0,
-    position: "absolute",
-    right: 0,
-    zIndex: 17,
-  },
-  searchOverlay: {
-    ...StyleSheet.absoluteFill,
-    zIndex: 18,
-  },
-  searchDropdownWrap: {
-    left: 16,
-    position: "absolute",
-    right: 16,
-  },
-});

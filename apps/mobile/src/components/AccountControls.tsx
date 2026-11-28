@@ -1,6 +1,6 @@
 import { LogOut, Plus, UserRound } from "lucide-react-native";
 import { useEffect, useRef } from "react";
-import { Animated, Image, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Image, Modal, Pressable, Text, View } from "react-native";
 
 import { theme } from "@/theme";
 
@@ -41,31 +41,34 @@ export const AccountDial = ({ open, onToggle, onAccount, onAbout }: AccountDialP
     outputRange: ["0deg", "45deg"],
   });
 
+  // Keep live Animated values in style; classes describe only the static layout.
   return (
-    <View style={styles.wrap} pointerEvents="box-none">
+    <View className="h-[48px] w-[48px] items-center justify-end" pointerEvents="box-none">
       <Animated.View
-        style={[styles.item, { opacity: itemOpacity, transform: [{ translateY: aboutOffset }] }]}
+        className="absolute left-0 right-0 top-0"
+        style={{ opacity: itemOpacity, transform: [{ translateY: aboutOffset }] }}
         pointerEvents={open ? "auto" : "none"}
       >
         <Pressable
           accessibilityLabel="About"
           onPress={onAbout}
-          style={[styles.circle, styles.circleQuestion]}
+          className="h-[48px] w-[48px] items-center justify-center overflow-hidden rounded-[24px] bg-transparent"
         >
           <Image
             source={require("../../assets/icons/plus_button_menu/question-mark.png")}
-            style={styles.question}
+            className="h-[48px] w-[48px]"
           />
         </Pressable>
       </Animated.View>
       <Animated.View
-        style={[styles.item, { opacity: itemOpacity, transform: [{ translateY: authOffset }] }]}
+        className="absolute left-0 right-0 top-0"
+        style={{ opacity: itemOpacity, transform: [{ translateY: authOffset }] }}
         pointerEvents={open ? "auto" : "none"}
       >
         <Pressable
           accessibilityLabel="Account"
           onPress={onAccount}
-          style={[styles.circle, styles.circleSecondary]}
+          className="h-[48px] w-[48px] items-center justify-center rounded-[24px] bg-dialSecondary shadow-[0_4px_8px_#000000] [-rn-shadow-opacity:0.22] [-rn-elevation:6]"
         >
           <UserRound strokeWidth={1.9} size={22} color="#ffffff" />
         </Pressable>
@@ -73,7 +76,7 @@ export const AccountDial = ({ open, onToggle, onAccount, onAbout }: AccountDialP
       <Pressable
         accessibilityLabel={open ? "Close menu" : "Open menu"}
         onPress={onToggle}
-        style={[styles.circle, styles.circleTrigger]}
+        className="h-[48px] w-[48px] items-center justify-center rounded-[24px] bg-brand shadow-[0_4px_8px_#000000] [-rn-shadow-opacity:0.22] [-rn-elevation:6]"
       >
         <Animated.View style={{ transform: [{ rotate: triggerRotate }] }}>
           <Plus strokeWidth={2.4} size={24} color="#ffffff" />
@@ -99,114 +102,30 @@ export const AccountCardModal = ({
   onDismiss,
 }: AccountModalProps) => (
   <Modal visible={visible} transparent animationType="fade" onRequestClose={onDismiss}>
-    <Pressable style={styles.modalBackdrop} onPress={onDismiss}>
-      <Pressable style={styles.modalCard} onPress={(event) => event.stopPropagation()}>
-        <View style={styles.accountIdentity}>
-          <Text style={styles.modalTitle}>{name || "CMU Account"}</Text>
+    <Pressable
+      className="flex-1 items-center justify-center bg-black/[0.36] p-[24px]"
+      onPress={onDismiss}
+    >
+      <Pressable
+        className="w-full max-w-[332px] rounded-[18px] bg-paper p-[20px] shadow-[0_8px_16px_#000000] [-rn-shadow-opacity:0.18] [-rn-elevation:8]"
+        onPress={(event) => event.stopPropagation()}
+      >
+        <View className="gap-[2px]">
+          <Text className="text-[21px] font-semibold leading-[26px] text-ink">
+            {name || "CMU Account"}
+          </Text>
           {email ? (
-            <Text style={styles.accountEmail} numberOfLines={1}>
+            <Text className="text-[14px] leading-[19px] text-muted" numberOfLines={1}>
               {email}
             </Text>
           ) : null}
         </View>
-        <View style={styles.divider} />
-        <Pressable style={styles.signOutRow} onPress={onSignOut}>
+        <View className="my-[14px] h-[1px] bg-[#ebebeb]" />
+        <Pressable className="flex-row items-center gap-[10px] py-[4px]" onPress={onSignOut}>
           <LogOut strokeWidth={1.9} size={19} color={theme.ink} />
-          <Text style={styles.signOutText}>Sign out</Text>
+          <Text className="text-[16px] font-medium text-ink">Sign out</Text>
         </Pressable>
       </Pressable>
     </Pressable>
   </Modal>
 );
-
-const styles = StyleSheet.create({
-  wrap: {
-    alignItems: "center",
-    height: 48,
-    justifyContent: "flex-end",
-    width: 48,
-  },
-  item: {
-    left: 0,
-    position: "absolute",
-    right: 0,
-    top: 0,
-  },
-  circle: {
-    alignItems: "center",
-    borderRadius: 24,
-    height: 48,
-    justifyContent: "center",
-    shadowColor: theme.shadow,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.22,
-    shadowRadius: 8,
-    width: 48,
-    elevation: 6,
-  },
-  circleTrigger: {
-    backgroundColor: theme.brand,
-  },
-  circleSecondary: {
-    backgroundColor: theme.dialSecondary,
-  },
-  circleQuestion: {
-    backgroundColor: "transparent",
-    elevation: 0,
-    overflow: "hidden",
-    shadowOpacity: 0,
-  },
-  question: {
-    height: 48,
-    width: 48,
-  },
-  modalBackdrop: {
-    alignItems: "center",
-    backgroundColor: "rgba(0, 0, 0, 0.36)",
-    flex: 1,
-    justifyContent: "center",
-    padding: 24,
-  },
-  modalCard: {
-    backgroundColor: theme.paper,
-    borderRadius: 18,
-    maxWidth: 332,
-    padding: 20,
-    shadowColor: theme.shadow,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.18,
-    shadowRadius: 16,
-    width: "100%",
-    elevation: 8,
-  },
-  modalTitle: {
-    color: theme.ink,
-    fontSize: 21,
-    fontWeight: "600",
-    lineHeight: 26,
-  },
-  accountIdentity: {
-    gap: 2,
-  },
-  accountEmail: {
-    color: theme.muted,
-    fontSize: 14,
-    lineHeight: 19,
-  },
-  divider: {
-    backgroundColor: "#ebebeb",
-    height: 1,
-    marginVertical: 14,
-  },
-  signOutRow: {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: 10,
-    paddingVertical: 4,
-  },
-  signOutText: {
-    color: theme.ink,
-    fontSize: 16,
-    fontWeight: "500",
-  },
-});

@@ -8,8 +8,13 @@ on:
         type: choice
         options: [metadata, validate]
         default: metadata
+      platform:
+        description: "Validate only the platform that needs testing"
+        type: choice
+        options: [all, android, ios]
+        default: all
   push:
-    branches: [main, feat/github-native-releases]
+    branches: [main]
 
 permissions:
   contents: read
@@ -42,7 +47,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [android, ios]
+        platform: ${{ fromJSON(inputs.platform == 'ios' && '["ios"]' || inputs.platform == 'android' && '["android"]' || '["android","ios"]') }}
     uses: ./.github/workflows/mobile-native.yml
     with:
       platform: ${{ matrix.platform }}

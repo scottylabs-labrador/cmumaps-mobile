@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   platform:
-    runs-on: ${{ inputs.platform == 'ios' && 'macos-15' || 'ubuntu-latest' }}
+    runs-on: ${{ inputs.platform == 'ios' && 'macos-26' || 'ubuntu-latest' }}
     timeout-minutes: 90
     permissions:
       contents: write
@@ -80,7 +80,7 @@ jobs:
           exit 1
       - name: Select Xcode
         if: inputs.platform == 'ios' && steps.plan.outputs.action == 'build'
-        run: sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer
+        run: sudo xcode-select -s /Applications/Xcode_26.6.app/Contents/Developer
       - name: Build native artifact
         if: steps.plan.outputs.action == 'build'
         working-directory: apps/mobile
@@ -110,7 +110,9 @@ jobs:
           APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           APP_STORE_CONNECT_API_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_API_PRIVATE_KEY }}
-        run: bundle exec fastlane "$PLATFORM" upload
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          bundle exec fastlane "$PLATFORM" upload
       - name: Record successfully uploaded runtime
         if: inputs.publish && steps.plan.outputs.action == 'build'
         env:
@@ -123,7 +125,9 @@ jobs:
       - name: Publish compatible OTA update
         if: inputs.publish && steps.plan.outputs.action == 'update'
         working-directory: apps/mobile
-        run: bunx eas-cli@27.11.0 update --branch production --platform "$PLATFORM" --environment production --message "$GITHUB_SHA" --non-interactive
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          bunx eas-cli@27.11.0 update --branch production --platform "$PLATFORM" --environment production --message "$GITHUB_SHA" --non-interactive
       - name: Record successful OTA publication
         if: inputs.publish && steps.plan.outputs.action == 'update'
         env:

@@ -1,13 +1,26 @@
 import { ArrowRight, DoorClosed, Share } from "lucide-react-native";
-import { useEffect, useMemo, useRef, useState } from "react";
-import BottomSheet, { BottomSheetScrollView } from "@gorhom/bottom-sheet";
+import { useEffect, useState } from "react";
+import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
+import { scheduleOnRN } from "react-native-worklets";
 import Animated, {
   Extrapolation,
   interpolate,
+  interpolateColor,
   useAnimatedStyle,
   useSharedValue,
+  cancelAnimation,
+  withSpring,
+  withTiming,
 } from "react-native-reanimated";
-import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import {
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { locationImage } from "@/lib/locationImage";
@@ -49,34 +62,122 @@ export const PlaceSheet = ({
     default: Math.min(Math.max(measured.default, measured.collapsed + 48), expanded - 1),
     expanded,
   };
-  const ref = useRef<BottomSheet>(null);
   const states = ["collapsed", "default", "expanded"] as const;
   const index = states.indexOf(sheet);
-  const animatedIndex = useSharedValue(index);
-  const settledIndex = useRef(index);
-  const snapPoints = useMemo(
-    () => [heights.collapsed, heights.default, heights.expanded],
-    [heights.collapsed, heights.default, heights.expanded],
+  const height = useSharedValue(heights[sheet]);
+  const startHeight = useSharedValue(heights[sheet]);
+  const dragging = useSharedValue(false);
+  const photo = locationImage(
+    targetBuildingCode(target),
+    target.kind === "room" ? target.roomName : undefined,
   );
   useEffect(() => {
-    if (settledIndex.current !== index) {
-      ref.current?.snapToIndex(index);
+    if (!dragging.value) {
+      height.value = withSpring(heights[sheet], {
+        damping: 36,
+        stiffness: 260,
+        overshootClamping: true,
+      });
     }
-  }, [index]);
-  const heroStyle = useAnimatedStyle(() => ({
-    height: interpolate(animatedIndex.value, [0, 1], [0, 184], Extrapolation.CLAMP),
-    opacity: interpolate(animatedIndex.value, [0, 1], [0, 1], Extrapolation.CLAMP),
+  }, [height, dragging, sheet, heights.collapsed, heights.default, heights.expanded]);
+  const pan = usePanGesture({
+    activeOffsetY: [-6, 6],
+    failOffsetX: [-20, 20],
+    onActivate: () => {
+      "worklet";
+      cancelAnimation(height);
+      dragging.value = true;
+      startHeight.value = height.value;
+    },
+    onUpdate: (event) => {
+      "worklet";
+      height.value = Math.max(
+        0,
+        Math.min(heights.expanded, startHeight.value - event.translationY),
+      );
+    },
+    onDeactivate: (event) => {
+      "worklet";
+      dragging.value = false;
+      const released = startHeight.value - event.translationY;
+      if (
+        !event.canceled &&
+        (released < heights.collapsed - 80 ||
+          (index === 0 && event.velocityY > 1100 && released < heights.collapsed + 24))
+      ) {
+        height.value = withTiming(0, { duration: 180 }, (finished) => {
+          if (finished) scheduleOnRN(onClose);
+        });
+        return;
+      }
+      const projected = event.canceled
+        ? heights[sheet]
+        : released - Math.max(-2500, Math.min(2500, event.velocityY)) * 0.18;
+      const points = [heights.collapsed, heights.default, heights.expanded];
+      let nearest = 0;
+      for (let i = 1; i < points.length; i++) {
+        if (Math.abs(points[i]! - projected) < Math.abs(points[nearest]! - projected)) nearest = i;
+      }
+      height.value = withSpring(points[nearest]!, {
+        damping: 36,
+        stiffness: 260,
+        overshootClamping: true,
+        velocity: -event.velocityY,
+      });
+      scheduleOnRN(onChange, states[nearest]!);
+    },
+  });
+  const sheetStyle = useAnimatedStyle(() => ({
+    height: height.value,
   }));
-  const onCycle = () =>
-    onChange(sheet === "collapsed" ? "default" : sheet === "default" ? "expanded" : "collapsed");
+  const heroStyle = useAnimatedStyle(() => ({
+    height: interpolate(
+      height.value,
+      [heights.collapsed, heights.default],
+      [0, 184],
+      Extrapolation.CLAMP,
+    ),
+    opacity: interpolate(
+      height.value,
+      [heights.collapsed, heights.default],
+      [0, 1],
+      Extrapolation.CLAMP,
+    ),
+  }));
+  const grabberStyle = useAnimatedStyle(() => ({
+    backgroundColor: photo
+      ? interpolateColor(
+          Math.max(
+            0,
+            Math.min(1, (height.value - heights.collapsed) / (heights.default - heights.collapsed)),
+          ),
+          [0, 1],
+          ["#8e8e8e", "#ffffff"],
+        )
+      : "#8e8e8e",
+  }));
+  // Keep the component identity stable across settled state updates so React
+  // never unmounts the handle at the end of a drag.
+  const renderHandle = () => (
+    <View style={styles.handleAnchor}>
+      <Pressable
+        onPress={() => {
+          onChange(states[(index + 1) % 3]!);
+        }}
+        style={styles.persistentHandle}
+        accessibilityRole="button"
+        accessibilityLabel="Resize place card"
+        accessibilityHint="Tap to cycle card sizes, or drag up or down"
+      >
+        <Animated.View style={[styles.grabber, grabberStyle]} />
+      </Pressable>
+    </View>
+  );
 
   if (target.kind === "home" || target.kind === "pending") {
     return null;
   }
 
-  const buildingCode = targetBuildingCode(target);
-  const roomName = target.kind === "room" ? target.roomName : undefined;
-  const photo = locationImage(buildingCode, roomName);
   const roomPrefix =
     target.kind === "room" && title.startsWith(`${target.buildingCode} `)
       ? target.buildingCode
@@ -89,38 +190,9 @@ export const PlaceSheet = ({
         {showHero && photo ? (
           <Animated.View style={[styles.heroWrap, !measuring ? heroStyle : null]}>
             <Image source={photo} style={styles.hero} resizeMode="cover" />
-            <Pressable
-              onPress={onCycle}
-              style={styles.heroHandle}
-              accessibilityRole="button"
-              accessibilityLabel="Resize place card"
-              accessibilityHint="Tap to cycle card sizes, or drag up or down"
-            >
-              <View style={styles.heroGrabber} />
-            </Pressable>
           </Animated.View>
         ) : null}
-        {!photo ? (
-          <Pressable
-            onPress={onCycle}
-            style={styles.handle}
-            accessibilityRole="button"
-            accessibilityLabel="Resize place card"
-            accessibilityHint="Tap to cycle card sizes, or drag up or down"
-          >
-            <View style={styles.grabber} />
-          </Pressable>
-        ) : null}
-        {photo && state === "collapsed" ? (
-          <Pressable
-            onPress={onCycle}
-            style={styles.compactHandle}
-            accessibilityRole="button"
-            accessibilityLabel="Resize place card"
-          >
-            <View style={styles.grabber} />
-          </Pressable>
-        ) : null}
+        {!photo ? <View style={styles.handleSpacer} /> : null}
 
         <View
           style={[
@@ -166,38 +238,21 @@ export const PlaceSheet = ({
 
   return (
     <View style={styles.container} pointerEvents="box-none">
-      <BottomSheet
-        ref={ref}
-        index={index}
-        snapPoints={snapPoints}
-        animatedIndex={animatedIndex}
-        enableDynamicSizing={false}
-        enablePanDownToClose={sheet === "collapsed"}
-        enableOverDrag={false}
-        animateOnMount={false}
-        handleComponent={null}
-        backgroundStyle={styles.sheet}
-        style={styles.shadowWrap}
-        onChange={(next) => {
-          settledIndex.current = next;
-          if (next === -1) onClose();
-          else {
-            const state = states[next];
-            if (state) onChange(state);
-          }
-        }}
-      >
-        <BottomSheetScrollView bounces={false}>
-          {content(sheet)}
-          {sheet === "expanded" ? (
-            <View style={styles.placeholder}>
-              <Text style={styles.placeholderText}>
-                More information coming after Winter Break 2026...
-              </Text>
-            </View>
-          ) : null}
-        </BottomSheetScrollView>
-      </BottomSheet>
+      <GestureDetector gesture={pan}>
+        <Animated.View style={[styles.inlineSheet, styles.shadowWrap, styles.sheet, sheetStyle]}>
+          {renderHandle()}
+          <ScrollView bounces={false} scrollEnabled={sheet === "expanded"}>
+            {content(sheet)}
+            {sheet === "expanded" ? (
+              <View style={styles.placeholder}>
+                <Text style={styles.placeholderText}>
+                  More information coming after Winter Break 2026...
+                </Text>
+              </View>
+            ) : null}
+          </ScrollView>
+        </Animated.View>
+      </GestureDetector>
       {(["collapsed", "default"] as const).map((state) => (
         <View
           key={state}
@@ -220,6 +275,12 @@ export const PlaceSheet = ({
 };
 
 const styles = StyleSheet.create({
+  inlineSheet: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+  },
   container: {
     flex: 1,
   },
@@ -268,7 +329,11 @@ const styles = StyleSheet.create({
     height: "100%",
     width: "100%",
   },
-  heroHandle: {
+  handleAnchor: {
+    height: 0,
+    zIndex: 1,
+  },
+  persistentHandle: {
     alignItems: "center",
     left: 0,
     paddingTop: 10,
@@ -277,20 +342,8 @@ const styles = StyleSheet.create({
     right: 0,
     top: 0,
   },
-  heroGrabber: {
-    backgroundColor: "rgba(255, 255, 255, 0.92)",
-    borderRadius: 3,
-    height: 4.5,
-    shadowColor: theme.shadow,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.28,
-    shadowRadius: 2,
-    width: 50,
-  },
-  handle: {
-    alignItems: "center",
-    paddingBottom: 6,
-    paddingTop: 10,
+  handleSpacer: {
+    height: 21,
   },
   grabber: {
     backgroundColor: "#8e8e8e",
@@ -305,16 +358,6 @@ const styles = StyleSheet.create({
   },
   bodyWithHero: {
     paddingTop: 24,
-  },
-  compactHandle: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    alignItems: "center",
-    paddingTop: 10,
-    paddingBottom: 9,
-    zIndex: 1,
   },
   roomBadge: {
     alignItems: "center",

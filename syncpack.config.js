@@ -18,6 +18,12 @@ export default /** @satisfies {import("syncpack").RcFile} */ ({
   // https://jamiemason.github.io/syncpack/semver-groups/
   semverGroups: [
     {
+      label: "pin Gesture Handler to the Expo Go native version",
+      dependencies: ["react-native-gesture-handler"],
+      packages: ["@cmumaps/mobile"],
+      range: "~",
+    },
+    {
       label: "pin react-native-maps to the Expo Go release",
       dependencies: ["react-native-maps"],
       packages: ["@cmumaps/mobile"],

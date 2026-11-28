@@ -55,6 +55,7 @@ const config: ExpoConfig = {
       backgroundColor: "#ffffff",
     },
     permissions: ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION"],
+    blockedPermissions: ["android.permission.ACTIVITY_RECOGNITION"],
     intentFilters: [
       {
         action: "VIEW",

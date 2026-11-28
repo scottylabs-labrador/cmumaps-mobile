@@ -6,4 +6,4 @@ CMU Maps is an app that helps you navigate Carnegie Mellon University.
 4. View building and room cards with additional information.
 5. Plan routes from your location or between campus destinations.
 
-Made with <3 by ScottyLabs
+Made with love by ScottyLabs

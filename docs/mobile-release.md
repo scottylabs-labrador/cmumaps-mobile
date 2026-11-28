@@ -1,6 +1,8 @@
 # Release the mobile app
 
-A push to `main` is a production release. The Release workflow runs [apps/mobile/.eas/workflows/deploy-production.yml](../apps/mobile/.eas/workflows/deploy-production.yml) for that commit. The committed `version` in [apps/mobile/app.config.ts](../apps/mobile/app.config.ts) is the store version. `runtimeVersion` uses policy `appVersion`, so that same value is the runtime version. An over-the-air update applies only to binaries built with that version. Leave `version` unchanged when the update should reach those binaries. Raise `version` when the native project changes, so the new binaries have their own runtime version.
+Publishing a GitHub Release starts a production release (including a published prerelease). Draft releases and ordinary pushes do not deploy. The Release workflow checks out the release tag and runs [apps/mobile/.eas/workflows/deploy-production.yml](../apps/mobile/.eas/workflows/deploy-production.yml) for its exact commit SHA. Both native builds and over-the-air updates follow this release trigger. Manual workflow dispatch publishes store metadata only, without invoking EAS. After a successful release, metadata is published from the same release tag.
+
+The committed `version` in [apps/mobile/app.config.ts](../apps/mobile/app.config.ts) is the store version. `runtimeVersion` uses policy `appVersion`, so that same value is the runtime version. An over-the-air update applies only to binaries built with that version. Leave `version` unchanged when the update should reach those binaries. Raise `version` when the native project changes, so the new binaries have their own runtime version.
 
 The fingerprint decides the release. `version`, `ios.buildNumber`, and `android.versionCode` stay out of the hash.
 

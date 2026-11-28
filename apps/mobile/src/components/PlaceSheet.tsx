@@ -1,7 +1,15 @@
 import { ArrowRight, DoorClosed, Share } from "lucide-react-native";
-import { Animated, Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import BottomSheet, { BottomSheetScrollView } from "@gorhom/bottom-sheet";
+import Animated, {
+  Extrapolation,
+  interpolate,
+  useAnimatedStyle,
+  useSharedValue,
+} from "react-native-reanimated";
+import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useSwipeToDismiss } from "@/hooks/useSwipeToDismiss";
 import { locationImage } from "@/lib/locationImage";
 import { type CampusTarget, targetBuildingCode } from "@/lib/campusTarget";
 import type { SheetState } from "@/store";
@@ -11,10 +19,10 @@ interface Props {
   target: CampusTarget;
   title: string;
   subtitle: string;
-  detail: string;
   roomType?: string;
   sheet: SheetState;
-  onCycle: () => void;
+  top: number;
+  onChange: (sheet: SheetState) => void;
   onClose: () => void;
   onDirections: () => void;
   onShare: () => void;
@@ -24,18 +32,43 @@ export const PlaceSheet = ({
   target,
   title,
   subtitle,
-  detail,
   roomType,
   sheet,
-  onCycle,
+  top,
+  onChange,
   onClose,
   onDirections,
   onShare,
 }: Props) => {
-  const { dragY, panHandlers } = useSwipeToDismiss(onClose, {
-    visible: target.kind !== "home" && target.kind !== "pending",
-    onSwipeUp: onCycle,
-  });
+  const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
+  const [measured, setMeasured] = useState({ collapsed: 160, default: 360 });
+  const expanded = Math.max(1, windowHeight - top);
+  const heights = {
+    collapsed: Math.min(measured.collapsed, expanded - 2),
+    default: Math.min(Math.max(measured.default, measured.collapsed + 48), expanded - 1),
+    expanded,
+  };
+  const ref = useRef<BottomSheet>(null);
+  const states = ["collapsed", "default", "expanded"] as const;
+  const index = states.indexOf(sheet);
+  const animatedIndex = useSharedValue(index);
+  const settledIndex = useRef(index);
+  const snapPoints = useMemo(
+    () => [heights.collapsed, heights.default, heights.expanded],
+    [heights.collapsed, heights.default, heights.expanded],
+  );
+  useEffect(() => {
+    if (settledIndex.current !== index) {
+      ref.current?.snapToIndex(index);
+    }
+  }, [index]);
+  const heroStyle = useAnimatedStyle(() => ({
+    height: interpolate(animatedIndex.value, [0, 1], [0, 184], Extrapolation.CLAMP),
+    opacity: interpolate(animatedIndex.value, [0, 1], [0, 1], Extrapolation.CLAMP),
+  }));
+  const onCycle = () =>
+    onChange(sheet === "collapsed" ? "default" : sheet === "default" ? "expanded" : "collapsed");
 
   if (target.kind === "home" || target.kind === "pending") {
     return null;
@@ -44,49 +77,58 @@ export const PlaceSheet = ({
   const buildingCode = targetBuildingCode(target);
   const roomName = target.kind === "room" ? target.roomName : undefined;
   const photo = locationImage(buildingCode, roomName);
-  const showHero = Boolean(photo && sheet !== "collapsed");
   const roomPrefix =
     target.kind === "room" && title.startsWith(`${target.buildingCode} `)
       ? target.buildingCode
       : null;
 
-  return (
-    <Animated.View style={[styles.shadowWrap, { transform: [{ translateY: dragY }] }]}>
-      <View
-        style={[styles.sheet, sheet === "collapsed" ? styles.collapsed : null]}
-        {...panHandlers}
-      >
+  const content = (state: SheetState, measuring = false) => {
+    const showHero = Boolean(photo && (state !== "collapsed" || !measuring));
+    return (
+      <View>
         {showHero && photo ? (
-          <View style={styles.heroWrap}>
+          <Animated.View style={[styles.heroWrap, !measuring ? heroStyle : null]}>
             <Image source={photo} style={styles.hero} resizeMode="cover" />
             <Pressable
               onPress={onCycle}
               style={styles.heroHandle}
               accessibilityRole="button"
-              accessibilityLabel="Resize sheet"
+              accessibilityLabel="Resize place card"
+              accessibilityHint="Tap to cycle card sizes, or drag up or down"
             >
               <View style={styles.heroGrabber} />
             </Pressable>
-          </View>
-        ) : (
+          </Animated.View>
+        ) : null}
+        {!photo ? (
           <Pressable
             onPress={onCycle}
             style={styles.handle}
             accessibilityRole="button"
-            accessibilityLabel="Resize sheet"
+            accessibilityLabel="Resize place card"
+            accessibilityHint="Tap to cycle card sizes, or drag up or down"
           >
             <View style={styles.grabber} />
           </Pressable>
-        )}
+        ) : null}
+        {photo && state === "collapsed" ? (
+          <Pressable
+            onPress={onCycle}
+            style={styles.compactHandle}
+            accessibilityRole="button"
+            accessibilityLabel="Resize place card"
+          >
+            <View style={styles.grabber} />
+          </Pressable>
+        ) : null}
 
-        <View style={[styles.body, showHero ? styles.bodyWithHero : null]}>
-          {target.kind === "room" && roomType && sheet !== "collapsed" ? (
-            <View style={styles.roomBadge}>
-              <DoorClosed strokeWidth={1.8} size={15} color={theme.brandDark} />
-              <Text style={styles.roomBadgeText}>{roomType}</Text>
-            </View>
-          ) : null}
-
+        <View
+          style={[
+            styles.body,
+            photo ? styles.bodyWithHero : null,
+            { paddingBottom: Math.max(28, insets.bottom + 12) },
+          ]}
+        >
           <View style={styles.titleRow}>
             <Text style={styles.title} numberOfLines={2}>
               {roomPrefix ? (
@@ -98,36 +140,89 @@ export const PlaceSheet = ({
                 title
               )}
             </Text>
-            {sheet === "collapsed" ? (
-              <Pressable accessibilityLabel="Share" onPress={onShare} style={styles.shareIcon}>
-                <Share strokeWidth={1.9} size={19} color={theme.ink} />
-              </Pressable>
+            {target.kind === "room" && roomType ? (
+              <View style={styles.roomBadge}>
+                <DoorClosed strokeWidth={1.8} size={15} color={theme.brandDark} />
+                <Text style={styles.roomBadgeText}>{roomType}</Text>
+              </View>
+            ) : (target.kind === "building" || target.kind === "floor") && subtitle ? (
+              <Text style={styles.buildingAlias}>{subtitle}</Text>
             ) : null}
           </View>
-
-          {sheet !== "collapsed" && subtitle ? (
-            <Text style={styles.subtitle}>{subtitle}</Text>
-          ) : null}
-          {sheet === "expanded" && detail ? <Text style={styles.detail}>{detail}</Text> : null}
 
           <View style={styles.actions}>
             <Pressable style={styles.primary} onPress={onDirections}>
               <ArrowRight strokeWidth={2.2} size={18} color="#ffffff" />
               <Text style={styles.primaryText}>Directions</Text>
             </Pressable>
-            {sheet !== "collapsed" ? (
-              <Pressable accessibilityLabel="Share" onPress={onShare} style={styles.shareIcon}>
-                <Share strokeWidth={1.9} size={19} color={theme.ink} />
-              </Pressable>
-            ) : null}
+            <Pressable accessibilityLabel="Share" onPress={onShare} style={styles.shareIcon}>
+              <Share strokeWidth={1.9} size={19} color={theme.ink} />
+            </Pressable>
           </View>
         </View>
       </View>
-    </Animated.View>
+    );
+  };
+
+  return (
+    <View style={styles.container} pointerEvents="box-none">
+      <BottomSheet
+        ref={ref}
+        index={index}
+        snapPoints={snapPoints}
+        animatedIndex={animatedIndex}
+        enableDynamicSizing={false}
+        enablePanDownToClose={sheet === "collapsed"}
+        enableOverDrag={false}
+        animateOnMount={false}
+        handleComponent={null}
+        backgroundStyle={styles.sheet}
+        style={styles.shadowWrap}
+        onChange={(next) => {
+          settledIndex.current = next;
+          if (next === -1) onClose();
+          else {
+            const state = states[next];
+            if (state) onChange(state);
+          }
+        }}
+      >
+        <BottomSheetScrollView bounces={false}>
+          {content(sheet)}
+          {sheet === "expanded" ? (
+            <View style={styles.placeholder}>
+              <Text style={styles.placeholderText}>
+                More information coming after Winter Break 2026...
+              </Text>
+            </View>
+          ) : null}
+        </BottomSheetScrollView>
+      </BottomSheet>
+      {(["collapsed", "default"] as const).map((state) => (
+        <View
+          key={state}
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={styles.measure}
+          onLayout={({ nativeEvent }) => {
+            const next = Math.ceil(nativeEvent.layout.height);
+            setMeasured((current) =>
+              current[state] === next ? current : { ...current, [state]: next },
+            );
+          }}
+        >
+          {content(state, true)}
+        </View>
+      ))}
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
   shadowWrap: {
     borderTopLeftRadius: 14,
     borderTopRightRadius: 14,
@@ -143,11 +238,29 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 14,
     overflow: "hidden",
   },
-  collapsed: {
-    paddingBottom: 8,
+  measure: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    opacity: 0,
+    zIndex: -1,
+  },
+  placeholder: {
+    borderTopWidth: 1,
+    borderTopColor: theme.line,
+    padding: 28,
+    minHeight: 180,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  placeholderText: {
+    color: theme.muted,
+    fontSize: 16,
+    fontStyle: "italic",
   },
   heroWrap: {
     height: 184,
+    overflow: "hidden",
     position: "relative",
     width: "100%",
   },
@@ -191,17 +304,26 @@ const styles = StyleSheet.create({
     paddingTop: 6,
   },
   bodyWithHero: {
-    paddingTop: 14,
+    paddingTop: 24,
+  },
+  compactHandle: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    alignItems: "center",
+    paddingTop: 10,
+    paddingBottom: 9,
+    zIndex: 1,
   },
   roomBadge: {
     alignItems: "center",
-    alignSelf: "flex-start",
+    maxWidth: "45%",
     borderColor: theme.line,
     borderRadius: 4,
     borderWidth: 1,
     flexDirection: "row",
     gap: 5,
-    marginBottom: 8,
     paddingHorizontal: 8,
     paddingVertical: 4,
   },
@@ -233,16 +355,13 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     width: 38,
   },
-  subtitle: {
+  buildingAlias: {
     color: theme.muted,
     fontSize: 14,
-    marginTop: 4,
-  },
-  detail: {
-    color: theme.ink,
-    fontSize: 14,
-    lineHeight: 20,
-    marginTop: 10,
+    minWidth: 38,
+    flexShrink: 0,
+    maxWidth: "35%",
+    textAlign: "right",
   },
   actions: {
     alignItems: "center",

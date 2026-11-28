@@ -34,6 +34,8 @@ For mobile UI changes, inspect the relevant frames in [CMU Maps Figma — Mobile
 
 ### Testing the mobile app on the iOS simulator (Device Hub)
 
+Do not test with a simulator unless the user explicitly requests simulator testing. Use automated tests, lint, and type checks by default. The simulator instructions below apply only when explicitly requested.
+
 In `__DEV__`, the app calls `https://local.cmumaps.com` (see `apps/mobile/src/env.ts`). Keep server+tunnel up while testing auth or API-backed UI.
 
 Xcode 27 ships **Device Hub** instead of Simulator.app (`open -a Simulator` fails on this toolchain). Path: `$(xcode-select -p)/../Applications/DeviceHub.app`. Process name: `DeviceHub`. It is the live window for viewing and tapping the booted simulator.

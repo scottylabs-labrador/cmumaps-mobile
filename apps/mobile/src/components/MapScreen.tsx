@@ -37,7 +37,6 @@ import {
   formatFloorCode,
   parseCampusTarget,
   targetBuildingCode,
-  targetDetail,
   targetFocusedFloor,
   targetHref,
   targetPath,
@@ -57,6 +56,7 @@ import {
   visibleRoomLabels,
 } from "@/lib/mapSession";
 import { useMapStore } from "@/store";
+import { placeSheetKey } from "@/lib/placeSheet";
 import { theme } from "@/theme";
 
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
@@ -80,7 +80,6 @@ export const MapScreen = () => {
 
   const sheet = useMapStore((state) => state.sheet);
   const setSheet = useMapStore((state) => state.setSheet);
-  const cycleSheet = useMapStore((state) => state.cycleSheet);
   const activeModal = useMapStore((state) => state.activeModal);
   const openModal = useMapStore((state) => state.openModal);
   const closeModal = useMapStore((state) => state.closeModal);
@@ -113,6 +112,7 @@ export const MapScreen = () => {
 
   const buildings = useBuildings();
   const target = parseCampusTarget(pathname, buildings.data, floorParam);
+  const sheetKey = placeSheetKey(target);
   const floor = targetFocusedFloor(target, buildings.data);
   const activeFloor = floor ?? mapFloor;
   const targetBuilding = targetBuildingCode(target);
@@ -185,7 +185,7 @@ export const MapScreen = () => {
 
   useEffect(() => {
     setSheet("default");
-  }, [pathname, setSheet]);
+  }, [sheetKey, setSheet]);
 
   useEffect(() => {
     setPreserveFloorViewport(false);
@@ -292,6 +292,34 @@ export const MapScreen = () => {
     });
     return () => subscription.remove();
   }, [clearSearch, exitNavigation, navOpen, showSearchResults]);
+
+  useEffect(() => {
+    if (chrome.bottomPanel !== "place" || navOpen || activeModal !== "none") return;
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (showSearchResults) {
+        clearSearch();
+      } else if (sheet !== "collapsed") {
+        setSheet(sheet === "expanded" ? "default" : "collapsed");
+      } else {
+        setMapFloor((current) => mapFloorAfterClosingPlaceSheet(activeFloor, current));
+        open("/", src, dst, true);
+      }
+      return true;
+    });
+    return () => subscription.remove();
+  }, [
+    activeFloor,
+    activeModal,
+    chrome.bottomPanel,
+    clearSearch,
+    dst,
+    navOpen,
+    open,
+    setSheet,
+    sheet,
+    showSearchResults,
+    src,
+  ]);
 
   return (
     <View style={styles.fill}>
@@ -426,7 +454,7 @@ export const MapScreen = () => {
         </View>
       )}
 
-      {showFloorplansUnavailable ? (
+      {showFloorplansUnavailable && !(chrome.bottomPanel === "place" && sheet === "expanded") ? (
         <View
           style={[
             styles.unavailableFloors,
@@ -435,7 +463,9 @@ export const MapScreen = () => {
         >
           <FloorplansUnavailable key={floorplanTooltipKey} region={viewRegion} />
         </View>
-      ) : chrome.showFloorSwitcher && switcherBuilding ? (
+      ) : chrome.showFloorSwitcher &&
+        switcherBuilding &&
+        !(chrome.bottomPanel === "place" && sheet === "expanded") ? (
         <View style={[styles.floors, { top: Math.round(Dimensions.get("window").height * 0.34) }]}>
           <FloorSwitcher
             floors={switcherBuilding.floors}
@@ -506,7 +536,10 @@ export const MapScreen = () => {
         }}
       />
 
-      <View style={styles.bottom}>
+      <View
+        pointerEvents="box-none"
+        style={[styles.bottom, chrome.bottomPanel === "place" ? { top: 0 } : null]}
+      >
         {chrome.bottomPanel === "about" ? (
           <AboutPanel visible onClose={closeModal} onReport={() => setReportAboveAbout(true)} />
         ) : chrome.bottomPanel === "nav" ? (
@@ -521,13 +554,14 @@ export const MapScreen = () => {
           />
         ) : chrome.bottomPanel === "place" ? (
           <PlaceSheet
+            key={sheetKey}
             target={target}
             title={targetTitle(target, buildings.data, rooms.data)}
             subtitle={targetSubtitle(target, buildings.data, rooms.data)}
             roomType={target.kind === "room" ? rooms.data?.[target.roomName]?.type : undefined}
-            detail={targetDetail(target, buildings.data, rooms.data)}
             sheet={sheet}
-            onCycle={cycleSheet}
+            top={searchTop + 84}
+            onChange={setSheet}
             onClose={() => {
               setMapFloor((current) => mapFloorAfterClosingPlaceSheet(activeFloor, current));
               open("/", src, dst, true);
@@ -641,18 +675,19 @@ const styles = StyleSheet.create({
   floors: {
     left: -120,
     position: "absolute",
-    zIndex: 20,
+    zIndex: 16,
   },
   unavailableFloors: {
     left: 36,
     position: "absolute",
-    zIndex: 20,
+    zIndex: 16,
   },
   bottom: {
     bottom: 0,
     left: 0,
     position: "absolute",
     right: 0,
+    zIndex: 17,
   },
   searchOverlay: {
     ...StyleSheet.absoluteFill,

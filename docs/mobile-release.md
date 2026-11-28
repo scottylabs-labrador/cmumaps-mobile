@@ -15,6 +15,22 @@ Android uploads a draft release on the Play production track (`releaseStatus: "d
 
 The store version and the runtime version are the committed `version`. EAS `autoIncrement` sets `ios.buildNumber` and `android.versionCode`. Those build numbers stay off the runtime version.
 
+## Release tag convention
+
+- Patch tags, such as `v1.0.1` and `v1.0.2`, are intended for OTA-only updates.
+  Keep `app.config.ts`'s `version` unchanged at the installed binary's version
+  (for example, `1.0.0`) so the update targets its existing runtime.
+- Minor tags, such as `v1.1.0`, are intended for new native builds. Bump the
+  app configuration's `version` for the new native release and ensure native
+  compatibility changes are reflected in the fingerprint.
+
+The Git tag and the app configuration version need not match for OTA releases.
+This is a naming convention, not a workflow switch: the fingerprint lookup
+still determines whether each platform builds or publishes an update. A patch
+tag can trigger a build if no compatible build exists; a minor tag alone does
+not force a build. Changing only the app version does not force a build either,
+because version fields are excluded from the fingerprint.
+
 The Expo project is `@scottylabs/cmumaps` (`6158b479-bc89-41f9-a0cf-d6b56143f4e4`). Create the robot user on that account. `extra.eas.projectId` and `updates.url` in [apps/mobile/app.config.ts](../apps/mobile/app.config.ts) both use that id.
 
 ## One-time setup
@@ -46,4 +62,139 @@ The `production` channel on `@scottylabs/cmumaps` points at the `production` bra
 ```sh
 bunx eas-cli channel:create production --non-interactive
 bunx eas-cli channel:edit production --branch production --non-interactive
+```
+
+## Store metadata publishing
+
+The [Store metadata workflow](../.github/workflows/store-metadata.yml) runs the
+Android and iOS lanes in [Fastfile](../apps/mobile/fastlane/Fastfile), using Ruby
+3.3 and Fastlane 2.242.0. Either store can fail without cancelling the other.
+Running the EAS workflow directly does not publish metadata.
+
+To publish metadata from a selected ref without building or publishing an OTA update:
+
+```sh
+gh workflow run store-metadata.yml --ref main
+```
+
+Neither metadata lane uploads binaries, promotes tracks, or submits an Apple
+review. Google listing changes may be sent for review automatically:
+`changes_not_sent_for_review` is intentionally omitted because Google rejects
+it for this app. Approval and publication timing depend on Play Console settings.
+Errors requesting a different review policy fail rather than silently changing it.
+
+### GitHub credentials
+
+Configure repository Actions secrets in GitHub Settings → Secrets and variables
+→ Actions. EAS-managed credentials are not automatically exposed to GitHub.
+Never commit keys or place them in app assets. Rotate/revoke unused credentials.
+
+- `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`: the entire service-account JSON key.
+  Enable Google Play Android Developer API in its Cloud project. Invite its
+  `client_email` in Play Console, scoped to CMU Maps, with app visibility and
+  Manage store presence permissions. Admin and production-release permissions
+  are not required for the metadata-only lane. The app must already be initialized
+  in Play Console with an initial build.
+- `APP_STORE_CONNECT_API_KEY_ID` and `APP_STORE_CONNECT_ISSUER_ID`: Apple team
+  API key identifiers.
+- `APP_STORE_CONNECT_API_PRIVATE_KEY`: the full `.p8` contents, preserving line
+  breaks and BEGIN/END markers. Generate a team key with App Manager access in
+  Users and Access → Integrations. Team keys can access other team apps; protect
+  them accordingly. The private key can only be downloaded once. No Apple
+  password or signing certificate is needed for metadata publishing.
+- `APP_REVIEW_PASSWORD`: must match the server's `PASSWORD_SIGN_IN` value.
+  It supplies the reviewer demo password without committing it.
+
+`EXPO_TOKEN` is used by the EAS release workflow, not the metadata workflow.
+
+### Text and age ratings
+
+All paths below are relative to `apps/mobile/fastlane/`.
+
+Shared English copy lives in `metadata/shared/en-US/`. Store-specific files in
+`metadata/android/en-US/` and `metadata/ios/en-US/` link to that copy where
+appropriate. Edit canonical shared files to update both stores:
+
+- `title.txt`: Android title and iOS name.
+- `description.txt`: Android full description and iOS description.
+- `short_description.txt`: Android short description and iOS promotional text.
+
+iOS `subtitle.txt`, `keywords.txt`, and support/privacy URLs remain separate
+files. Promotional text and subtitle are distinct Apple fields. Apple categories
+are set in `Fastfile`; copyright is in `metadata/ios/copyright.txt`.
+Store limits differ; Fastlane and the store APIs validate uploads.
+
+`age_rating.json` uses Apple's current API fields, including
+`ageRatingOverrideV2`. Review any unanswered age-rating questions in App Store
+Connect; do not invent policy answers. App Privacy, export compliance, pricing,
+availability, Google Data safety, content rating, privacy-policy URL, support
+contact details, and Play category remain console-managed. Apple support/privacy
+URLs are automated.
+
+### iOS version and review information
+
+The metadata lane resolves the marketing version and bundle identifier from
+`app.config.ts`. It reuses an exact or numerically equivalent version, such as
+`1.0` for `1.0.0`, without renaming it. Matching versions must be in
+PREPARE_FOR_SUBMISSION, DEVELOPER_REJECTED, REJECTED, METADATA_REJECTED, or
+INVALID_BINARY. It creates a version only when no conflicting unfinished version
+exists. Apple may still reject creation, for example if it is older than the live
+version.
+
+Metadata uploads fail if that version is live or locked for review, even if a
+TestFlight binary upload succeeded. The metadata lane does not select or attach
+a build. Google publishing runs independently.
+
+Reviewer contact details and instructions come from `review_information.json`.
+Replace all `REPLACE_ME` values with genuine details before manually submitting
+for review. Draft uploads allow contact placeholders but reject empty required
+fields; Apple may reject placeholders during validation. The lane supplies
+`review@cmumaps.com` and the password from `APP_REVIEW_PASSWORD`.
+
+Fastlane creates or updates the review-detail record before handling attachments.
+Fastlane 2.242.0 deletes existing review attachments when none is supplied.
+Review submission remains manual (`submit_for_review: false`).
+
+For reviewer sign-in, set `PASSWORD_SIGN_IN` on the server and restart/redeploy.
+The welcome screen shows **App Review sign-in**; reviewers tap it and enter the
+password in the inline form. Put these instructions in review notes. The account
+can browse maps and directions but cannot edit map data. Unset or empty the
+variable and restart/redeploy to disable sign-in and hide the button.
+
+### Screenshots and graphics
+
+Canonical screenshots are `metadata/shared/screenshots/en-US/01.png`–`03.png`.
+Apple reads this directory directly; Android's
+`metadata/android/en-US/images/phoneScreenshots` links to it. Android also has
+`featureGraphic.png` (1024×500) and `icon.png` (512×512) in its images directory.
+Apple's app icon comes from the binary; Apple has no separate feature graphic.
+
+Fastlane identifies Apple device/display classes from image dimensions.
+No iPad screenshots are supplied; native iPad support is separately controlled
+by `ios.supportsTablet`. Android screenshots must be 320–3840 pixels per side,
+with the longer side no more than twice the shorter side. Filename sorting
+determines order. Use high-resolution, device-accurate images reflecting the
+shipped app; upscaling does not restore detail, and valid dimensions do not
+guarantee review acceptance.
+
+Android uploads replace supplied screenshot sets; absent image types remain
+untouched. Hash-based sync avoids unchanged uploads. Apple uploads are additive
+(`overwrite_screenshots: false`), preserving remote screenshots. Curate replacements
+or removals in App Store Connect; repeated distinct uploads can fill a set.
+An empty local Apple screenshot directory skips screenshot uploading.
+
+### Local metadata publishing
+
+From `apps/mobile`, with Bun dependencies installed, Ruby 3.3, and the appropriate
+environment secrets:
+
+```sh
+bundle install
+```
+
+These commands write to the stores; run only when publishing is intended:
+
+```sh
+bundle exec fastlane android metadata
+bundle exec fastlane ios metadata
 ```

@@ -15,6 +15,10 @@ const envSchema = z.object({
   ),
   SERVER_PORT: z.coerce.number().default(80),
   SERVER_URL: z.url(),
+  SLACK_REPORT_WEBHOOK_URL: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.url().startsWith("https://hooks.slack.com/services/").optional(),
+  ),
 });
 
 // Validate `process.env` against our schema and return the result

@@ -50,6 +50,10 @@ export const errorHandler = (err: unknown, req: Request, res: Response, next: Ne
 
   // Then the validation errors
   if (err instanceof ValidateError) {
+    // TSOA validation details can contain submitted values. Keep reports private.
+    if (req.path === "/reports" || req.path === "/reports/") {
+      return res.status(422).json({ message: "Invalid report." });
+    }
     console.warn(`Caught Validation Error for ${req.path}:`, err.fields);
     return res.status(422).json({
       message: "Validation Failed",

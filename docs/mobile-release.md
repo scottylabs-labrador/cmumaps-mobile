@@ -102,8 +102,8 @@ Never commit keys or place them in app assets. Rotate/revoke unused credentials.
   Users and Access → Integrations. Team keys can access other team apps; protect
   them accordingly. The private key can only be downloaded once. No Apple
   password or signing certificate is needed for metadata publishing.
-- `APP_REVIEW_PASSWORD`: must match the server's `PASSWORD_SIGN_IN` value.
-  It supplies the reviewer demo password without committing it.
+- `APP_REVIEW_PASSWORD`: demo account password; must match the server's
+  `PASSWORD_SIGN_IN` value.
 
 `EXPO_TOKEN` is used by the EAS release workflow, not the metadata workflow.
 
@@ -135,7 +135,7 @@ URLs are automated.
 
 The metadata lane resolves the marketing version and bundle identifier from
 `app.config.ts`. It reuses an exact or numerically equivalent version, such as
-`1.0` for `1.0.0`, without renaming it. Matching versions must be in
+`1.0` for `1.0.0`, without renaming it. Listing uploads require the version to be in
 PREPARE_FOR_SUBMISSION, DEVELOPER_REJECTED, REJECTED, METADATA_REJECTED, or
 INVALID_BINARY. It creates a version only when no conflicting unfinished version
 exists. Apple may still reject creation, for example if it is older than the live
@@ -145,21 +145,29 @@ Metadata uploads fail if that version is live or locked for review, even if a
 TestFlight binary upload succeeded. The metadata lane does not select or attach
 a build. Google publishing runs independently.
 
-Reviewer contact details and instructions come from `review_information.json`.
-Replace all `REPLACE_ME` values with genuine details before manually submitting
-for review. Draft uploads allow contact placeholders but reject empty required
-fields; Apple may reject placeholders during validation. The lane supplies
-`review@cmumaps.com` and the password from `APP_REVIEW_PASSWORD`.
+The `ios metadata` lane updates the App Review Information on the matching
+iOS version:
 
-Fastlane creates or updates the review-detail record before handling attachments.
-Fastlane 2.242.0 deletes existing review attachments when none is supplied.
-Review submission remains manual (`submit_for_review: false`).
+- **Notes** come from `apps/mobile/fastlane/review_information.json`.
+- **Demo credentials** are `review@cmumaps.com` and the `APP_REVIEW_PASSWORD`
+  secret. CI sets **Sign-in required**.
+- **Reviewer contact details** (first name, last name, phone, and email) are
+  managed in App Store Connect. CI omits them from the update, so existing
+  values are preserved. Enter them directly in App Store Connect before submitting.
 
-For reviewer sign-in, set `PASSWORD_SIGN_IN` on the server and restart/redeploy.
-The welcome screen shows **App Review sign-in**; reviewers tap it and enter the
-password in the inline form. Put these instructions in review notes. The account
-can browse maps and directions but cannot edit map data. Unset or empty the
-variable and restart/redeploy to disable sign-in and hide the button.
+The lane patches review information after uploading the listing. If the listing
+is locked, the lane stops without updating review information. To make a
+review-only correction while the listing is locked, edit App Review Information
+directly in App Store Connect.
+Fastlane 2.242.0 can still delete existing review attachments when none is
+supplied during a listing upload. Review submission remains manual.
+
+For reviewer sign-in, set the server's `PASSWORD_SIGN_IN` to the same value as
+`APP_REVIEW_PASSWORD` and restart or redeploy. Reviewers tap **App Review Sign-In**
+on the welcome screen and enter the password from the demo password field.
+The account can browse maps and directions but cannot edit map data.
+Unset or empty `PASSWORD_SIGN_IN` and restart or redeploy to disable sign-in
+and hide the button.
 
 ### Screenshots and graphics
 

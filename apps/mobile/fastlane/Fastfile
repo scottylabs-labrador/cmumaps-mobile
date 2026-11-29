@@ -37,19 +37,19 @@ platform :android do
 end
 
 platform :ios do
-  desc "Upload Apple listing text and supplied screenshots; never submit or release"
+  desc "Upload Apple listing metadata and App Review notes and demo credentials; never submit or release"
   lane :metadata do
-    review_information = JSON.parse(File.read(File.join(fastlane_dir, "review_information.json")), symbolize_names: true)
-    %i[first_name last_name phone_number email_address notes].each do |field|
-      value = review_information[field].to_s.strip
-      if value.empty?
-        UI.user_error!("The #{field} field in fastlane/review_information.json must not be empty.")
-      end
-    end
+    info = JSON.parse(File.read(File.join(fastlane_dir, "review_information.json")))
+    notes = info["notes"]
+    UI.user_error!("fastlane/review_information.json must contain non-empty notes.") unless notes.is_a?(String) && !notes.strip.empty?
     review_password = ENV.fetch("APP_REVIEW_PASSWORD", "")
     UI.user_error!("APP_REVIEW_PASSWORD must match the server's PASSWORD_SIGN_IN value.") if review_password.strip.empty? || review_password.include?("REPLACE_ME")
-    review_information[:demo_user] = "review@cmumaps.com"
-    review_information[:demo_password] = review_password
+    review_attributes = {
+      "notes" => notes,
+      "demo_account_name" => "review@cmumaps.com",
+      "demo_account_password" => review_password,
+      "demo_account_required" => true
+    }
 
     config = expo_config
     identifier = config.fetch("ios").fetch("bundleIdentifier")
@@ -74,10 +74,10 @@ platform :ios do
     else
       conflict = versions.find { |candidate| !%w[READY_FOR_DISTRIBUTION REMOVED_FROM_SALE].include?(candidate.app_version_state) }
       UI.user_error!("Another iOS version (#{conflict.version_string}) exists; refusing to rename it.") if conflict
-      Spaceship::ConnectAPI.post_app_store_version(
+      matching = Spaceship::ConnectAPI.post_app_store_version(
         app_id: app.id,
         attributes: { versionString: version, platform: "IOS" }
-      )
+      ).to_models.first
     end
     # Guard above selects the version; Deliver must never rename a draft.
     upload_to_app_store(
@@ -91,7 +91,6 @@ platform :ios do
       overwrite_screenshots: false,
       skip_binary_upload: true,
       skip_metadata: false,
-      app_review_information: review_information,
       submit_for_review: false,
       automatic_release: false,
       force: true,
@@ -100,5 +99,8 @@ platform :ios do
       secondary_category: "UTILITIES",
       app_rating_config_path: File.join(fastlane_dir, "age_rating.json")
     )
+    detail = matching.fetch_app_store_review_detail(includes: nil)
+    UI.user_error!("Set up App Review Information in App Store Connect first.") unless detail
+    detail.update(attributes: review_attributes)
   end
 end

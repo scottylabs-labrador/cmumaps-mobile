@@ -116,10 +116,17 @@ export const CampusMap = ({
   const userHeading = useUserHeading(Boolean(userPosition));
   const [latitudeDelta, setLatitudeDelta] = useState(initialRegion.latitudeDelta);
   const [mapHeight, setMapHeight] = useState(Dimensions.get("window").height);
+  // Use the same native fix as the blue dot, not the slower Expo location watch.
+  const [nativeUserPosition, setNativeUserPosition] = useState<GeoCoordinate | null>(null);
+  const arrowPosition = nativeUserPosition ?? userPosition;
   const facingArrow =
-    userPosition && userHeading !== null
-      ? headingArrow(userPosition, userHeading, headingArrowRadius(latitudeDelta, mapHeight))
+    userPosition && arrowPosition && userHeading !== null
+      ? headingArrow(arrowPosition, userHeading, headingArrowRadius(latitudeDelta, mapHeight))
       : null;
+
+  useEffect(() => {
+    if (!userPosition) setNativeUserPosition(null);
+  }, [userPosition]);
 
   const hasRoomAt = (point: GeoCoordinate | undefined) => {
     if (!point || !rooms) {
@@ -152,6 +159,20 @@ export const CampusMap = ({
       cameraZoomRange={cameraZoomRange}
       maxZoomLevel={Platform.OS === "ios" ? iosMaxZoomLevel : undefined}
       showsUserLocation={Boolean(userPosition)}
+      onUserLocationChange={({ nativeEvent }) => {
+        const coordinate = nativeEvent.coordinate;
+        if (
+          userPosition &&
+          coordinate &&
+          Number.isFinite(coordinate.latitude) &&
+          Number.isFinite(coordinate.longitude)
+        ) {
+          setNativeUserPosition({
+            latitude: coordinate.latitude,
+            longitude: coordinate.longitude,
+          });
+        }
+      }}
       showsBuildings={false}
       pitchEnabled={false}
       onPress={(event) => {

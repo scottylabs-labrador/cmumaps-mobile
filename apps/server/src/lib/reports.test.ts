@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vite-plus/test";
-import { deliverReport, ReportLimiter } from "./reports";
+import { deliverReport } from "./reports";
 
 const report = {
   message: "  Broken <!channel>  ",
@@ -53,12 +53,4 @@ test("upstream errors, non-ok responses, and timeouts are sanitized and never re
     });
     expect(send).toHaveBeenCalledTimes(1);
   }
-});
-
-test("rate limit isolates addresses and expires after ten minutes", () => {
-  const limiter = new ReportLimiter();
-  for (let i = 0; i < 5; i++) limiter.check("a", 0);
-  expect(() => limiter.check("a", 1)).toThrow("Too many reports");
-  expect(() => limiter.check("b", 1)).not.toThrow();
-  expect(() => limiter.check("a", 600_000)).not.toThrow();
 });

@@ -1,7 +1,7 @@
-import type { Request as ExpressRequest } from "express";
-import { Body, Controller, Post, Request, Route, SuccessResponse } from "tsoa";
+import { Body, Controller, Middlewares, Post, Route, SuccessResponse } from "tsoa";
 import { env } from "../env";
-import { deliverReport, ReportLimiter } from "../lib/reports";
+import { deliverReport } from "../lib/reports";
+import { reportRateLimit } from "../middleware/reportRateLimit";
 
 interface ReportBody {
   message: string;
@@ -10,18 +10,12 @@ interface ReportBody {
   platform: string;
 }
 
-const limiter = new ReportLimiter();
-
 @Route("reports")
 export class ReportController extends Controller {
   @Post("/")
+  @Middlewares(reportRateLimit)
   @SuccessResponse("204", "Delivered")
-  public async submitReport(
-    @Body() body: ReportBody,
-    @Request() request: ExpressRequest,
-  ): Promise<void> {
-    // Do not trust caller-supplied X-Forwarded-For on this public endpoint.
-    limiter.check(request.socket.remoteAddress ?? "unknown");
+  public async submitReport(@Body() body: ReportBody): Promise<void> {
     await deliverReport(body, env.SLACK_REPORT_WEBHOOK_URL);
     this.setStatus(204);
   }

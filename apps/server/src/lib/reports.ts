@@ -10,27 +10,6 @@ export const reportSchema = z.strictObject({
 
 export type Report = z.infer<typeof reportSchema>;
 
-/** Per-process backstop, not a distributed abuse-prevention system. */
-export class ReportLimiter {
-  private entries = new Map<string, { count: number; expires: number }>();
-
-  public check(address: string, now = Date.now()): void {
-    for (const [key, entry] of this.entries) {
-      if (entry.expires <= now) this.entries.delete(key);
-    }
-    const entry = this.entries.get(address);
-    if (entry) {
-      if (entry.count >= 5) throw new HttpError(429, "Too many reports. Please try again later.");
-      entry.count++;
-    } else {
-      if (this.entries.size >= 10_000) {
-        throw new HttpError(429, "Too many reports. Please try again later.");
-      }
-      this.entries.set(address, { count: 1, expires: now + 10 * 60_000 });
-    }
-  }
-}
-
 export const deliverReport = async (
   input: unknown,
   webhook: string | undefined,

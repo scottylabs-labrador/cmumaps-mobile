@@ -1,4 +1,4 @@
-import type { Buildings, GeoRooms, Pois, PreciseRoute } from "@cmumaps/common";
+import type { Buildings, GeoRooms, PreciseRoute } from "@cmumaps/common";
 
 export interface SearchDocument {
   id: string;
@@ -15,6 +15,5 @@ export interface CampusDataAdapter {
   getBuildings: () => Promise<Buildings>;
   search: (query: string) => Promise<SearchDocument[]>;
   getFloorplan: (floorCode: string) => Promise<GeoRooms>;
-  getPois: (floorCode: string) => Promise<Pois>;
   getRoutes: (start: string, end: string) => Promise<Record<string, PreciseRoute>>;
 }

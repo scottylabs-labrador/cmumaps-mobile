@@ -1,4 +1,4 @@
-import type { Buildings, GeoRooms, Pois, PreciseRoute } from "@cmumaps/common";
+import type { Buildings, GeoRooms, PreciseRoute } from "@cmumaps/common";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import type { CampusDataAdapter, SearchDocument } from "@/api/adapter";
 import { authClient } from "@/auth/client";
@@ -29,7 +29,6 @@ export const httpCampusDataAdapter: CampusDataAdapter = {
   },
   getFloorplan: (floorCode) =>
     apiGet<GeoRooms>(`/floors/${encodeURIComponent(floorCode)}/floorplan`),
-  getPois: (floorCode) => apiGet<Pois>(`/floors/${encodeURIComponent(floorCode)}/pois`),
   getRoutes: (start, end) => {
     const params = new URLSearchParams({ start, end });
     return apiGet<Record<string, PreciseRoute>>(`/path?${params.toString()}`);
@@ -66,14 +65,6 @@ export const useFloorplans = (floorCodes: string[], enabled: boolean) =>
         apiGet<GeoRooms>(`/floors/${encodeURIComponent(floorCode)}/floorplan`, signal),
       enabled: enabled && floorCodes.length > 0,
     })),
-  });
-
-export const usePois = (floorCode: string | null, enabled = true) =>
-  useQuery({
-    queryKey: ["pois", floorCode],
-    queryFn: ({ signal }) =>
-      apiGet<Pois>(`/floors/${encodeURIComponent(floorCode ?? "")}/pois`, signal),
-    enabled: Boolean(floorCode) && enabled,
   });
 
 export const useRoutePaths = (start: string | undefined, end: string | undefined, enabled = true) =>

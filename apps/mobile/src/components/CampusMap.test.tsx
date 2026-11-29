@@ -43,7 +43,6 @@ const position = { latitude: 40.4433, longitude: -79.9436 };
 const props: ComponentProps<typeof CampusMap> = {
   buildings: undefined,
   rooms: undefined,
-  pois: undefined,
   line: [],
   userPosition: position,
   camera: null,

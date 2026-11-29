@@ -75,7 +75,6 @@ const createInMemoryAdapter = (
   getBuildings: async () => buildings,
   search: async () => [],
   getFloorplan: async (floorCode) => (floorCode === "CUC-2" ? cucFloor2 : {}),
-  getPois: async () => ({}),
   getRoutes: async (start, end) => {
     const hit = routesByPair[`${start}->${end}`];
     if (!hit) {

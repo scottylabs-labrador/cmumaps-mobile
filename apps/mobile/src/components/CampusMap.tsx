@@ -1,4 +1,4 @@
-import type { Buildings, GeoCoordinate, GeoRooms, Pois } from "@cmumaps/common";
+import type { Buildings, GeoCoordinate, GeoRooms } from "@cmumaps/common";
 import { getRoomTypeDetails } from "@cmumaps/common";
 import { useEffect, useRef, useState } from "react";
 import { Dimensions, Platform, Text, View } from "react-native";
@@ -24,7 +24,6 @@ interface Props {
   buildings: Buildings | undefined;
   rooms: GeoRooms | undefined;
   roomLabels?: VisibleRoomLabel[];
-  pois: Pois | undefined;
   line: GeoCoordinate[];
   completedLine?: GeoCoordinate[];
   remainingLine?: GeoCoordinate[];
@@ -95,7 +94,6 @@ export const CampusMap = ({
   buildings,
   rooms,
   roomLabels,
-  pois,
   line,
   completedLine,
   remainingLine,
@@ -321,16 +319,6 @@ export const CampusMap = ({
               </Marker>
             );
           })
-        : null}
-      {pois
-        ? Object.entries(pois).map(([id, poi]) => (
-            <Marker
-              key={id}
-              coordinate={{ latitude: poi.latitude, longitude: poi.longitude }}
-              title={poi.type || "Point"}
-              pinColor={theme.green}
-            />
-          ))
         : null}
       {progressLines ? (
         <>

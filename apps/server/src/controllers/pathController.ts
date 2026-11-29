@@ -11,12 +11,4 @@ export class PathController {
   public path(@Query() start: string, @Query() end: string): Promise<Record<string, PreciseRoute>> {
     return pathService.calculatePath(start, end);
   }
-
-  @Get("/public")
-  public async publicPath(
-    @Query() start: string,
-    @Query() end: string,
-  ): Promise<Record<string, PreciseRoute>> {
-    return await pathService.calculatePublicPath(start, end);
-  }
 }

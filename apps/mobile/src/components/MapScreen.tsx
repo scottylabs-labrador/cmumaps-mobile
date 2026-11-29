@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { BackHandler, Dimensions, Keyboard, Pressable, Share, TextInput, View } from "react-native";
 import type { Region } from "react-native-maps";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useBuildings, useFloorplan, useFloorplans, usePois } from "@/api/client";
+import { useBuildings, useFloorplan, useFloorplans } from "@/api/client";
 import { signOut } from "@/auth/client";
 import { AboutPanel } from "@/components/AboutPanel";
 import { AccountCardModal, AccountDial } from "@/components/AccountControls";
@@ -111,7 +111,6 @@ export const MapScreen = () => {
   const building = buildingCode ? buildings.data?.[buildingCode] : undefined;
   const floorCode = activeFloor ? formatFloorCode(activeFloor) : null;
   const rooms = useFloorplan(floorCode);
-  const pois = usePois(floorCode);
 
   const screenWidth = Dimensions.get("window").width;
   const switcherResolution =
@@ -318,7 +317,6 @@ export const MapScreen = () => {
         buildings={buildings.data}
         rooms={mergedRooms}
         roomLabels={roomLabels}
-        pois={pois.data}
         line={plan.line}
         completedLine={step.progressLines?.completed}
         remainingLine={step.progressLines?.remaining}

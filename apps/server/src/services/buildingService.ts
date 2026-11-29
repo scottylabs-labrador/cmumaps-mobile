@@ -1,9 +1,5 @@
-import type { Building, BuildingMetadata, Buildings, GeoCoordinate } from "@cmumaps/common";
-import { ERROR_CODES } from "@cmumaps/common";
+import type { Buildings, GeoCoordinate } from "@cmumaps/common";
 import { db } from "@cmumaps/db/client";
-import { building as buildingTable, floor as floorTable } from "@cmumaps/db/schema";
-import { and, eq } from "drizzle-orm";
-import { BuildingError } from "../errors/error.ts";
 
 export const buildingService = {
   async getBuildings(): Promise<Buildings> {
@@ -29,67 +25,6 @@ export const buildingService = {
       };
     }
     return buildings;
-  },
-
-  async getBuilding(buildingCode: string): Promise<Building> {
-    const building = await db.query.building.findFirst({
-      where: eq(buildingTable.buildingCode, buildingCode),
-      with: { floors: true },
-    });
-
-    if (!building) {
-      throw new BuildingError(ERROR_CODES.INVALID_BUILDING_CODE);
-    }
-
-    return {
-      code: building.buildingCode,
-      name: building.name,
-      defaultOrdinal: building.defaultOrdinal,
-      defaultFloor: building.floors.find((floor) => floor.isDefault)?.floorLevel ?? null,
-      labelLatitude: building.labelLatitude,
-      labelLongitude: building.labelLongitude,
-      shape: building.shape as unknown as GeoCoordinate[][],
-      hitbox: building.hitbox as unknown as GeoCoordinate[],
-      floors: this.sortFloors(building.floors.map((floor) => floor.floorLevel)),
-      isMapped: true,
-    };
-  },
-
-  async getBuildingsMetadata(): Promise<BuildingMetadata[]> {
-    const buildings = await db.query.building.findMany({
-      columns: {
-        buildingCode: true,
-        name: true,
-      },
-      with: { floors: { columns: { isDefault: true, floorLevel: true } } },
-    });
-    return buildings
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .map((building) => ({
-        buildingCode: building.buildingCode,
-        name: building.name,
-        defaultFloor: building.floors.find((floor) => floor.isDefault)?.floorLevel ?? null,
-      }));
-  },
-
-  async getBuildingName(buildingCode: string) {
-    const building = await db.query.building.findFirst({
-      where: eq(buildingTable.buildingCode, buildingCode),
-      columns: { name: true },
-    });
-    return building?.name;
-  },
-
-  async getDefaultFloor(buildingCode: string) {
-    const floor = await db.query.floor.findFirst({
-      where: and(eq(floorTable.buildingCode, buildingCode), eq(floorTable.isDefault, true)),
-    });
-
-    if (!floor) {
-      throw new BuildingError(ERROR_CODES.NO_DEFAULT_FLOOR);
-    }
-
-    return floor.floorLevel;
   },
 
   sortFloors(floors: string[]) {
@@ -118,14 +53,5 @@ export const buildingService = {
       floorCodeOrder.indexOf(f2) - floorCodeOrder.indexOf(f1);
 
     return floors.sort(floorLevelSort);
-  },
-
-  async getBuildingFloors(buildingCode: string) {
-    const floors = await db.query.floor.findMany({
-      where: eq(floorTable.buildingCode, buildingCode),
-      columns: { floorLevel: true },
-    });
-
-    return this.sortFloors(floors.map((floor) => floor.floorLevel));
   },
 };

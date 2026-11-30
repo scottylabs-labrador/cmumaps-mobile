@@ -173,14 +173,12 @@ and hide the button.
 
 The stores have separate screenshot directories:
 
-- iOS: `metadata/ios/screenshots/en-US`
-- Android: `metadata/android/en-US/images/phoneScreenshots`
+- iOS: `metadata/ios/screenshots/en-US` (1206×2622). For manual uploads, select
+  the **iPhone 6.1-inch or 6.3-inch Display** slot in App Store Connect.
+- Android: `metadata/android/en-US/images/phoneScreenshots` (1320×2868).
 
-Each directory currently contains the same six PNGs (`01.png` through `06.png`,
-1320×2868). Replace the Android files independently when Android captures are ready.
-For manual uploads in App Store Connect, select **iPhone 6.9-inch Display**.
-Leave the smaller display slots without custom screenshots so Apple can use
-scaled versions of the 6.9-inch set.
+Each directory contains six PNGs. Replace the Android files independently when
+Android captures are ready.
 
 Android also has `featureGraphic.png` (1024×500) and `icon.png` (512×512) in its
 images directory. Apple's app icon comes from the binary; Apple has no

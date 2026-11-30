@@ -112,7 +112,7 @@ Never commit keys or place them in app assets. Rotate/revoke unused credentials.
 All paths below are relative to `apps/mobile/fastlane/`.
 
 Shared English copy lives in `metadata/shared/en-US/`. Store-specific files in
-`metadata/android/en-US/` and `metadata/ios/en-US/` link to that copy where
+`metadata/android/en-US/` and `metadata/ios/listing/en-US/` link to that copy where
 appropriate. Edit canonical shared files to update both stores:
 
 - `title.txt`: Android title and iOS name.
@@ -121,7 +121,7 @@ appropriate. Edit canonical shared files to update both stores:
 
 iOS `subtitle.txt`, `keywords.txt`, and support/privacy URLs remain separate
 files. Promotional text and subtitle are distinct Apple fields. Apple categories
-are set in `Fastfile`; copyright is in `metadata/ios/copyright.txt`.
+are set in `Fastfile`; copyright is in `metadata/ios/listing/copyright.txt`.
 Store limits differ; Fastlane and the store APIs validate uploads.
 
 `age_rating.json` uses Apple's current API fields, including
@@ -171,17 +171,27 @@ and hide the button.
 
 ### Screenshots and graphics
 
-Canonical screenshots are `metadata/shared/screenshots/en-US/01.png`–`03.png`.
-Apple reads this directory directly; Android's
-`metadata/android/en-US/images/phoneScreenshots` links to it. Android also has
-`featureGraphic.png` (1024×500) and `icon.png` (512×512) in its images directory.
-Apple's app icon comes from the binary; Apple has no separate feature graphic.
+The stores have separate screenshot directories:
+
+- iOS: `metadata/ios/screenshots/en-US`
+- Android: `metadata/android/en-US/images/phoneScreenshots`
+
+Each directory currently contains the same six PNGs (`01.png` through `06.png`,
+1320×2868). Replace the Android files independently when Android captures are ready.
+For manual uploads in App Store Connect, select **iPhone 6.9-inch Display**.
+Leave the smaller display slots without custom screenshots so Apple can use
+scaled versions of the 6.9-inch set.
+
+Android also has `featureGraphic.png` (1024×500) and `icon.png` (512×512) in its
+images directory. Apple's app icon comes from the binary; Apple has no
+separate feature graphic.
 
 Fastlane identifies Apple device/display classes from image dimensions.
 No iPad screenshots are supplied; native iPad support is separately controlled
-by `ios.supportsTablet`. Android screenshots must be 320–3840 pixels per side,
-with the longer side no more than twice the shorter side. Filename sorting
-determines order. Use high-resolution, device-accurate images reflecting the
+by `ios.supportsTablet`. Standard Google Play phone screenshots must be JPEG or
+24-bit PNG with no alpha, 320–3840 pixels per side, with the longer side no more
+than 2.3 times the shorter side. Filename sorting determines order within each
+set. Use high-resolution, device-accurate images reflecting the
 shipped app; upscaling does not restore detail, and valid dimensions do not
 guarantee review acceptance.
 

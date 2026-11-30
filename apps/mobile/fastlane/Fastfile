@@ -39,6 +39,7 @@ end
 platform :ios do
   desc "Upload Apple listing metadata and App Review notes and demo credentials; never submit or release"
   lane :metadata do
+    screenshots_path = File.join(fastlane_dir, "metadata", "ios", "screenshots")
     info = JSON.parse(File.read(File.join(fastlane_dir, "review_information.json")))
     notes = info["notes"]
     UI.user_error!("fastlane/review_information.json must contain non-empty notes.") unless notes.is_a?(String) && !notes.strip.empty?
@@ -85,9 +86,9 @@ platform :ios do
       app_identifier: identifier,
       app_version: version,
       skip_app_version_update: true,
-      metadata_path: File.join(fastlane_dir, "metadata", "ios"),
-      screenshots_path: File.join(fastlane_dir, "metadata", "shared", "screenshots"),
-      skip_screenshots: Dir.glob(File.join(fastlane_dir, "metadata", "shared", "screenshots", "*", "*.{png,jpg,jpeg}")).empty?,
+      metadata_path: File.join(fastlane_dir, "metadata", "ios", "listing"),
+      screenshots_path: screenshots_path,
+      skip_screenshots: Dir.glob(File.join(screenshots_path, "*", "*.{png,jpg,jpeg}")).empty?,
       overwrite_screenshots: false,
       skip_binary_upload: true,
       skip_metadata: false,

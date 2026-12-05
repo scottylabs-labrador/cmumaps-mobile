@@ -1,1 +1,25 @@
-A user is normally required to sign in with a Carnegie Mellon University account to use the app. For App Review, we provide a dedicated password bypass. On the welcome screen, tap App Review sign-in and enter the password supplied in the demo account password field. We plan to disable this review-only sign-in method on the server after App Review is complete and before the app is publicly released.
+1. The screen recording is attached. Users sign in with an existing Carnegie
+Mellon University account, so the app has no account registration or account
+deletion flow. The app also has no user-generated content and no paid features.
+
+2. CMU Maps helps Carnegie Mellon University affiliates find information around
+campus. Users can search for buildings, floors, and rooms, view floor plans and
+place details, and get directions to campus destinations.
+
+3. A user is normally required to sign in with a Carnegie Mellon University
+account to use the app. For App Review, we provide a dedicated password bypass.
+On the welcome screen, tap "App Review Sign-In". Enter the password from the
+demo account password field, then tap "Sign in". We plan to disable this
+review-only sign-in method on the server after App Review is complete and
+before the app is publicly released.
+
+4. Apple Maps provides the base map on iOS. Keycloak service using CMU SAML
+provides institutional OIDC sign-in. The CMU Maps backend runs on Railway and
+uses PostgreSQL to provide the data and API that power the app's core features.
+
+5. The app provides the same features and content in all regions. However, CMU
+Maps is focused on the Carnegie Mellon University campus in Pittsburgh,
+Pennsylvania.
+
+6. The app does not operate in a highly regulated industry and does not include
+protected third-party material.

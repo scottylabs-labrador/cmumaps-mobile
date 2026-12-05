@@ -174,9 +174,9 @@ and hide the button.
 The stores have separate screenshot directories:
 
 - iOS: `metadata/ios/screenshots/en-US` contains six iPhone screenshots
-  (1206×2622) and six `*-ipad-13.png` screenshots (2064×2752). For manual uploads,
-  use the **iPhone 6.1-inch or 6.3-inch Display** and **iPad 13-inch Display**
-  slots, respectively.
+  (1206×2622). For manual uploads, use the **iPhone 6.1-inch or 6.3-inch Display**
+  slot. The native app targets iPhone only (`ios.supportsTablet: false`); on
+  iPad, use the [CMU Maps website](https://cmumaps.com).
 - Android: `metadata/android/en-US/images/phoneScreenshots` (1320×2868).
   Replace the six PNGs independently when Android captures are ready.
 
@@ -185,9 +185,7 @@ images directory. Apple's app icon comes from the binary; Apple has no
 separate feature graphic.
 
 Fastlane identifies Apple device/display classes from image dimensions.
-The iPad files are temporarily padded iPhone screenshots. Replace them with
-native iPad captures for an accurate listing. Native iPad support is controlled
-by `ios.supportsTablet`. Standard Google Play phone screenshots must be JPEG or
+Standard Google Play phone screenshots must be JPEG or
 24-bit PNG with no alpha, 320–3840 pixels per side, with the longer side no more
 than 2.3 times the shorter side. Filename sorting determines order within each
 set. Use high-resolution, device-accurate images reflecting the

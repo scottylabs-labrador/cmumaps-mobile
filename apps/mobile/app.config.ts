@@ -40,7 +40,7 @@ const config: ExpoConfig = {
   userInterfaceStyle: "light",
   ios: {
     bundleIdentifier,
-    supportsTablet: true,
+    supportsTablet: false,
     associatedDomains,
     infoPlist: {
       NSLocationWhenInUseUsageDescription:

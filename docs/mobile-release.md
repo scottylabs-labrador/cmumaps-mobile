@@ -148,7 +148,7 @@ a build. Google publishing runs independently.
 The `ios metadata` lane updates the App Review Information on the matching
 iOS version:
 
-- **Notes** come from `apps/mobile/fastlane/review_information.json`.
+- **Notes** come from `apps/mobile/fastlane/review_information.txt`.
 - **Demo credentials** are `review@cmumaps.com` and the `APP_REVIEW_PASSWORD`
   secret. CI sets **Sign-in required**.
 - **Reviewer contact details** (first name, last name, phone, and email) are

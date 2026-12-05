@@ -40,9 +40,8 @@ platform :ios do
   desc "Upload Apple listing metadata and App Review notes and demo credentials; never submit or release"
   lane :metadata do
     screenshots_path = File.join(fastlane_dir, "metadata", "ios", "screenshots")
-    info = JSON.parse(File.read(File.join(fastlane_dir, "review_information.json")))
-    notes = info["notes"]
-    UI.user_error!("fastlane/review_information.json must contain non-empty notes.") unless notes.is_a?(String) && !notes.strip.empty?
+    notes = File.read(File.join(fastlane_dir, "review_information.txt"), encoding: "UTF-8").strip
+    UI.user_error!("fastlane/review_information.txt must contain non-empty notes.") if notes.empty?
     review_password = ENV.fetch("APP_REVIEW_PASSWORD", "")
     UI.user_error!("APP_REVIEW_PASSWORD must match the server's PASSWORD_SIGN_IN value.") if review_password.strip.empty? || review_password.include?("REPLACE_ME")
     review_attributes = {

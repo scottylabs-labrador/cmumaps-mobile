@@ -1,7 +1,7 @@
 import type { GeoCoordinate } from "@cmumaps/common";
 import { getSearchContext } from "../utils/search/build.ts";
 import { parseQuery } from "../utils/search/parse.ts";
-import { BM25Term, distanceWeightedScore, topN } from "../utils/search/rank.ts";
+import { BM25Term, distanceWeightedScore, rankNearbyRooms, topN } from "../utils/search/rank.ts";
 import type { Document } from "../utils/search/types.ts";
 
 const DEFAULT_NUM_RESULTS = 20;
@@ -41,6 +41,11 @@ async function getOrBuildSearchContext() {
 }
 
 export const searchService = {
+  async nearbyRooms(position: GeoCoordinate): Promise<Document[]> {
+    const { documents } = await getOrBuildSearchContext();
+    return rankNearbyRooms(documents, position);
+  },
+
   async search(query: string, n?: number, lat?: number, lon?: number): Promise<Document[]> {
     const startTime = Date.now();
 

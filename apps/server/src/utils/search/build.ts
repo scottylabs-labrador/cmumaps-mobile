@@ -1,4 +1,4 @@
-import type { Buildings, GeoCoordinate, RoomType } from "@cmumaps/common";
+import type { Buildings, Floor, GeoCoordinate, RoomType } from "@cmumaps/common";
 import { db } from "@cmumaps/db/client";
 import { buildingService } from "../../services/buildingService.ts";
 import { parseQuery } from "./parse.ts";
@@ -44,6 +44,7 @@ export function roomToDocument({
   alias,
   labelPosition,
   roomType,
+  floor,
 }: {
   id: string;
   name: string;
@@ -52,6 +53,7 @@ export function roomToDocument({
   alias: string;
   labelPosition: GeoCoordinate;
   roomType: RoomType;
+  floor: Floor;
 }): { doc: Document; terms: string[] } {
   const doc: Document = {
     id,
@@ -60,6 +62,7 @@ export function roomToDocument({
     labelPosition,
     type: "room",
     roomType,
+    floor,
     alias,
     numTerms: 0,
   };
@@ -254,6 +257,7 @@ export function buildSearchIndex(floorplans: FloorPlans, buildingMap: Buildings)
           alias: room.alias.join(", "),
           labelPosition: room.labelPosition,
           roomType: room.type,
+          floor: room.floor,
         });
 
         const docId = `${buildingCode}-${floorId}-${roomId}`;

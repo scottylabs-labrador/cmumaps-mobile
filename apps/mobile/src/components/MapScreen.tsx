@@ -42,6 +42,7 @@ import {
   deriveChromeVisibility,
   floorplansUnavailable,
   mapFloorAfterClosingPlaceSheet,
+  nearbyRoomSearchPosition,
   resolveNavigationStep,
   resolveViewportFloor,
   visibleAdjacentFloorCodes,
@@ -610,6 +611,7 @@ export const MapScreen = () => {
           >
             <SearchResults
               query={searchQuery}
+              nearbyPosition={nearbyRoomSearchPosition(navEdit, searchQuery, userPosition)}
               showYourLocation={navEdit !== null}
               pickingWaypoint={navEdit !== null || (Boolean(src) && !dst)}
               onPickWaypoint={(value) => {

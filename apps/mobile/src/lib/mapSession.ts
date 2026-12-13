@@ -25,6 +25,12 @@ import { type RoutePlan, type RouteSummary, summarizeDistance, summarizeRoute } 
 
 export type ActiveModal = "none" | "dial" | "account" | "about" | "steps" | "report";
 
+export const nearbyRoomSearchPosition = (
+  field: "src" | "dst" | null,
+  query: string,
+  position: GeoCoordinate | null,
+): GeoCoordinate | null => (field === "src" && !query.trim() ? position : null);
+
 export interface CameraRegion {
   latitude: number;
   longitude: number;

@@ -3,6 +3,28 @@ import type { GeoCoordinate } from "@cmumaps/common";
 import { dist } from "@cmumaps/common";
 import type { Document } from "./types.ts";
 
+export const isValidSearchPosition = ({ latitude, longitude }: GeoCoordinate): boolean =>
+  Number.isFinite(latitude) &&
+  Number.isFinite(longitude) &&
+  Math.abs(latitude) <= 90 &&
+  Math.abs(longitude) <= 180;
+
+export function rankNearbyRooms(
+  documents: Record<string, Document>,
+  position: GeoCoordinate,
+): Document[] {
+  const candidates: { key: string; room: Document; distance: number }[] = [];
+  for (const [key, room] of Object.entries(documents)) {
+    if (room.type !== "room" || !room.labelPosition) continue;
+    const distance = dist(position, room.labelPosition);
+    if (distance <= 100) candidates.push({ key, room, distance });
+  }
+  return candidates
+    .sort((a, b) => a.distance - b.distance || a.key.localeCompare(b.key))
+    .slice(0, 5)
+    .map(({ room }) => room);
+}
+
 /**
  * Calculate BM25 score for a single term
  * @param termFreq - Term frequency in the document

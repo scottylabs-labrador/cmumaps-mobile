@@ -1,4 +1,4 @@
-import type { Buildings, GeoRooms, PreciseRoute } from "@cmumaps/common";
+import type { Buildings, GeoCoordinate, GeoRooms, PreciseRoute } from "@cmumaps/common";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import type { CampusDataAdapter, SearchDocument } from "@/api/adapter";
 import { authClient } from "@/auth/client";
@@ -47,6 +47,20 @@ export const useSearch = (query: string) =>
     queryFn: ({ signal }) =>
       apiGet<SearchDocument[]>(`/search?${new URLSearchParams({ query })}`, signal),
     enabled: query.trim().length > 0,
+  });
+
+export const useNearbyRooms = (position: GeoCoordinate | null) =>
+  useQuery({
+    queryKey: ["nearbyRooms", position],
+    queryFn: ({ signal }) => {
+      if (!position) return [];
+      const params = new URLSearchParams({
+        lat: String(position.latitude),
+        lon: String(position.longitude),
+      });
+      return apiGet<SearchDocument[]>(`/search/nearby-rooms?${params}`, signal);
+    },
+    enabled: position !== null,
   });
 
 export const useFloorplan = (floorCode: string | null, enabled = true) =>

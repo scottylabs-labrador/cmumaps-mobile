@@ -5,6 +5,7 @@ import type MapView from "react-native-maps";
 const harness = vi.hoisted(() => ({
   states: [] as unknown[],
   cursor: 0,
+  spoofedLocation: null as { latitude: number; longitude: number } | null,
 }));
 
 vi.mock("react", async (original) => ({
@@ -31,6 +32,13 @@ vi.mock("react-native-maps", () => ({
   Polyline: "Polyline",
 }));
 vi.mock("@cmumaps/common", () => ({ getRoomTypeDetails: vi.fn() }));
+vi.mock("@/env", () => ({
+  env: {
+    get spoofedLocation() {
+      return harness.spoofedLocation;
+    },
+  },
+}));
 vi.mock("@/hooks/useUserHeading", () => ({ useUserHeading: () => 0 }));
 vi.mock("@/lib/geometry", () => ({ cameraForRegion: vi.fn(), isInPolygon: vi.fn() }));
 vi.mock("@/lib/userHeading", async () => import("../lib/userHeading"));
@@ -59,6 +67,24 @@ const render = (userPosition = props.userPosition) => {
 
 beforeEach(() => {
   harness.states = [];
+  harness.spoofedLocation = null;
+});
+
+test("shows the GHC test pin instead of the native blue dot and heading", () => {
+  const ghc = { latitude: 40.4435, longitude: -79.9445 };
+  harness.spoofedLocation = ghc;
+  const tree = render(ghc);
+  const children = tree.props.children.flat(Infinity);
+
+  expect(tree.props.showsUserLocation).toBe(false);
+  expect(children).toContainEqual(
+    expect.objectContaining({
+      props: expect.objectContaining({ title: "GHC (test location)", coordinate: ghc }),
+    }),
+  );
+  expect(
+    children.some((child: { props?: { zIndex?: number } } | null) => child?.props?.zIndex === 10),
+  ).toBe(false);
 });
 
 test("arrow follows the native blue dot even before the slower position prop updates", () => {

@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import * as Location from "expo-location";
+import { env } from "@/env";
 import { useMapStore } from "@/store";
 
 const watchOptions: Location.LocationOptions = {
@@ -28,6 +29,13 @@ export const useUserLocation = () => {
   const setLocationPromptVisible = useMapStore((state) => state.setLocationPromptVisible);
 
   useEffect(() => {
+    const spoofedLocation = env.spoofedLocation;
+    if (spoofedLocation) {
+      setUserPosition(spoofedLocation);
+      setLocationPromptVisible(false);
+      return;
+    }
+
     let subscription: Location.LocationSubscription | null = null;
     let active = true;
 
@@ -56,6 +64,13 @@ export const useUserLocation = () => {
 };
 
 export const requestUserLocation = async () => {
+  const spoofedLocation = env.spoofedLocation;
+  if (spoofedLocation) {
+    const { setUserPosition, setLocationPromptVisible } = useMapStore.getState();
+    setUserPosition(spoofedLocation);
+    setLocationPromptVisible(false);
+    return true;
+  }
   const result = await Location.requestForegroundPermissionsAsync();
   if (result.status !== Location.PermissionStatus.GRANTED) {
     return false;

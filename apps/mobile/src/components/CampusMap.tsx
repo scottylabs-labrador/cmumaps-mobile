@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Dimensions, Platform, Text, View } from "react-native";
 import { cssInterop } from "nativewind";
 import MapView, { Marker, Polygon, Polyline, type Region } from "react-native-maps";
+import { env } from "@/env";
 import { useUserHeading } from "@/hooks/useUserHeading";
 import { cameraForRegion, isInPolygon } from "@/lib/geometry";
 import type { VisibleRoomLabel } from "@/lib/mapSession";
@@ -111,14 +112,16 @@ export const CampusMap = ({
   const mapRef = useRef<MapView>(null);
   const lastCameraIntent = useRef("");
   const lastFeaturePressAt = useRef(0);
-  const userHeading = useUserHeading(Boolean(userPosition));
+  const spoofedLocation = env.spoofedLocation;
+  const showsNativeLocation = Boolean(userPosition && !spoofedLocation);
+  const userHeading = useUserHeading(showsNativeLocation);
   const [latitudeDelta, setLatitudeDelta] = useState(initialRegion.latitudeDelta);
   const [mapHeight, setMapHeight] = useState(Dimensions.get("window").height);
   // Use the same native fix as the blue dot, not the slower Expo location watch.
   const [nativeUserPosition, setNativeUserPosition] = useState<GeoCoordinate | null>(null);
   const arrowPosition = nativeUserPosition ?? userPosition;
   const facingArrow =
-    userPosition && arrowPosition && userHeading !== null
+    showsNativeLocation && arrowPosition && userHeading !== null
       ? headingArrow(arrowPosition, userHeading, headingArrowRadius(latitudeDelta, mapHeight))
       : null;
 
@@ -156,11 +159,11 @@ export const CampusMap = ({
       initialRegion={initialRegion}
       cameraZoomRange={cameraZoomRange}
       maxZoomLevel={Platform.OS === "ios" ? iosMaxZoomLevel : undefined}
-      showsUserLocation={Boolean(userPosition)}
+      showsUserLocation={showsNativeLocation}
       onUserLocationChange={({ nativeEvent }) => {
         const coordinate = nativeEvent.coordinate;
         if (
-          userPosition &&
+          showsNativeLocation &&
           coordinate &&
           Number.isFinite(coordinate.latitude) &&
           Number.isFinite(coordinate.longitude)
@@ -335,6 +338,9 @@ export const CampusMap = ({
         </>
       ) : line.length > 1 ? (
         <Polyline coordinates={line} strokeColor={theme.green} strokeWidth={5} />
+      ) : null}
+      {spoofedLocation ? (
+        <Marker coordinate={spoofedLocation} title="GHC (test location)" pinColor="#007AFF" />
       ) : null}
       {facingArrow ? (
         <Polygon

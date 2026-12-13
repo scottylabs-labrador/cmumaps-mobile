@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import type { Buildings, GeoRooms } from "@cmumaps/common";
 import {
+  nearbyRoomWaypointToken,
   parseCampusTarget,
   parseWaypointToken,
   targetDetail,
@@ -13,6 +14,7 @@ import {
   targetTitle,
   targetWaypointToken,
 } from "./campusTarget";
+import { resolveWaypointData } from "./routePlan";
 
 const buildings: Buildings = {
   CUC: {
@@ -61,6 +63,34 @@ const rooms: GeoRooms = {
 };
 
 describe("campusTarget", () => {
+  test("resolves a nearby start using its mapped floor even when the room name has no floor prefix", () => {
+    const token = nearbyRoomWaypointToken({
+      id: "room-rangos",
+      nameWithSpace: "CUC Rangos, West",
+      fullNameWithSpace: "Cohon University Center Rangos, West",
+      labelPosition: null,
+      type: "room",
+      floor: { buildingCode: "CUC", level: "2" },
+      alias: "",
+    });
+    expect(parseWaypointToken(token, buildings)).toEqual({
+      kind: "room",
+      buildingCode: "CUC",
+      floor: "2",
+      roomName: "Rangos, West",
+    });
+    expect(
+      resolveWaypointData(
+        token,
+        buildings,
+        {
+          "Rangos, West": { ...rooms["222B"]!, id: "room-rangos" },
+        },
+        null,
+      ).query,
+    ).toBe("room-rangos");
+  });
+
   test("parses URL paths and floor fallback into Building, Floor, Room, and coordinates", () => {
     expect(parseCampusTarget("/", buildings)).toEqual({ kind: "home" });
     expect(parseCampusTarget("/CUC", undefined)).toEqual({ kind: "pending" });

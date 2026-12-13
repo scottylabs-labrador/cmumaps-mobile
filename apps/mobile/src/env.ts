@@ -11,6 +11,11 @@ const LOCAL_SERVER_URL = `https://local.${PROD_DOMAIN}`;
 const serverUrl = (): string => (__DEV__ ? LOCAL_SERVER_URL : PROD_SERVER_URL);
 
 export const env = {
+  get spoofedLocation() {
+    return __DEV__ && process.env.EXPO_PUBLIC_SPOOF_LOCATION === "GHC"
+      ? { latitude: 40.4435, longitude: -79.9445 }
+      : null;
+  },
   get serverUrl() {
     return serverUrl().replace(/\/$/, "");
   },

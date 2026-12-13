@@ -1,9 +1,11 @@
+import type { GeoCoordinate } from "@cmumaps/common";
 import { Building, DoorClosed, Layers, LocateFixed } from "lucide-react-native";
 import { Dimensions, Pressable, ScrollView, Text, View } from "react-native";
-import { useSearch } from "@/api/client";
+import { useNearbyRooms, useSearch } from "@/api/client";
 
 import {
   type CampusTarget,
+  nearbyRoomWaypointToken,
   targetFromSearchDocument,
   targetWaypointToken,
 } from "@/lib/campusTarget";
@@ -13,6 +15,7 @@ const MAX_DROPDOWN_HEIGHT = Math.round(Dimensions.get("window").height * 0.5);
 
 interface Props {
   query: string;
+  nearbyPosition?: GeoCoordinate | null;
   showYourLocation?: boolean;
   pickingWaypoint: boolean;
   onSelectTarget: (target: CampusTarget) => void;
@@ -21,6 +24,7 @@ interface Props {
 
 export const SearchResults = ({
   query,
+  nearbyPosition = null,
   showYourLocation = false,
   pickingWaypoint,
   onSelectTarget,
@@ -28,6 +32,13 @@ export const SearchResults = ({
 }: Props) => {
   const results = useSearch(query);
   const trimmed = query.trim();
+  const nearbyRooms = useNearbyRooms(nearbyPosition);
+  const showingNearby = !trimmed && nearbyPosition !== null;
+  const documents = trimmed
+    ? results.data
+    : showingNearby && nearbyRooms.isSuccess
+      ? nearbyRooms.data
+      : undefined;
 
   if (!trimmed && !showYourLocation) {
     return null;
@@ -57,46 +68,53 @@ export const SearchResults = ({
             </Text>
           </Pressable>
         ) : null}
-        {trimmed
-          ? results.data?.map((result) => (
-              <Pressable
-                key={`${result.type}-${result.id}`}
-                className="flex-row items-center gap-[12px] border-b-hairline border-b-[#eeeeee] px-[16px] py-[13px]"
-                onPress={() => {
-                  const target = targetFromSearchDocument(result);
-                  if (!target) {
-                    return;
-                  }
-                  if (pickingWaypoint) {
-                    const token = targetWaypointToken(target);
-                    if (token) {
-                      onPickWaypoint(token);
-                    }
-                    return;
-                  }
-                  onSelectTarget(target);
-                }}
-              >
-                <View className="h-[22px] w-[22px] items-center justify-center">
-                  {result.type === "building" ? (
-                    <Building strokeWidth={1.8} size={18} color={theme.muted} />
-                  ) : result.type === "floor" ? (
-                    <Layers strokeWidth={1.9} size={18} color={theme.muted} />
-                  ) : (
-                    <DoorClosed strokeWidth={1.8} size={18} color={theme.muted} />
-                  )}
-                </View>
-                <View className="flex-1 gap-[2px]">
-                  <Text className="text-[15px] font-medium text-ink" numberOfLines={1}>
-                    {result.fullNameWithSpace}
-                  </Text>
-                  <Text className="text-[12px] capitalize text-muted" numberOfLines={1}>
-                    {result.type === "building" ? result.id : result.type}
-                  </Text>
-                </View>
-              </Pressable>
-            ))
-          : null}
+        {documents?.map((result) => (
+          <Pressable
+            key={`${result.type}-${result.id}`}
+            className="flex-row items-center gap-[12px] border-b-hairline border-b-[#eeeeee] px-[16px] py-[13px]"
+            onPress={() => {
+              if (showingNearby) {
+                const token = nearbyRoomWaypointToken(result);
+                if (token) onPickWaypoint(token);
+                return;
+              }
+              const target = targetFromSearchDocument(result);
+              if (!target) {
+                return;
+              }
+              if (pickingWaypoint) {
+                const token = targetWaypointToken(target);
+                if (token) {
+                  onPickWaypoint(token);
+                }
+                return;
+              }
+              onSelectTarget(target);
+            }}
+          >
+            <View className="h-[22px] w-[22px] items-center justify-center">
+              {result.type === "building" ? (
+                <Building strokeWidth={1.8} size={18} color={theme.muted} />
+              ) : result.type === "floor" ? (
+                <Layers strokeWidth={1.9} size={18} color={theme.muted} />
+              ) : (
+                <DoorClosed strokeWidth={1.8} size={18} color={theme.muted} />
+              )}
+            </View>
+            <View className="flex-1 gap-[2px]">
+              <Text className="text-[15px] font-medium text-ink" numberOfLines={1}>
+                {result.fullNameWithSpace}
+              </Text>
+              <Text className="text-[12px] capitalize text-muted" numberOfLines={1}>
+                {showingNearby && result.floor
+                  ? `Floor ${result.floor.level}`
+                  : result.type === "building"
+                    ? result.id
+                    : result.type}
+              </Text>
+            </View>
+          </Pressable>
+        ))}
         {trimmed && results.isError ? (
           <View className="px-[16px] py-[14px]">
             <Text className="text-[12px] capitalize text-muted">Search is unavailable.</Text>

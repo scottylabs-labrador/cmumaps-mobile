@@ -6,6 +6,7 @@ import {
   deriveChromeVisibility,
   floorplansUnavailable,
   mapFloorAfterClosingPlaceSheet,
+  nearbyRoomSearchPosition,
   resolveNavigationStep,
   resolveViewportFloor,
   visibleAdjacentFloorCodes,
@@ -13,6 +14,16 @@ import {
 } from "./mapSession";
 import { FLOOR_ZOOM_DENSITY } from "./geometry";
 import { buildRoutePlan } from "./routePlan";
+
+test("uses location only for empty navigation start search", () => {
+  const position = { latitude: 40.4435, longitude: -79.9421 };
+  expect(nearbyRoomSearchPosition("src", "", position)).toBe(position);
+  expect(nearbyRoomSearchPosition("src", "  ", position)).toBe(position);
+  expect(nearbyRoomSearchPosition("src", "222B", position)).toBeNull();
+  expect(nearbyRoomSearchPosition("src", "", null)).toBeNull();
+  expect(nearbyRoomSearchPosition("dst", "", position)).toBeNull();
+  expect(nearbyRoomSearchPosition(null, "", position)).toBeNull();
+});
 
 const buildings: Buildings = {
   CUC: {

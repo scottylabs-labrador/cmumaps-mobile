@@ -3,6 +3,7 @@ import type { SearchDocument } from "@/api/client";
 
 const FLOOR_REGEX = /^[A-F0-9]|LL|M|EV|PH/u;
 const FLOOR_WAYPOINT_PREFIX = "floor:";
+const ROOM_WAYPOINT_PATTERN = /^room:([^:]+):([^:]+):(.+)$/u;
 
 export interface FloorRef {
   buildingCode: string;
@@ -99,6 +100,20 @@ export const parseWaypointToken = (
   }
   if (token === "user") {
     return { kind: "user" };
+  }
+  const explicitRoom = ROOM_WAYPOINT_PATTERN.exec(token);
+  if (explicitRoom) {
+    const [, buildingCode, floor, roomName] = explicitRoom;
+    const building = buildingCode ? buildings?.[buildingCode] : undefined;
+    if (!buildingCode || !floor || !roomName || !building?.floors.includes(floor)) {
+      return {
+        kind: "invalid",
+        label: token,
+        buildingCode,
+        error: buildings ? "Unknown floor" : undefined,
+      };
+    }
+    return { kind: "room", buildingCode, floor, roomName };
   }
   if (token.includes(",")) {
     return { kind: "coordinate", token };
@@ -204,6 +219,16 @@ export const targetPath = (target: CampusTarget): string => {
     default:
       return "/";
   }
+};
+
+export const nearbyRoomWaypointToken = (doc: SearchDocument): string => {
+  if (doc.type !== "room" || !doc.floor) return "";
+  const { buildingCode, level } = doc.floor;
+  const prefix = `${buildingCode} `;
+  const roomName = doc.nameWithSpace.startsWith(prefix)
+    ? doc.nameWithSpace.slice(prefix.length)
+    : "";
+  return roomName ? `room:${buildingCode}:${level}:${roomName}` : "";
 };
 
 export const targetWaypointToken = (target: CampusTarget): string => {

@@ -11,6 +11,15 @@ const plugins: NonNullable<ExpoConfig["plugins"]> = [
   "expo-updates",
   "expo-secure-store",
   [
+    "expo-splash-screen",
+    {
+      backgroundColor: "#ffffff",
+      image: "./assets/splash-icon.png",
+      imageWidth: 112,
+      resizeMode: "contain",
+    },
+  ],
+  [
     "expo-location",
     {
       locationWhenInUsePermission:

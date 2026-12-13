@@ -84,7 +84,7 @@ export const AboutPanel = ({ visible, onClose, onReport }: Props) => {
           {" for the data support!"}
         </Text>
         <Text className="font-sans mt-[16px] text-center leading-[22px] text-muted">
-          Made with ❤ by{" "}
+          Made with ❤️ by{" "}
           <Text
             accessibilityRole="link"
             className="text-brand underline"

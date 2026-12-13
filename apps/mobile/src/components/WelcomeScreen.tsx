@@ -79,7 +79,7 @@ export const WelcomeScreen = ({
               <Text className="text-[32px] font-inter-bold text-ink">CMU Maps</Text>
             </View>
             <Text className="font-sans text-[16px] leading-[24px] text-muted">
-              CMU Maps is built with ❤ by{" "}
+              CMU Maps is made with ❤️ by{" "}
               <Text
                 accessibilityRole="link"
                 className="text-brand underline"

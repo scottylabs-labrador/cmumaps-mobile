@@ -5,6 +5,7 @@ import {
   DEFAULT_DISTANCE_UNIT,
   type DistanceUnitPreference,
   formatDistance,
+  type FormattedDistance,
   roundFeet,
 } from "./distance";
 
@@ -19,10 +20,8 @@ export interface Waypoint {
   error?: string;
 }
 
-export interface RouteSummary {
+export interface RouteSummary extends FormattedDistance {
   feet: number;
-  distanceValue: string;
-  distanceUnit: "ft" | "mi" | "m";
   minutes: number;
   arrival: string;
 }

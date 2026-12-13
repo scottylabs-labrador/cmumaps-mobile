@@ -105,26 +105,35 @@ describe("routePlan", () => {
     expect(arrived.minutes).toBe(0);
   });
 
-  test("shows whole API meters on short and long routes without changing ETA", () => {
+  test("switches from whole meters to kilometers above 1000 m without changing ETA", () => {
     const now = Date.UTC(2026, 10, 26, 15, 0);
     expect(summarizeRoute(sampleRoute(42.6), now, "meters")).toMatchObject({
       distanceValue: "43",
       distanceUnit: "m",
     });
+    expect(summarizeDistance(1000, now, "meters")).toMatchObject({
+      distanceValue: "1000",
+      distanceUnit: "m",
+    });
+    expect(summarizeDistance(1000.1, now, "meters")).toMatchObject({
+      distanceValue: "1.0",
+      distanceUnit: "km",
+    });
     const route = sampleRoute(2640);
     const baseline = summarizeRoute(route, now)!;
     expect(summarizeRoute(route, now, "meters")).toEqual({
       ...baseline,
-      distanceValue: "2640",
-      distanceUnit: "m",
+      distanceValue: "2.6",
+      distanceUnit: "km",
     });
     expect(baseline.minutes).toBe(11);
   });
 
-  test("formats turn distances without switching to miles", () => {
+  test("formats turn distances without switching to miles or kilometers", () => {
     expect(formatTurnDistance(42, "feet")).toBe("138 ft");
     expect(formatTurnDistance(42, "meters")).toBe("42 m");
     expect(formatTurnDistance(304.8, "feet")).toBe("1000 ft");
+    expect(formatTurnDistance(1100, "meters")).toBe("1100 m");
   });
 
   test("uses the selected units in the route preview", () => {

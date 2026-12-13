@@ -1,5 +1,10 @@
 export type DistanceUnitPreference = "feet" | "meters";
 
+export interface FormattedDistance {
+  distanceValue: string;
+  distanceUnit: "ft" | "mi" | "m" | "km";
+}
+
 export const DEFAULT_DISTANCE_UNIT: DistanceUnitPreference = "feet";
 
 export const roundFeet = (meters: number): number => Math.round(Math.max(0, meters) / 0.3048);
@@ -8,8 +13,11 @@ export const formatDistance = (
   meters: number,
   unit: DistanceUnitPreference,
   display: "summary" | "turn",
-): { distanceValue: string; distanceUnit: "ft" | "mi" | "m" } => {
+): FormattedDistance => {
   if (unit === "meters") {
+    if (display === "summary" && meters > 1000) {
+      return { distanceValue: (meters / 1000).toFixed(1), distanceUnit: "km" };
+    }
     return { distanceValue: String(Math.round(Math.max(0, meters))), distanceUnit: "m" };
   }
   const feet = roundFeet(meters);

@@ -141,9 +141,10 @@ INVALID_BINARY. It creates a version only when no conflicting unfinished version
 exists. Apple may still reject creation, for example if it is older than the live
 version.
 
-Full listing uploads fail if that version is live or locked for review, even if
-a TestFlight binary upload succeeded. The metadata lane does not select or
-attach a build. Google publishing runs independently.
+If the matching version is not editable (including WAITING_FOR_REVIEW or
+IN_REVIEW), the iOS metadata lane logs a skip and exits successfully without
+updating the listing or any App Review Information. The lane does not select
+or attach a build. Google publishing runs independently.
 
 The `ios metadata` lane updates the App Review Information on the matching
 iOS version:
@@ -158,13 +159,8 @@ iOS version:
   managed in App Store Connect. CI omits them from the update, so existing
   values are preserved. Enter them directly in App Store Connect before submitting.
 
-The lane patches review information after uploading the listing. For a version
-in WAITING_FOR_REVIEW, it updates only the App Review attachment, leaving the
-listing, notes, and credentials untouched. It skips the upload if the same video
-is already attached. App Store Connect allows only one attachment, so the lane
-deletes the old one first; if the new upload fails, rerun the lane to retry it.
-In other locked states, the lane stops without updating review information.
-Review submission remains manual.
+The lane patches review information after uploading the listing. Review
+submission remains manual.
 
 For reviewer sign-in, set the server's `PASSWORD_SIGN_IN` to the same value as
 `APP_REVIEW_PASSWORD` and restart or redeploy. Reviewers tap **App Review Sign-In**

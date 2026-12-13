@@ -16,17 +16,17 @@ import {
 } from "lucide-react-native";
 import type { Instruction } from "@cmumaps/common";
 import {
-  Animated,
-  Dimensions,
   Modal,
   Pressable,
   ScrollView,
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 
-import { useSwipeToDismiss } from "@/hooks/useSwipeToDismiss";
+import { BottomSheet } from "@/components/BottomSheet";
 import { ROUTE_KINDS, type RouteKind, type RoutePlan, type RouteSummary } from "@/lib/routePlan";
 import { theme } from "@/theme";
 
@@ -51,8 +51,6 @@ const DirectionArrowIcon = ({
         : ArrowUp;
   return <Icon size={size} color={color} strokeWidth={2.25} />;
 };
-
-const MAX_STEPS_HEIGHT = Math.round(Dimensions.get("window").height * 0.8);
 
 interface NavHeaderProps {
   src: string;
@@ -260,133 +258,137 @@ export const StepsSheet = ({
   onClose,
   onEnd,
 }: StepsSheetProps) => {
-  const { dragY, panHandlers } = useSwipeToDismiss(onClose, {
-    dismissDistance: MAX_STEPS_HEIGHT,
-    visible,
-  });
+  const { height } = useWindowDimensions();
   const instructions = plan.activeRoute?.instructions ?? [];
   const arrived = instructions.length > 0 && index >= instructions.length;
   const current = arrived ? null : instructions[index];
   const stats = summary === undefined ? plan.summary : summary;
 
-  // Preserve the runtime window cap and native-driver swipe translation in style.
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View className="flex-1 justify-end bg-black/[0.32]">
-        <Pressable className="flex-1" onPress={onClose} />
-        <Animated.View
-          className="overflow-hidden rounded-t-[20px] bg-paper pb-[24px]"
-          style={{ maxHeight: MAX_STEPS_HEIGHT, transform: [{ translateY: dragY }] }}
-        >
-          <View {...panHandlers} className="items-center py-[10px]" accessibilityRole="adjustable">
-            <View className="h-[5px] w-[50px] rounded-[3px] bg-[#8e8e8e]" />
-          </View>
-
-          <View
-            className={`mx-[14px] rounded-[14px] px-[16px] py-[14px] ${arrived ? "bg-brand" : "bg-green"}`}
+      <GestureHandlerRootView>
+        <View className="flex-1 justify-end bg-black/[0.32]">
+          <Pressable className="flex-1" onPress={onClose} />
+          <BottomSheet
+            mode="dismiss"
+            visible={visible}
+            onClose={onClose}
+            className="overflow-hidden rounded-t-[20px] bg-paper pb-[24px]"
+            style={{ maxHeight: Math.round(height * 0.8) }}
+            dragHandle={
+              <View className="items-center py-[10px]" accessibilityRole="adjustable">
+                <View className="h-[5px] w-[50px] rounded-[3px] bg-[#8e8e8e]" />
+              </View>
+            }
           >
-            <View className="flex-row items-center gap-[12px]">
-              {arrived ? (
-                <View className="flex-1">
-                  <Text className="text-[22px] font-semibold text-white">You have arrived</Text>
-                  <Text className="mt-[2px] text-[14px] text-white/[0.92]" numberOfLines={1}>
-                    Near {destinationLabel}
-                  </Text>
-                </View>
-              ) : current ? (
-                <>
-                  <DirectionArrowIcon action={current.action} size={34} color="#ffffff" />
+            <View
+              className={`mx-[14px] rounded-[14px] px-[16px] py-[14px] ${arrived ? "bg-brand" : "bg-green"}`}
+            >
+              <View className="flex-row items-center gap-[12px]">
+                {arrived ? (
                   <View className="flex-1">
-                    <Text className="text-[22px] font-semibold text-white" numberOfLines={1}>
-                      {current.distance > 0 ? `${current.distance} ft` : current.action}
-                    </Text>
-                    <Text className="mt-[2px] text-[14px] text-white/[0.92]" numberOfLines={2}>
-                      {current.distance > 0 ? current.action : destinationLabel}
+                    <Text className="text-[22px] font-semibold text-white">You have arrived</Text>
+                    <Text className="mt-[2px] text-[14px] text-white/[0.92]" numberOfLines={1}>
+                      Near {destinationLabel}
                     </Text>
                   </View>
-                </>
-              ) : null}
-            </View>
-          </View>
-
-          <ScrollView className="mt-[8px] grow-0" contentContainerClassName="px-[18px] py-[6px]">
-            {instructions.map((step, stepIdx) => {
-              const completed = stepIdx < index;
-              const active = stepIdx === index;
-              const iconColor = active ? theme.green : completed ? theme.subtle : theme.ink;
-              return (
-                <View key={`${step.nodeId}-${stepIdx}`}>
-                  {active && stepIdx > 0 ? (
-                    <View className="my-[4px] h-[2px] rounded-[1px] bg-green" />
-                  ) : null}
-                  <Pressable
-                    className="flex-row items-center gap-[14px] border-b-hairline border-b-[#eeeeee] py-[13px]"
-                    onPress={() => {
-                      onSelectStep(stepIdx);
-                      onClose();
-                    }}
-                  >
-                    <View className="w-[26px] items-center">
-                      <DirectionArrowIcon action={step.action} size={22} color={iconColor} />
-                    </View>
-                    <View className="flex-1 gap-[2px]">
-                      <Text
-                        className={`text-[15px] ${active ? "font-semibold text-green" : completed ? "font-medium text-subtle" : "font-medium text-ink"}`}
-                      >
-                        {step.action}
+                ) : current ? (
+                  <>
+                    <DirectionArrowIcon action={current.action} size={34} color="#ffffff" />
+                    <View className="flex-1">
+                      <Text className="text-[22px] font-semibold text-white" numberOfLines={1}>
+                        {current.distance > 0 ? `${current.distance} ft` : current.action}
                       </Text>
-                      {step.distance > 0 ? (
-                        <Text className={`text-[13px] ${completed ? "text-subtle" : "text-muted"}`}>
-                          {step.distance} ft
-                        </Text>
-                      ) : null}
+                      <Text className="mt-[2px] text-[14px] text-white/[0.92]" numberOfLines={2}>
+                        {current.distance > 0 ? current.action : destinationLabel}
+                      </Text>
                     </View>
-                  </Pressable>
-                </View>
-              );
-            })}
-            <Pressable
-              className="flex-row items-center gap-[14px] border-b-hairline border-b-[#eeeeee] py-[13px]"
-              onPress={() => {
-                onSelectStep(instructions.length);
-                onClose();
-              }}
-            >
-              <View className="w-[26px] items-center">
-                <MapPin strokeWidth={2} size={20} color={arrived ? theme.brand : theme.danger} />
+                  </>
+                ) : null}
               </View>
-              <View className="flex-1 gap-[2px]">
-                <Text
-                  className={`text-[15px] ${arrived ? "font-semibold text-brand" : "font-medium text-ink"}`}
-                >
-                  Arrive at {destinationLabel}
-                </Text>
-              </View>
-            </Pressable>
-          </ScrollView>
-
-          <View className="flex-row items-center justify-between gap-[12px] border-t border-t-[#eeeeee] px-[18px] pt-[14px]">
-            <View className="flex-1 flex-row items-center justify-between pr-[4px]">
-              {stats ? (
-                <>
-                  <Stat value={stats.arrival} label="arrival" />
-                  <Stat value={String(stats.minutes)} label="min" />
-                  <Stat value={stats.distanceValue} label={stats.distanceUnit} />
-                </>
-              ) : null}
             </View>
-            <Pressable
-              onPress={() => {
-                onClose();
-                onEnd();
-              }}
-              className="min-w-[82px] items-center rounded-[100px] bg-danger px-[22px] py-[11px]"
-            >
-              <Text className="text-[18px] font-semibold text-white">End</Text>
-            </Pressable>
-          </View>
-        </Animated.View>
-      </View>
+
+            <ScrollView className="mt-[8px] grow-0" contentContainerClassName="px-[18px] py-[6px]">
+              {instructions.map((step, stepIdx) => {
+                const completed = stepIdx < index;
+                const active = stepIdx === index;
+                const iconColor = active ? theme.green : completed ? theme.subtle : theme.ink;
+                return (
+                  <View key={`${step.nodeId}-${stepIdx}`}>
+                    {active && stepIdx > 0 ? (
+                      <View className="my-[4px] h-[2px] rounded-[1px] bg-green" />
+                    ) : null}
+                    <Pressable
+                      className="flex-row items-center gap-[14px] border-b-hairline border-b-[#eeeeee] py-[13px]"
+                      onPress={() => {
+                        onSelectStep(stepIdx);
+                        onClose();
+                      }}
+                    >
+                      <View className="w-[26px] items-center">
+                        <DirectionArrowIcon action={step.action} size={22} color={iconColor} />
+                      </View>
+                      <View className="flex-1 gap-[2px]">
+                        <Text
+                          className={`text-[15px] ${active ? "font-semibold text-green" : completed ? "font-medium text-subtle" : "font-medium text-ink"}`}
+                        >
+                          {step.action}
+                        </Text>
+                        {step.distance > 0 ? (
+                          <Text
+                            className={`text-[13px] ${completed ? "text-subtle" : "text-muted"}`}
+                          >
+                            {step.distance} ft
+                          </Text>
+                        ) : null}
+                      </View>
+                    </Pressable>
+                  </View>
+                );
+              })}
+              <Pressable
+                className="flex-row items-center gap-[14px] border-b-hairline border-b-[#eeeeee] py-[13px]"
+                onPress={() => {
+                  onSelectStep(instructions.length);
+                  onClose();
+                }}
+              >
+                <View className="w-[26px] items-center">
+                  <MapPin strokeWidth={2} size={20} color={arrived ? theme.brand : theme.danger} />
+                </View>
+                <View className="flex-1 gap-[2px]">
+                  <Text
+                    className={`text-[15px] ${arrived ? "font-semibold text-brand" : "font-medium text-ink"}`}
+                  >
+                    Arrive at {destinationLabel}
+                  </Text>
+                </View>
+              </Pressable>
+            </ScrollView>
+
+            <View className="flex-row items-center justify-between gap-[12px] border-t border-t-[#eeeeee] px-[18px] pt-[14px]">
+              <View className="flex-1 flex-row items-center justify-between pr-[4px]">
+                {stats ? (
+                  <>
+                    <Stat value={stats.arrival} label="arrival" />
+                    <Stat value={String(stats.minutes)} label="min" />
+                    <Stat value={stats.distanceValue} label={stats.distanceUnit} />
+                  </>
+                ) : null}
+              </View>
+              <Pressable
+                onPress={() => {
+                  onClose();
+                  onEnd();
+                }}
+                className="min-w-[82px] items-center rounded-[100px] bg-danger px-[22px] py-[11px]"
+              >
+                <Text className="text-[18px] font-semibold text-white">End</Text>
+              </Pressable>
+            </View>
+          </BottomSheet>
+        </View>
+      </GestureHandlerRootView>
     </Modal>
   );
 };
@@ -425,7 +427,10 @@ export const NavPanel = ({
             <Layers strokeWidth={1.9} size={22} color="#ffffff" />
           </Pressable>
         ) : null}
-        <View className="mx-[14px] mb-[22px] flex-row items-center justify-between gap-[12px] rounded-[14px] bg-paper px-[16px] py-[14px] shadow-[0_4px_10px_#000000] [-rn-shadow-opacity:0.16] [-rn-elevation:8]">
+        <BottomSheet
+          mode="static"
+          className="mx-[14px] mb-[22px] flex-row items-center justify-between gap-[12px] rounded-[14px] bg-paper px-[16px] py-[14px] shadow-[0_4px_10px_#000000] [-rn-shadow-opacity:0.16] [-rn-elevation:8]"
+        >
           <View className="flex-1 flex-row items-center justify-between pr-[4px]">
             {stats ? (
               <>
@@ -441,13 +446,16 @@ export const NavPanel = ({
           >
             <Text className="text-[18px] font-semibold text-white">End</Text>
           </Pressable>
-        </View>
+        </BottomSheet>
       </View>
     );
   }
 
   return (
-    <View className="mx-[14px] mb-[22px] rounded-[14px] shadow-[0_4px_10px_#000000] [-rn-shadow-opacity:0.16] [-rn-elevation:8]">
+    <BottomSheet
+      mode="static"
+      className="mx-[14px] mb-[22px] rounded-[14px] shadow-[0_4px_10px_#000000] [-rn-shadow-opacity:0.16] [-rn-elevation:8]"
+    >
       <View className="overflow-hidden rounded-[14px] bg-paper">
         <View className="flex-row gap-[8px] bg-canvas px-[14px] py-[10px]">
           {ROUTE_KINDS.map((kind) => {
@@ -498,7 +506,7 @@ export const NavPanel = ({
           </Pressable>
         </View>
       </View>
-    </View>
+    </BottomSheet>
   );
 };
 

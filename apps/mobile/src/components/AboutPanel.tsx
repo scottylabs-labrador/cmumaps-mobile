@@ -1,7 +1,7 @@
 import * as WebBrowser from "expo-web-browser";
-import { Animated, Image, Pressable, Text, View } from "react-native";
+import { Image, Pressable, Text, View } from "react-native";
+import { BottomSheet } from "@/components/BottomSheet";
 import { aboutDescription, credits, privacyPolicyUrl } from "@/content/about";
-import { useSwipeToDismiss } from "@/hooks/useSwipeToDismiss";
 
 interface Props {
   visible: boolean;
@@ -10,18 +10,17 @@ interface Props {
 }
 
 export const AboutPanel = ({ visible, onClose, onReport }: Props) => {
-  const { dragY, panHandlers } = useSwipeToDismiss(onClose, { visible });
-
   if (!visible) {
     return null;
   }
 
   return (
-    // The swipe translation is driven by Animated at runtime.
-    <Animated.View
-      {...panHandlers}
+    <BottomSheet
+      mode="dismiss"
+      dismissLikeCollapsed
+      visible={visible}
+      onClose={onClose}
       className="rounded-t-[20px] bg-paper pb-[28px]"
-      style={{ transform: [{ translateY: dragY }] }}
     >
       <View className="items-center py-[10px]" accessibilityRole="adjustable">
         <View className="h-[4px] w-[48px] rounded-[4px] bg-line" />
@@ -97,6 +96,6 @@ export const AboutPanel = ({ visible, onClose, onReport }: Props) => {
           </Text>
         </Text>
       </View>
-    </Animated.View>
+    </BottomSheet>
   );
 };

@@ -1,20 +1,17 @@
 import { ArrowRight, DoorClosed, Share } from "lucide-react-native";
-import { useEffect, useState } from "react";
-import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
-import { scheduleOnRN } from "react-native-worklets";
+import { useState } from "react";
 import Animated, {
   Extrapolation,
   interpolate,
   interpolateColor,
   useAnimatedStyle,
   useSharedValue,
-  cancelAnimation,
-  withSpring,
-  withTiming,
 } from "react-native-reanimated";
 import { Image, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { BottomSheet } from "@/components/BottomSheet";
+import { sheetStates, snapHeights } from "@/lib/bottomSheetMotion";
 import { locationImage } from "@/lib/locationImage";
 import { type CampusTarget, targetBuildingCode } from "@/lib/campusTarget";
 import type { SheetState } from "@/store";
@@ -48,81 +45,14 @@ export const PlaceSheet = ({
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
   const [measured, setMeasured] = useState({ collapsed: 160, default: 360 });
-  const expanded = Math.max(1, windowHeight - top);
-  const heights = {
-    collapsed: Math.min(measured.collapsed, expanded - 2),
-    default: Math.min(Math.max(measured.default, measured.collapsed + 48), expanded - 1),
-    expanded,
-  };
-  const states = ["collapsed", "default", "expanded"] as const;
-  const index = states.indexOf(sheet);
+  const heights = snapHeights(measured, windowHeight - top);
+  const index = sheetStates.indexOf(sheet);
   const height = useSharedValue(heights[sheet]);
-  const startHeight = useSharedValue(heights[sheet]);
-  const dragging = useSharedValue(false);
   const photo = locationImage(
     targetBuildingCode(target),
     target.kind === "room" ? target.roomName : undefined,
   );
-  useEffect(() => {
-    if (!dragging.value) {
-      height.value = withSpring(heights[sheet], {
-        damping: 36,
-        stiffness: 260,
-        overshootClamping: true,
-      });
-    }
-  }, [height, dragging, sheet, heights.collapsed, heights.default, heights.expanded]);
-  const pan = usePanGesture({
-    activeOffsetY: [-6, 6],
-    failOffsetX: [-20, 20],
-    onActivate: () => {
-      "worklet";
-      cancelAnimation(height);
-      dragging.value = true;
-      startHeight.value = height.value;
-    },
-    onUpdate: (event) => {
-      "worklet";
-      height.value = Math.max(
-        0,
-        Math.min(heights.expanded, startHeight.value - event.translationY),
-      );
-    },
-    onDeactivate: (event) => {
-      "worklet";
-      dragging.value = false;
-      const released = startHeight.value - event.translationY;
-      if (
-        !event.canceled &&
-        (released < heights.collapsed - 40 ||
-          (index === 0 && event.velocityY > 650 && released < heights.collapsed + 48))
-      ) {
-        height.value = withTiming(0, { duration: 180 }, (finished) => {
-          if (finished) scheduleOnRN(onClose);
-        });
-        return;
-      }
-      const projected = event.canceled
-        ? heights[sheet]
-        : released - Math.max(-2500, Math.min(2500, event.velocityY)) * 0.18;
-      const points = [heights.collapsed, heights.default, heights.expanded];
-      let nearest = 0;
-      for (let i = 1; i < points.length; i++) {
-        if (Math.abs(points[i]! - projected) < Math.abs(points[nearest]! - projected)) nearest = i;
-      }
-      height.value = withSpring(points[nearest]!, {
-        damping: 36,
-        stiffness: 260,
-        overshootClamping: true,
-        velocity: -event.velocityY,
-      });
-      scheduleOnRN(onChange, states[nearest]!);
-    },
-  });
   // UI-thread animation values and safe-area measurements remain runtime styles.
-  const sheetStyle = useAnimatedStyle(() => ({
-    height: height.value,
-  }));
   const heroStyle = useAnimatedStyle(() => ({
     height: interpolate(
       height.value,
@@ -155,7 +85,7 @@ export const PlaceSheet = ({
     <View className="z-[1] h-0">
       <Pressable
         onPress={() => {
-          onChange(states[(index + 1) % 3]!);
+          onChange(sheetStates[(index + 1) % sheetStates.length]!);
         }}
         className="absolute left-0 right-0 top-0 items-center pb-[18px] pt-[10px]"
         accessibilityRole="button"
@@ -243,24 +173,27 @@ export const PlaceSheet = ({
 
   return (
     <View className="flex-1" pointerEvents="box-none">
-      <GestureDetector gesture={pan}>
-        <Animated.View
-          className="absolute bottom-0 left-0 right-0 overflow-hidden rounded-t-[14px] bg-paper shadow-[0_-2px_10px_#000000] [-rn-shadow-opacity:0.14] [-rn-elevation:8]"
-          style={sheetStyle}
-        >
-          {renderHandle()}
-          <ScrollView bounces={false} scrollEnabled={sheet === "expanded"}>
-            {content(sheet)}
-            {sheet === "expanded" ? (
-              <View className="min-h-[180px] items-center justify-center border-t border-line p-[28px]">
-                <Text className="text-[16px] italic text-muted">
-                  More information coming after Winter Break 2026...
-                </Text>
-              </View>
-            ) : null}
-          </ScrollView>
-        </Animated.View>
-      </GestureDetector>
+      <BottomSheet
+        mode="snap"
+        className="absolute bottom-0 left-0 right-0 overflow-hidden rounded-t-[14px] bg-paper shadow-[0_-2px_10px_#000000] [-rn-shadow-opacity:0.14] [-rn-elevation:8]"
+        sheet={sheet}
+        heights={heights}
+        height={height}
+        onChange={onChange}
+        onClose={onClose}
+      >
+        {renderHandle()}
+        <ScrollView bounces={false} scrollEnabled={sheet === "expanded"}>
+          {content(sheet)}
+          {sheet === "expanded" ? (
+            <View className="min-h-[180px] items-center justify-center border-t border-line p-[28px]">
+              <Text className="text-[16px] italic text-muted">
+                More information coming after Winter Break 2026...
+              </Text>
+            </View>
+          ) : null}
+        </ScrollView>
+      </BottomSheet>
       {(["collapsed", "default"] as const).map((state) => (
         <View
           key={state}

@@ -87,11 +87,11 @@ export const SessionGate = () => {
   if (screen === "retry") {
     return (
       <View className="flex-1 items-center justify-center gap-[16px] bg-paper p-[28px]">
-        <Text className="text-center text-ink">
+        <Text className="font-sans text-center text-ink">
           Unable to restore your session. Check your connection.
         </Text>
         <Pressable accessibilityRole="button" onPress={() => void session.refetch()}>
-          <Text className="p-[16px] text-brand">Retry</Text>
+          <Text className="font-sans p-[16px] text-brand">Retry</Text>
         </Pressable>
       </View>
     );

@@ -76,9 +76,9 @@ export const WelcomeScreen = ({
                 source={require("../../assets/icon.png")}
                 className="h-[64px] w-[64px] rounded-[14px]"
               />
-              <Text className="text-[32px] font-bold text-ink">CMU Maps</Text>
+              <Text className="text-[32px] font-inter-bold text-ink">CMU Maps</Text>
             </View>
-            <Text className="text-[16px] leading-[24px] text-muted">
+            <Text className="font-sans text-[16px] leading-[24px] text-muted">
               CMU Maps is built with ❤ by{" "}
               <Text
                 accessibilityRole="link"
@@ -99,7 +99,7 @@ export const WelcomeScreen = ({
               className="items-center rounded-[14px] bg-brand p-[16px]"
               onPress={() => void submit(false)}
             >
-              <Text className="text-[16px] font-semibold text-paper">Sign in with CMU</Text>
+              <Text className="text-[16px] font-inter-semibold text-paper">Sign in with CMU</Text>
             </Pressable>
             {capability.data?.passwordSignInEnabled && (
               <>
@@ -109,7 +109,9 @@ export const WelcomeScreen = ({
                   className="items-center rounded-[14px] bg-brand p-[16px]"
                   onPress={() => setPasswordOpen(!passwordOpen)}
                 >
-                  <Text className="text-[16px] font-semibold text-paper">App Review Sign-In</Text>
+                  <Text className="text-[16px] font-inter-semibold text-paper">
+                    App Review Sign-In
+                  </Text>
                 </Pressable>
                 {passwordOpen && (
                   <>
@@ -122,7 +124,7 @@ export const WelcomeScreen = ({
                       value={password}
                       onChangeText={setPassword}
                       editable={!busy}
-                      className="rounded-[12px] border-[1px] border-line p-[14px] text-ink"
+                      className="font-sans rounded-[12px] border-[1px] border-line p-[14px] text-ink"
                       onSubmitEditing={() => {
                         if (password && !busy) void submit(true);
                       }}
@@ -133,7 +135,7 @@ export const WelcomeScreen = ({
                       className="items-center rounded-[14px] bg-brand p-[16px]"
                       onPress={() => void submit(true)}
                     >
-                      <Text className="text-[16px] font-semibold text-paper">Sign in</Text>
+                      <Text className="text-[16px] font-inter-semibold text-paper">Sign in</Text>
                     </Pressable>
                   </>
                 )}
@@ -141,14 +143,17 @@ export const WelcomeScreen = ({
             )}
             {capability.isError && (
               <Pressable accessibilityRole="button" onPress={() => void capability.refetch()}>
-                <Text className="text-[16px] leading-[24px] text-muted">
+                <Text className="font-sans text-[16px] leading-[24px] text-muted">
                   Unable to load review sign-in. Tap to retry.
                 </Text>
               </Pressable>
             )}
             {busy && <ActivityIndicator accessibilityLabel="Signing in" color={theme.brand} />}
             {error && (
-              <Text accessibilityRole="alert" className="text-[14px] leading-[20px] text-danger">
+              <Text
+                accessibilityRole="alert"
+                className="font-sans text-[14px] leading-[20px] text-danger"
+              >
                 {error}
               </Text>
             )}

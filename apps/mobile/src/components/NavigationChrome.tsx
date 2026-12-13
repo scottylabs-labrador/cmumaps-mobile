@@ -88,7 +88,7 @@ export const NavHeader = ({
       className="mb-[10px] flex-row items-center self-start gap-[4px]"
     >
       <ChevronLeft strokeWidth={2} size={18} color={theme.subtle} />
-      <Text className="text-[14px] font-semibold text-subtle">Navigation</Text>
+      <Text className="text-[14px] font-inter-semibold text-subtle">Navigation</Text>
     </Pressable>
     <View className="flex-row gap-[10px]">
       <View className="w-[22px] items-center justify-between py-[11px]">
@@ -112,7 +112,7 @@ export const NavHeader = ({
             value={editingField === "src" ? searchQuery : startLabel}
             placeholder="Choose start"
             placeholderTextColor={theme.subtle}
-            className={`flex-1 py-0 text-[15px] font-medium ${editingField !== "src" && src === "user" ? (userLocationAvailable ? "text-brand" : "text-subtle") : "text-ink"}`}
+            className={`flex-1 py-0 text-[15px] font-inter-medium ${editingField !== "src" && src === "user" ? (userLocationAvailable ? "text-brand" : "text-subtle") : "text-ink"}`}
             onFocus={() => onFocusField("src")}
             onChangeText={(value) => onChangeQuery("src", value)}
           />
@@ -129,7 +129,7 @@ export const NavHeader = ({
             value={editingField === "dst" ? searchQuery : endLabel}
             placeholder="Enter destination"
             placeholderTextColor={theme.subtle}
-            className="flex-1 py-0 text-[15px] font-medium text-ink"
+            className="flex-1 py-0 text-[15px] font-inter-medium text-ink"
             onFocus={() => onFocusField("dst")}
             onChangeText={(value) => onChangeQuery("dst", value)}
           />
@@ -174,8 +174,11 @@ export const TurnByTurnBanner = ({
       <View className={`overflow-hidden rounded-[20px] ${arrived ? "bg-brand" : "bg-green"}`}>
         {arrived ? (
           <View className="items-center px-[20px] py-[18px]">
-            <Text className="text-[28px] font-semibold text-white">You have arrived</Text>
-            <Text className="mt-[4px] text-[16px] font-medium text-white/[0.92]" numberOfLines={1}>
+            <Text className="text-[28px] font-inter-semibold text-white">You have arrived</Text>
+            <Text
+              className="mt-[4px] text-[16px] font-inter-medium text-white/[0.92]"
+              numberOfLines={1}
+            >
               Near {destinationLabel}
             </Text>
           </View>
@@ -186,7 +189,7 @@ export const TurnByTurnBanner = ({
             </View>
             <View className="flex-1">
               <Text
-                className="text-[30px] font-semibold leading-[34px] text-white"
+                className="text-[30px] font-inter-semibold leading-[34px] text-white"
                 numberOfLines={1}
                 adjustsFontSizeToFit
               >
@@ -195,7 +198,7 @@ export const TurnByTurnBanner = ({
                   : current.action}
               </Text>
               <Text
-                className="mt-[2px] text-[15px] font-medium text-white/[0.92]"
+                className="mt-[2px] text-[15px] font-inter-medium text-white/[0.92]"
                 numberOfLines={2}
               >
                 {current.distance > 0 ? current.action : destinationLabel}
@@ -203,7 +206,7 @@ export const TurnByTurnBanner = ({
             </View>
             {buildingLabel ? (
               <Text
-                className="max-w-[108px] text-right text-[18px] font-semibold text-white"
+                className="max-w-[108px] text-right text-[18px] font-inter-semibold text-white"
                 numberOfLines={2}
               >
                 {buildingLabel}
@@ -222,7 +225,7 @@ export const TurnByTurnBanner = ({
             className={`flex-row items-center gap-[4px] py-[6px] ${!canPrev ? "opacity-[0.35]" : ""}`}
           >
             <ChevronsLeft strokeWidth={2.2} size={17} color="#ffffff" />
-            <Text className="text-[15px] font-semibold text-white">Prev</Text>
+            <Text className="text-[15px] font-inter-semibold text-white">Prev</Text>
           </Pressable>
           {!arrived ? (
             <Pressable
@@ -230,7 +233,7 @@ export const TurnByTurnBanner = ({
               onPress={onNext}
               className="flex-row items-center gap-[4px] py-[6px]"
             >
-              <Text className="text-[15px] font-semibold text-white">Next</Text>
+              <Text className="text-[15px] font-inter-semibold text-white">Next</Text>
               <ChevronsRight strokeWidth={2.2} size={17} color="#ffffff" />
             </Pressable>
           ) : (
@@ -294,8 +297,13 @@ export const StepsSheet = ({
               <View className="flex-row items-center gap-[12px]">
                 {arrived ? (
                   <View className="flex-1">
-                    <Text className="text-[22px] font-semibold text-white">You have arrived</Text>
-                    <Text className="mt-[2px] text-[14px] text-white/[0.92]" numberOfLines={1}>
+                    <Text className="text-[22px] font-inter-semibold text-white">
+                      You have arrived
+                    </Text>
+                    <Text
+                      className="font-sans mt-[2px] text-[14px] text-white/[0.92]"
+                      numberOfLines={1}
+                    >
                       Near {destinationLabel}
                     </Text>
                   </View>
@@ -303,12 +311,18 @@ export const StepsSheet = ({
                   <>
                     <DirectionArrowIcon action={current.action} size={34} color="#ffffff" />
                     <View className="flex-1">
-                      <Text className="text-[22px] font-semibold text-white" numberOfLines={1}>
+                      <Text
+                        className="text-[22px] font-inter-semibold text-white"
+                        numberOfLines={1}
+                      >
                         {current.distance > 0
                           ? formatTurnDistance(current.distance, distanceUnit)
                           : current.action}
                       </Text>
-                      <Text className="mt-[2px] text-[14px] text-white/[0.92]" numberOfLines={2}>
+                      <Text
+                        className="font-sans mt-[2px] text-[14px] text-white/[0.92]"
+                        numberOfLines={2}
+                      >
                         {current.distance > 0 ? current.action : destinationLabel}
                       </Text>
                     </View>
@@ -339,13 +353,13 @@ export const StepsSheet = ({
                       </View>
                       <View className="flex-1 gap-[2px]">
                         <Text
-                          className={`text-[15px] ${active ? "font-semibold text-green" : completed ? "font-medium text-subtle" : "font-medium text-ink"}`}
+                          className={`text-[15px] ${active ? "font-inter-semibold text-green" : completed ? "font-inter-medium text-subtle" : "font-inter-medium text-ink"}`}
                         >
                           {step.action}
                         </Text>
                         {step.distance > 0 ? (
                           <Text
-                            className={`text-[13px] ${completed ? "text-subtle" : "text-muted"}`}
+                            className={`font-sans text-[13px] ${completed ? "text-subtle" : "text-muted"}`}
                           >
                             {formatTurnDistance(step.distance, distanceUnit)}
                           </Text>
@@ -367,7 +381,7 @@ export const StepsSheet = ({
                 </View>
                 <View className="flex-1 gap-[2px]">
                   <Text
-                    className={`text-[15px] ${arrived ? "font-semibold text-brand" : "font-medium text-ink"}`}
+                    className={`text-[15px] ${arrived ? "font-inter-semibold text-brand" : "font-inter-medium text-ink"}`}
                   >
                     Arrive at {destinationLabel}
                   </Text>
@@ -392,7 +406,7 @@ export const StepsSheet = ({
                 }}
                 className="min-w-[82px] items-center rounded-[100px] bg-danger px-[22px] py-[11px]"
               >
-                <Text className="text-[18px] font-semibold text-white">End</Text>
+                <Text className="text-[18px] font-inter-semibold text-white">End</Text>
               </Pressable>
             </View>
           </BottomSheet>
@@ -453,7 +467,7 @@ export const NavPanel = ({
             onPress={onEnd}
             className="min-w-[82px] items-center rounded-[100px] bg-danger px-[22px] py-[11px]"
           >
-            <Text className="text-[18px] font-semibold text-white">End</Text>
+            <Text className="text-[18px] font-inter-semibold text-white">End</Text>
           </Pressable>
         </BottomSheet>
       </View>
@@ -484,7 +498,7 @@ export const NavPanel = ({
                   <Building strokeWidth={1.8} size={18} color={tint} />
                 )}
                 <Text
-                  className={`text-[13px] font-semibold ${active ? "text-brandDark" : available ? "text-ink" : "text-subtle"}`}
+                  className={`text-[13px] font-inter-semibold ${active ? "text-brandDark" : available ? "text-ink" : "text-subtle"}`}
                 >
                   {kind === "Inside" ? "Indoor" : "Fastest"}
                 </Text>
@@ -501,7 +515,7 @@ export const NavPanel = ({
                 <Stat value={stats.distanceValue} label={stats.distanceUnit} />
               </>
             ) : (
-              <Text className="flex-1 text-[18px] font-semibold text-muted" numberOfLines={2}>
+              <Text className="flex-1 text-[18px] font-inter-semibold text-muted" numberOfLines={2}>
                 {plan.error || "Path unavailable"}
               </Text>
             )}
@@ -511,7 +525,7 @@ export const NavPanel = ({
             className={`min-w-[82px] items-center rounded-[100px] px-[22px] py-[11px] ${ready ? "bg-green" : "bg-disabled"}`}
             disabled={!ready}
           >
-            <Text className="text-[18px] font-semibold text-white">Go</Text>
+            <Text className="text-[18px] font-inter-semibold text-white">Go</Text>
           </Pressable>
         </View>
       </View>
@@ -521,9 +535,13 @@ export const NavPanel = ({
 
 const Stat = ({ value, label }: { value: string; label: string }) => (
   <View className="shrink items-center">
-    <Text className="text-[21px] font-semibold text-ink" numberOfLines={1} adjustsFontSizeToFit>
+    <Text
+      className="text-[21px] font-inter-semibold text-ink"
+      numberOfLines={1}
+      adjustsFontSizeToFit
+    >
       {value}
     </Text>
-    <Text className="mt-[2px] text-[13px] text-muted">{label}</Text>
+    <Text className="font-sans mt-[2px] text-[13px] text-muted">{label}</Text>
   </View>
 );

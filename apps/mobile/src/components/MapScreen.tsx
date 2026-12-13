@@ -420,7 +420,7 @@ export const MapScreen = () => {
               value={searchFocused || searchQuery.length > 0 ? searchQuery : selectedTargetTitle}
               placeholder="Search..."
               placeholderTextColor={theme.subtle}
-              className="flex-1 py-[10px] text-[16px] text-ink"
+              className="font-sans flex-1 py-[10px] text-[16px] text-ink"
               onFocus={() => {
                 setNavEdit(null);
                 setSearchOpen(true);

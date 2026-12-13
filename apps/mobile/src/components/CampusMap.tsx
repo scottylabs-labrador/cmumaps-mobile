@@ -274,14 +274,14 @@ export const CampusMap = ({
               >
                 <View className="items-center max-w-[76px] px-[2px]">
                   <Text
-                    className={`text-[11px] tracking-[0.1px] text-center [text-shadow:0_0_3px_rgba(255,255,255,0.95)] ${selected ? "text-[#9a3412] font-bold" : "text-ink font-semibold"}`}
+                    className={`text-[11px] tracking-[0.1px] text-center [text-shadow:0_0_3px_rgba(255,255,255,0.95)] ${selected ? "text-[#9a3412] font-inter-bold" : "text-ink font-inter-semibold"}`}
                     numberOfLines={1}
                   >
                     {label.roomName}
                   </Text>
                   {label.alias ? (
                     <Text
-                      className="text-[#334155] text-[9.5px] italic leading-[11px] text-center [text-shadow:0_0_3px_rgba(255,255,255,0.95)]"
+                      className="text-[#334155] text-[9.5px] font-inter-italic leading-[11px] text-center [text-shadow:0_0_3px_rgba(255,255,255,0.95)]"
                       numberOfLines={2}
                     >
                       {label.alias}
@@ -312,7 +312,7 @@ export const CampusMap = ({
               >
                 <View className="items-center bg-[#525C68] border-white rounded-[15px] border-[1.5px] h-[30px] w-[30px] justify-center px-[2px]">
                   <Text
-                    className="text-white text-[9.5px] font-bold tracking-[-0.3px]"
+                    className="text-white text-[9.5px] font-inter-bold tracking-[-0.3px]"
                     numberOfLines={1}
                     adjustsFontSizeToFit
                   >

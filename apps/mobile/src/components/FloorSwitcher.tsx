@@ -171,7 +171,7 @@ export const FloorSwitcher = ({ floors, current, onSelect }: Props) => {
                 className={`h-[46px] w-[46px] items-center justify-center rounded-[23px] px-[4px] ${selected ? "bg-brand" : "bg-brandLight"}`}
               >
                 <Text
-                  className={`font-semibold text-white ${selected ? "text-[20px]" : "text-[16px]"}`}
+                  className={`font-inter-semibold text-white ${selected ? "text-[20px]" : "text-[16px]"}`}
                   numberOfLines={1}
                   adjustsFontSizeToFit
                 >

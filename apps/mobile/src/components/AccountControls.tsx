@@ -120,11 +120,11 @@ export const AccountCardModal = ({
         onPress={(event) => event.stopPropagation()}
       >
         <View className="gap-[2px]">
-          <Text className="text-[21px] font-semibold leading-[26px] text-ink">
+          <Text className="text-[21px] font-inter-semibold leading-[26px] text-ink">
             {name || "CMU Account"}
           </Text>
           {email ? (
-            <Text className="text-[14px] leading-[19px] text-muted" numberOfLines={1}>
+            <Text className="font-sans text-[14px] leading-[19px] text-muted" numberOfLines={1}>
               {email}
             </Text>
           ) : null}
@@ -135,7 +135,7 @@ export const AccountCardModal = ({
           accessibilityRole="radiogroup"
           accessibilityLabel="Distance units"
         >
-          <Text className="shrink text-[16px] font-medium text-ink">Distance units</Text>
+          <Text className="shrink text-[16px] font-inter-medium text-ink">Distance units</Text>
           <View className="min-h-[44px] flex-row items-center gap-[6px]">
             {DISTANCE_OPTIONS.map(({ unit, label }) => {
               const selected = distanceUnit === unit;
@@ -149,7 +149,7 @@ export const AccountCardModal = ({
                   className={`min-h-[32px] items-center justify-center rounded-[8px] border px-[10px] py-[4px] ${selected ? "border-brand bg-brand" : "border-[#ebebeb]"}`}
                 >
                   <Text
-                    className={`text-[14px] font-medium ${selected ? "text-white" : "text-ink"}`}
+                    className={`text-[14px] font-inter-medium ${selected ? "text-white" : "text-ink"}`}
                   >
                     {label}
                   </Text>
@@ -161,7 +161,7 @@ export const AccountCardModal = ({
         <View className="my-[14px] h-[1px] bg-[#ebebeb]" />
         <Pressable className="flex-row items-center gap-[10px] py-[4px]" onPress={onSignOut}>
           <LogOut strokeWidth={1.9} size={19} color={theme.ink} />
-          <Text className="text-[16px] font-medium text-ink">Sign out</Text>
+          <Text className="text-[16px] font-inter-medium text-ink">Sign out</Text>
         </Pressable>
       </Pressable>
     </Pressable>

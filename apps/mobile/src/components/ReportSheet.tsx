@@ -110,7 +110,7 @@ export const ReportSheet = ({ visible, context, onDismiss }: Props) => {
           onPress={(event) => event.stopPropagation()}
         >
           <View className="flex-row items-center gap-[8px]">
-            <Text className="flex-1 text-[18px] font-bold text-ink">
+            <Text className="flex-1 text-[18px] font-inter-bold text-ink">
               Report Problem or Improvement
             </Text>
             <Pressable
@@ -123,7 +123,7 @@ export const ReportSheet = ({ visible, context, onDismiss }: Props) => {
               <X size={24} strokeWidth={2} color={theme.ink} />
             </Pressable>
           </View>
-          <Text className="mt-[6px] text-muted">
+          <Text className="font-sans mt-[6px] text-muted">
             Please describe the problem you are experiencing or what you would like improved.
             Reports will auto include the app path, app version, and OS version.
           </Text>
@@ -137,14 +137,14 @@ export const ReportSheet = ({ visible, context, onDismiss }: Props) => {
             maxLength={3000}
             placeholder="What happened?"
             placeholderTextColor={theme.muted}
-            className="mt-[12px] min-h-[120px] rounded-[12px] border-[1px] border-[#cbd5e1] px-[12px] py-[10px] text-[16px] text-ink"
+            className="font-sans mt-[12px] min-h-[120px] rounded-[12px] border-[1px] border-[#cbd5e1] px-[12px] py-[10px] text-[16px] text-ink"
           />
           {sent ? (
-            <Text accessibilityRole="alert" className="mt-[8px] text-green">
+            <Text accessibilityRole="alert" className="font-sans mt-[8px] text-green">
               Report sent. Thank you!
             </Text>
           ) : null}
-          {error ? <Text className="mt-[8px] text-danger">{error}</Text> : null}
+          {error ? <Text className="font-sans mt-[8px] text-danger">{error}</Text> : null}
           <View className="mt-[12px] flex-row items-center gap-[8px]">
             <Pressable
               disabled={busy || sent || message.trim().length === 0}
@@ -155,14 +155,14 @@ export const ReportSheet = ({ visible, context, onDismiss }: Props) => {
                   : "rounded-[16px] bg-green px-[14px] py-[8px]"
               }
             >
-              <Text className="font-bold text-[#ffffff]">Email</Text>
+              <Text className="font-inter-bold text-[#ffffff]">Email</Text>
             </Pressable>
             <Pressable
               disabled={busy || sent || message.trim().length === 0}
               onPress={() => void submit("anonymous")}
               className={`shrink rounded-[16px] bg-green px-[14px] py-[8px] ${busy || sent || message.trim().length === 0 ? "opacity-50" : ""}`}
             >
-              <Text className="font-bold text-[#ffffff]">
+              <Text className="font-inter-bold text-[#ffffff]">
                 {busy ? "Sending..." : "Anonymous report"}
               </Text>
             </Pressable>

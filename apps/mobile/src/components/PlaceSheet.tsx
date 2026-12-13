@@ -126,7 +126,7 @@ export const PlaceSheet = ({
         >
           <View className="flex-row items-center gap-[12px]">
             <Text
-              className="flex-1 text-[22px] font-semibold leading-[28px] text-ink"
+              className="flex-1 text-[22px] font-inter-semibold leading-[28px] text-ink"
               numberOfLines={2}
             >
               {roomPrefix ? (
@@ -141,11 +141,11 @@ export const PlaceSheet = ({
             {target.kind === "room" && roomType ? (
               <View className="max-w-[45%] flex-row items-center gap-[5px] rounded-[4px] border border-line px-[8px] py-[4px]">
                 <DoorClosed strokeWidth={1.8} size={15} color={theme.brandDark} />
-                <Text className="text-[13px] font-medium text-brandDark">{roomType}</Text>
+                <Text className="text-[13px] font-inter-medium text-brandDark">{roomType}</Text>
               </View>
             ) : (target.kind === "building" || target.kind === "floor") && subtitle ? (
               <View className="max-w-[45%] flex-row items-center gap-[5px] rounded-[4px] border border-line px-[8px] py-[4px]">
-                <Text className="text-[13px] font-medium text-brandDark">{subtitle}</Text>
+                <Text className="text-[13px] font-inter-medium text-brandDark">{subtitle}</Text>
               </View>
             ) : null}
           </View>
@@ -156,7 +156,7 @@ export const PlaceSheet = ({
               onPress={onDirections}
             >
               <ArrowRight strokeWidth={2.2} size={18} color="#ffffff" />
-              <Text className="text-[15px] font-semibold text-white">Directions</Text>
+              <Text className="text-[15px] font-inter-semibold text-white">Directions</Text>
             </Pressable>
             <Pressable
               accessibilityLabel="Share"
@@ -187,7 +187,7 @@ export const PlaceSheet = ({
           {content(sheet)}
           {sheet === "expanded" ? (
             <View className="min-h-[180px] items-center justify-center border-t border-line p-[28px]">
-              <Text className="text-[16px] italic text-muted">
+              <Text className="text-[16px] font-inter-italic text-muted">
                 More information coming after Winter Break 2026...
               </Text>
             </View>

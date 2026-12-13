@@ -20,7 +20,9 @@ export const FloorplansUnavailable = ({ region }: { region: Region | null }) => 
       </Pressable>
       {expanded ? (
         <View className="rounded-[10px] bg-[#FEF3C7] px-[12px] py-[10px] shadow-[0_4px_8px_#000000] [-rn-shadow-opacity:0.12] [-rn-elevation:6]">
-          <Text className="text-[14px] font-semibold text-[#92400E]">Floorplans Unavailable</Text>
+          <Text className="text-[14px] font-inter-semibold text-[#92400E]">
+            Floorplans Unavailable
+          </Text>
         </View>
       ) : null}
     </View>

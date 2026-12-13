@@ -79,7 +79,7 @@ export const SearchResults = ({
               <View className="h-[22px] w-[22px] items-center justify-center">
                 <LocateFixed strokeWidth={2} size={19} color={theme.brand} />
               </View>
-              <Text className="text-[15px] font-semibold text-brand" numberOfLines={1}>
+              <Text className="text-[15px] font-inter-semibold text-brand" numberOfLines={1}>
                 Your Location
               </Text>
             </Pressable>
@@ -118,10 +118,10 @@ export const SearchResults = ({
               )}
             </View>
             <View className="flex-1 gap-[2px]">
-              <Text className="text-[15px] font-medium text-ink" numberOfLines={1}>
+              <Text className="text-[15px] font-inter-medium text-ink" numberOfLines={1}>
                 {result.fullNameWithSpace}
               </Text>
-              <Text className="text-[12px] capitalize text-muted" numberOfLines={1}>
+              <Text className="font-sans text-[12px] capitalize text-muted" numberOfLines={1}>
                 {showingNearby && result.floor
                   ? `Floor ${result.floor.level}`
                   : result.type === "building"
@@ -136,26 +136,34 @@ export const SearchResults = ({
             <>
               {results.isLoading ? (
                 <View className="px-[16px] py-[14px]">
-                  <Text accessibilityLiveRegion="polite" className="text-[12px] text-muted">
+                  <Text
+                    accessibilityLiveRegion="polite"
+                    className="font-sans text-[12px] text-muted"
+                  >
                     Searching...
                   </Text>
                 </View>
               ) : null}
               {results.isError && !results.data ? (
                 <View className="px-[16px] py-[14px]">
-                  <Text className="text-[12px] capitalize text-muted">Search is unavailable.</Text>
+                  <Text className="font-sans text-[12px] capitalize text-muted">
+                    Search is unavailable.
+                  </Text>
                 </View>
               ) : null}
               {results.isSuccess && documents?.length === 0 ? (
                 <View className="px-[16px] py-[14px]">
-                  <Text className="text-[12px] capitalize text-muted">
+                  <Text className="font-sans text-[12px] capitalize text-muted">
                     No places match that search.
                   </Text>
                 </View>
               ) : null}
               {results.isFetchingNextPage ? (
                 <View className="px-[16px] py-[14px]">
-                  <Text accessibilityLiveRegion="polite" className="text-[12px] text-muted">
+                  <Text
+                    accessibilityLiveRegion="polite"
+                    className="font-sans text-[12px] text-muted"
+                  >
                     Loading more results…
                   </Text>
                 </View>
@@ -166,7 +174,9 @@ export const SearchResults = ({
                   className="px-[16px] py-[14px]"
                   onPress={loadNextPage}
                 >
-                  <Text className="text-[12px] text-brand">Couldn’t load more results. Retry</Text>
+                  <Text className="font-sans text-[12px] text-brand">
+                    Couldn’t load more results. Retry
+                  </Text>
                 </Pressable>
               ) : null}
             </>

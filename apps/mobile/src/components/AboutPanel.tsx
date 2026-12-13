@@ -68,9 +68,9 @@ export const AboutPanel = ({ visible, onClose, onReport }: Props) => {
               WebBrowser.openBrowserAsync("https://cmumaps.com").catch(() => undefined);
             }}
           >
-            CMU Maps Web Team
+            CMU Maps Web
           </Text>
-          {" and "}
+          {" Team and "}
           <Text
             accessibilityRole="link"
             className="text-greenDark underline"

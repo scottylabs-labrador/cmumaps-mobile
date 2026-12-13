@@ -151,6 +151,9 @@ iOS version:
 - **Notes** come from `apps/mobile/fastlane/review_information.txt`.
 - **Demo credentials** are `review@cmumaps.com` and the `APP_REVIEW_PASSWORD`
   secret. CI sets **Sign-in required**.
+- **Review video** comes from `apps/mobile/fastlane/metadata/ios/app-review-demo.mov`.
+  The lane requires this file. Fastlane replaces any existing App Review
+  attachments on the matching version with this video during the metadata push.
 - **Reviewer contact details** (first name, last name, phone, and email) are
   managed in App Store Connect. CI omits them from the update, so existing
   values are preserved. Enter them directly in App Store Connect before submitting.
@@ -158,9 +161,7 @@ iOS version:
 The lane patches review information after uploading the listing. If the listing
 is locked, the lane stops without updating review information. To make a
 review-only correction while the listing is locked, edit App Review Information
-directly in App Store Connect.
-Fastlane 2.242.0 can still delete existing review attachments when none is
-supplied during a listing upload. Review submission remains manual.
+directly in App Store Connect. Review submission remains manual.
 
 For reviewer sign-in, set the server's `PASSWORD_SIGN_IN` to the same value as
 `APP_REVIEW_PASSWORD` and restart or redeploy. Reviewers tap **App Review Sign-In**

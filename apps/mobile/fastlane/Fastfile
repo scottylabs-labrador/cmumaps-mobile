@@ -37,9 +37,11 @@ platform :android do
 end
 
 platform :ios do
-  desc "Upload Apple listing metadata and App Review notes and demo credentials; never submit or release"
+  desc "Upload Apple listing metadata and App Review notes, demo credentials, and video; never submit or release"
   lane :metadata do
     screenshots_path = File.join(fastlane_dir, "metadata", "ios", "screenshots")
+    review_attachment_path = File.join(fastlane_dir, "metadata", "ios", "app-review-demo.mov")
+    UI.user_error!("Missing App Review video: #{review_attachment_path}") unless File.file?(review_attachment_path)
     notes = File.read(File.join(fastlane_dir, "review_information.txt"), encoding: "UTF-8").strip
     UI.user_error!("fastlane/review_information.txt must contain non-empty notes.") if notes.empty?
     review_password = ENV.fetch("APP_REVIEW_PASSWORD", "")
@@ -87,6 +89,7 @@ platform :ios do
       skip_app_version_update: true,
       metadata_path: File.join(fastlane_dir, "metadata", "ios", "listing"),
       screenshots_path: screenshots_path,
+      app_review_attachment_file: review_attachment_path,
       skip_screenshots: Dir.glob(File.join(screenshots_path, "*", "*.{png,jpg,jpeg}")).empty?,
       overwrite_screenshots: false,
       skip_binary_upload: true,

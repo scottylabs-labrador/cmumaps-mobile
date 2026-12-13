@@ -84,6 +84,18 @@ export const AboutPanel = ({ visible, onClose, onReport }: Props) => {
           </Text>
           {" for the data support!"}
         </Text>
+        <Text className="mt-[16px] text-center leading-[22px] text-muted">
+          Made with ❤ by{" "}
+          <Text
+            accessibilityRole="link"
+            className="text-brand underline"
+            onPress={() => {
+              WebBrowser.openBrowserAsync("https://www.scottylabs.org/").catch(() => undefined);
+            }}
+          >
+            ScottyLabs
+          </Text>
+        </Text>
       </View>
     </Animated.View>
   );

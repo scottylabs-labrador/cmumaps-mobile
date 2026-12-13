@@ -159,10 +159,12 @@ iOS version:
   values are preserved. Enter them directly in App Store Connect before submitting.
 
 The lane patches review information after uploading the listing. For a version
-in WAITING_FOR_REVIEW, it instead tries to upload just the video through App
-Store Connect, preserving the listing, review notes, credentials, and existing
-attachments. Apple can still reject the upload. In other locked states, the lane
-stops without updating review information. Review submission remains manual.
+in WAITING_FOR_REVIEW, it updates only the App Review attachment, leaving the
+listing, notes, and credentials untouched. It skips the upload if the same video
+is already attached. App Store Connect allows only one attachment, so the lane
+deletes the old one first; if the new upload fails, rerun the lane to retry it.
+In other locked states, the lane stops without updating review information.
+Review submission remains manual.
 
 For reviewer sign-in, set the server's `PASSWORD_SIGN_IN` to the same value as
 `APP_REVIEW_PASSWORD` and restart or redeploy. Reviewers tap **App Review Sign-In**

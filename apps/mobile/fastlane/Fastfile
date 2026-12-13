@@ -72,12 +72,12 @@ platform :ios do
     matching ||= versions.find { |candidate| Gem::Version.new(candidate.version_string) == Gem::Version.new(version) }
     if matching
       if matching.app_version_state == "WAITING_FOR_REVIEW"
-        # Try the attachment directly without changing the submitted listing or
-        # letting Deliver delete any existing attachments before uploading.
+        # Update only the attachment, leaving the submitted listing untouched.
         detail = matching.fetch_app_store_review_detail
         UI.user_error!("Set up App Review Information in App Store Connect first.") unless detail
         checksum = Digest::MD5.file(review_attachment_path).hexdigest
-        existing = (detail.app_store_review_attachments || []).any? do |attachment|
+        attachments = detail.app_store_review_attachments || []
+        existing = attachments.any? do |attachment|
           attachment.file_name == File.basename(review_attachment_path) &&
             attachment.source_file_checksum == checksum && attachment.uploaded &&
             (attachment.asset_delivery_state || {})["state"] != "FAILED"
@@ -85,7 +85,9 @@ platform :ios do
         if existing
           UI.success("App Review video is already uploaded for iOS #{matching.version_string}.")
         else
-          UI.message("iOS #{matching.version_string} is waiting for review; uploading the App Review video only.")
+          UI.message("iOS #{matching.version_string} is waiting for review; updating the App Review attachment only.")
+          # App Store Connect allows just one attachment, so delete before creating.
+          attachments.each(&:delete!)
           attachment = detail.upload_attachment(path: review_attachment_path)
           UI.user_error!("App Store Connect reported an App Review video delivery failure.") if (attachment.asset_delivery_state || {})["state"] == "FAILED"
           UI.success("App Store Connect accepted the App Review video upload.")

@@ -1,6 +1,7 @@
 require "json"
 require "open3"
 require "rubygems/version"
+require "digest/md5"
 
 opt_out_usage
 
@@ -70,6 +71,27 @@ platform :ios do
     # without renaming it; non-equivalent versions remain conflicts.
     matching ||= versions.find { |candidate| Gem::Version.new(candidate.version_string) == Gem::Version.new(version) }
     if matching
+      if matching.app_version_state == "WAITING_FOR_REVIEW"
+        # Try the attachment directly without changing the submitted listing or
+        # letting Deliver delete any existing attachments before uploading.
+        detail = matching.fetch_app_store_review_detail
+        UI.user_error!("Set up App Review Information in App Store Connect first.") unless detail
+        checksum = Digest::MD5.file(review_attachment_path).hexdigest
+        existing = (detail.app_store_review_attachments || []).any? do |attachment|
+          attachment.file_name == File.basename(review_attachment_path) &&
+            attachment.source_file_checksum == checksum && attachment.uploaded &&
+            (attachment.asset_delivery_state || {})["state"] != "FAILED"
+        end
+        if existing
+          UI.success("App Review video is already uploaded for iOS #{matching.version_string}.")
+        else
+          UI.message("iOS #{matching.version_string} is waiting for review; uploading the App Review video only.")
+          attachment = detail.upload_attachment(path: review_attachment_path)
+          UI.user_error!("App Store Connect reported an App Review video delivery failure.") if (attachment.asset_delivery_state || {})["state"] == "FAILED"
+          UI.success("App Store Connect accepted the App Review video upload.")
+        end
+        next
+      end
       editable = %w[PREPARE_FOR_SUBMISSION DEVELOPER_REJECTED REJECTED METADATA_REJECTED INVALID_BINARY]
       UI.user_error!("iOS #{version} is #{matching.app_version_state}, not editable.") unless editable.include?(matching.app_version_state)
       version = matching.version_string

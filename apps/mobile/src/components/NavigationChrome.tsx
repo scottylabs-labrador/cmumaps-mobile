@@ -27,6 +27,7 @@ import {
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { BottomSheet } from "@/components/BottomSheet";
+import { type DistanceUnitPreference, formatTurnDistance } from "@/lib/distance";
 import { ROUTE_KINDS, type RouteKind, type RoutePlan, type RouteSummary } from "@/lib/routePlan";
 import { theme } from "@/theme";
 
@@ -143,6 +144,7 @@ export const NavHeader = ({
 
 interface BannerProps {
   instructions: Instruction[];
+  distanceUnit: DistanceUnitPreference;
   index: number;
   destinationLabel: string;
   buildingLabel?: string;
@@ -152,6 +154,7 @@ interface BannerProps {
 
 export const TurnByTurnBanner = ({
   instructions,
+  distanceUnit,
   index,
   destinationLabel,
   buildingLabel,
@@ -187,7 +190,9 @@ export const TurnByTurnBanner = ({
                 numberOfLines={1}
                 adjustsFontSizeToFit
               >
-                {current.distance > 0 ? `${current.distance} ft` : current.action}
+                {current.distance > 0
+                  ? formatTurnDistance(current.distance, distanceUnit)
+                  : current.action}
               </Text>
               <Text
                 className="mt-[2px] text-[15px] font-medium text-white/[0.92]"
@@ -240,6 +245,7 @@ export const TurnByTurnBanner = ({
 interface StepsSheetProps {
   visible: boolean;
   plan: RoutePlan;
+  distanceUnit: DistanceUnitPreference;
   summary?: RouteSummary | null;
   index: number;
   destinationLabel: string;
@@ -251,6 +257,7 @@ interface StepsSheetProps {
 export const StepsSheet = ({
   visible,
   plan,
+  distanceUnit,
   summary,
   index,
   destinationLabel,
@@ -297,7 +304,9 @@ export const StepsSheet = ({
                     <DirectionArrowIcon action={current.action} size={34} color="#ffffff" />
                     <View className="flex-1">
                       <Text className="text-[22px] font-semibold text-white" numberOfLines={1}>
-                        {current.distance > 0 ? `${current.distance} ft` : current.action}
+                        {current.distance > 0
+                          ? formatTurnDistance(current.distance, distanceUnit)
+                          : current.action}
                       </Text>
                       <Text className="mt-[2px] text-[14px] text-white/[0.92]" numberOfLines={2}>
                         {current.distance > 0 ? current.action : destinationLabel}
@@ -338,7 +347,7 @@ export const StepsSheet = ({
                           <Text
                             className={`text-[13px] ${completed ? "text-subtle" : "text-muted"}`}
                           >
-                            {step.distance} ft
+                            {formatTurnDistance(step.distance, distanceUnit)}
                           </Text>
                         ) : null}
                       </View>

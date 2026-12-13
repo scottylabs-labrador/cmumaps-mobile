@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import type { Buildings, GeoRooms, PreciseRoute } from "@cmumaps/common";
 import type { CampusDataAdapter } from "../api/adapter";
+import { formatTurnDistance } from "./distance";
 import {
   buildRoutePlan,
   planRouteWithAdapter,
@@ -86,21 +87,60 @@ const createInMemoryAdapter = (
 
 describe("routePlan", () => {
   test("summarizes distance in feet below 1000 ft and miles at or above 1000 ft", () => {
-    const short = summarizeRoute(sampleRoute(261), Date.UTC(2026, 10, 26, 15, 0));
-    expect(short?.distanceValue).toBe("261");
+    const short = summarizeRoute(sampleRoute(304.4952), Date.UTC(2026, 10, 26, 15, 0));
+    expect(short?.distanceValue).toBe("999");
     expect(short?.distanceUnit).toBe("ft");
     expect(short?.minutes).toBe(1);
 
-    const long = summarizeRoute(sampleRoute(2640), Date.UTC(2026, 10, 26, 15, 0));
+    expect(summarizeRoute(sampleRoute(304.8))?.distanceUnit).toBe("mi");
+    const long = summarizeRoute(sampleRoute(804.672), Date.UTC(2026, 10, 26, 15, 0));
     expect(long?.distanceValue).toBe("0.5");
     expect(long?.distanceUnit).toBe("mi");
-    expect(long?.minutes).toBe(11);
+    expect(long?.minutes).toBe(3);
 
     const arrived = summarizeDistance(0, Date.UTC(2026, 10, 26, 15, 0));
     expect(arrived.feet).toBe(0);
     expect(arrived.distanceValue).toBe("0");
     expect(arrived.distanceUnit).toBe("ft");
     expect(arrived.minutes).toBe(0);
+  });
+
+  test("shows whole API meters on short and long routes without changing ETA", () => {
+    const now = Date.UTC(2026, 10, 26, 15, 0);
+    expect(summarizeRoute(sampleRoute(42.6), now, "meters")).toMatchObject({
+      distanceValue: "43",
+      distanceUnit: "m",
+    });
+    const route = sampleRoute(2640);
+    const baseline = summarizeRoute(route, now)!;
+    expect(summarizeRoute(route, now, "meters")).toEqual({
+      ...baseline,
+      distanceValue: "2640",
+      distanceUnit: "m",
+    });
+    expect(baseline.minutes).toBe(11);
+  });
+
+  test("formats turn distances without switching to miles", () => {
+    expect(formatTurnDistance(42, "feet")).toBe("138 ft");
+    expect(formatTurnDistance(42, "meters")).toBe("42 m");
+    expect(formatTurnDistance(304.8, "feet")).toBe("1000 ft");
+  });
+
+  test("uses the selected units in the route preview", () => {
+    const plan = buildRoutePlan({
+      srcToken: "GHC",
+      dstToken: "CUC",
+      start: { query: "GHC", label: "Gates & Hillman Centers" },
+      end: { query: "CUC", label: "Cohon University Center" },
+      userPosition: null,
+      selectedKind: "Fastest",
+      routes: { Fastest: sampleRoute(520) },
+      isLoading: false,
+      isError: false,
+      unit: "meters",
+    });
+    expect(plan.summary).toMatchObject({ distanceValue: "520", distanceUnit: "m" });
   });
 
   test("marks plan unavailable when user location is missing", () => {

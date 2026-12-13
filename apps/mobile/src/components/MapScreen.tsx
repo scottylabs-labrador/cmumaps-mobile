@@ -18,6 +18,7 @@ import { NavHeader, NavPanel, StepsSheet, TurnByTurnBanner } from "@/components/
 import { PlaceSheet } from "@/components/PlaceSheet";
 import { ReportSheet } from "@/components/ReportSheet";
 import { SearchResults } from "@/components/SearchResults";
+import { useDistancePreferences } from "@/distancePreferences";
 import { env } from "@/env";
 import { useRoutes } from "@/hooks/useRoutes";
 import { useShakeGesture } from "@/hooks/useShakeGesture";
@@ -90,6 +91,8 @@ export const MapScreen = () => {
   const locationPromptVisible = useMapStore((state) => state.locationPromptVisible);
   const setLocationPromptVisible = useMapStore((state) => state.setLocationPromptVisible);
   const resetNav = useMapStore((state) => state.resetNav);
+  const distanceUnit = useDistancePreferences((state) => state.unit);
+  const setDistanceUnit = useDistancePreferences((state) => state.setUnit);
 
   useUserLocation();
   const { user } = useSignedInUser();
@@ -155,9 +158,15 @@ export const MapScreen = () => {
     target.kind === "room" ? target : undefined,
   );
 
-  const { start, end, plan } = useRoutes(src, dst, selectedRoute);
+  const { start, end, plan } = useRoutes(src, dst, selectedRoute, distanceUnit);
   const navOpen = Boolean(src || dst);
-  const step = resolveNavigationStep(plan.activeRoute, instructionIndex, navigating);
+  const step = resolveNavigationStep(
+    plan.activeRoute,
+    instructionIndex,
+    navigating,
+    undefined,
+    distanceUnit,
+  );
   const camera = deriveCamera({
     target,
     buildings: buildings.data,
@@ -352,6 +361,7 @@ export const MapScreen = () => {
         <View className="absolute left-[16px] right-[16px] z-[20]" style={{ top: searchTop }}>
           <TurnByTurnBanner
             instructions={step.instructions}
+            distanceUnit={distanceUnit}
             index={instructionIndex}
             destinationLabel={end.label || "Destination"}
             buildingLabel={
@@ -491,6 +501,8 @@ export const MapScreen = () => {
         visible={activeModal === "account"}
         name={user?.name}
         email={user?.email}
+        distanceUnit={distanceUnit}
+        onDistanceUnitChange={setDistanceUnit}
         onSignOut={() => {
           closeModal();
           signOut().catch(() => undefined);
@@ -510,6 +522,7 @@ export const MapScreen = () => {
       <StepsSheet
         visible={activeModal === "steps" && navigating}
         plan={plan}
+        distanceUnit={distanceUnit}
         summary={step.summary}
         index={instructionIndex}
         destinationLabel={end.label || "Destination"}

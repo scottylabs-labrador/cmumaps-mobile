@@ -1,6 +1,12 @@
 import type { Buildings, GeoCoordinate, GeoRooms, PreciseRoute } from "@cmumaps/common";
 import type { CampusDataAdapter } from "../api/adapter";
 import { formatFloorCode, parseWaypointToken } from "./campusTarget";
+import {
+  DEFAULT_DISTANCE_UNIT,
+  type DistanceUnitPreference,
+  formatDistance,
+  roundFeet,
+} from "./distance";
 
 export type RouteKind = "Fastest" | "Inside";
 
@@ -16,7 +22,7 @@ export interface Waypoint {
 export interface RouteSummary {
   feet: number;
   distanceValue: string;
-  distanceUnit: "ft" | "mi";
+  distanceUnit: "ft" | "mi" | "m";
   minutes: number;
   arrival: string;
 }
@@ -32,27 +38,31 @@ export interface RoutePlan {
   canGo: boolean;
 }
 
-export const summarizeDistance = (distance: number, now = Date.now()): RouteSummary => {
-  const feet = Math.max(0, Math.round(distance));
-  const minutes = feet <= 0 ? 0 : Math.max(1, Math.round(feet / 250));
+export const summarizeDistance = (
+  meters: number,
+  now = Date.now(),
+  unit: DistanceUnitPreference = DEFAULT_DISTANCE_UNIT,
+): RouteSummary => {
+  // Keep the existing ETA calculation independent of the display units.
+  const roundedMeters = Math.max(0, Math.round(meters));
+  const minutes = roundedMeters <= 0 ? 0 : Math.max(1, Math.round(roundedMeters / 250));
   const arrival = new Date(now + minutes * 60 * 1000).toLocaleTimeString("en-US", {
     hour: "numeric",
     minute: "2-digit",
     hour12: true,
   });
-  const distanceValue = feet >= 1000 ? (feet / 5280).toFixed(1) : String(feet);
-  const distanceUnit = feet >= 1000 ? "mi" : "ft";
-  return { feet, distanceValue, distanceUnit, minutes, arrival };
+  return { feet: roundFeet(meters), ...formatDistance(meters, unit, "summary"), minutes, arrival };
 };
 
 export const summarizeRoute = (
   route: PreciseRoute | undefined,
   now = Date.now(),
+  unit: DistanceUnitPreference = DEFAULT_DISTANCE_UNIT,
 ): RouteSummary | null => {
   if (!route) {
     return null;
   }
-  return summarizeDistance(route.path.distance, now);
+  return summarizeDistance(route.path.distance, now, unit);
 };
 
 export const resolveWaypointData = (
@@ -124,6 +134,7 @@ export const buildRoutePlan = (input: {
   isLoading: boolean;
   isError: boolean;
   now?: number;
+  unit?: DistanceUnitPreference;
 }): RoutePlan => {
   const {
     srcToken,
@@ -136,6 +147,7 @@ export const buildRoutePlan = (input: {
     isLoading,
     isError,
     now,
+    unit,
   } = input;
 
   if (!srcToken && !dstToken) {
@@ -219,7 +231,7 @@ export const buildRoutePlan = (input: {
     selectedKind: effectiveKind,
     availableKinds,
     activeRoute,
-    summary: summarizeRoute(activeRoute, now),
+    summary: summarizeRoute(activeRoute, now, unit),
     line: activeRoute.path.path.map((node) => node.coordinate),
     canGo: true,
   };

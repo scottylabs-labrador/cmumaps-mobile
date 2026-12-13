@@ -1,9 +1,15 @@
 import { useRoutePaths } from "@/api/client";
 import { useWaypoint } from "@/hooks/useWaypoint";
+import type { DistanceUnitPreference } from "@/lib/distance";
 import { buildRoutePlan, type RouteKind } from "@/lib/routePlan";
 import { useMapStore } from "@/store";
 
-export const useRoutes = (src: string, dst: string, selectedKind: RouteKind) => {
+export const useRoutes = (
+  src: string,
+  dst: string,
+  selectedKind: RouteKind,
+  unit: DistanceUnitPreference,
+) => {
   const userPosition = useMapStore((state) => state.userPosition);
   const start = useWaypoint(src);
   const end = useWaypoint(dst);
@@ -19,6 +25,7 @@ export const useRoutes = (src: string, dst: string, selectedKind: RouteKind) => 
     routes: routes.data,
     isLoading: routes.isLoading,
     isError: routes.isError,
+    unit,
   });
 
   return { start, end, plan };

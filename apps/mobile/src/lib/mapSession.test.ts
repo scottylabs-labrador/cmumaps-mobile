@@ -175,7 +175,7 @@ describe("mapSession", () => {
     expect(startStep.stepFloor).toEqual({ buildingCode: "GHC", floor: "4" });
     expect(startStep.progressLines?.completed).toHaveLength(1);
     expect(startStep.progressLines?.remaining).toHaveLength(3);
-    expect(startStep.summary?.feet).toBe(1000);
+    expect(startStep.summary?.feet).toBe(3281);
     expect(startStep.summary?.minutes).toBe(4);
 
     const midStep = resolveNavigationStep(longRoute, 1, true, fixedNow);
@@ -198,6 +198,21 @@ describe("mapSession", () => {
     expect(arrivedStep.summary?.distanceValue).toBe("0");
     expect(arrivedStep.summary?.minutes).toBe(0);
     expect(arrivedStep.summary?.arrival).not.toBe(midStep.summary!.arrival);
+
+    const metricMidStep = resolveNavigationStep(longRoute, 1, true, fixedNow, "meters");
+    expect(metricMidStep.summary).toMatchObject({
+      feet: midStep.summary?.feet,
+      minutes: midStep.summary?.minutes,
+      arrival: midStep.summary?.arrival,
+      distanceUnit: "m",
+    });
+    expect(Number(metricMidStep.summary?.distanceValue)).toBeGreaterThan(0);
+    expect(Number(metricMidStep.summary?.distanceValue)).toBeLessThan(1000);
+    expect(resolveNavigationStep(longRoute, 2, true, fixedNow, "meters").summary).toMatchObject({
+      distanceValue: "0",
+      distanceUnit: "m",
+      minutes: 0,
+    });
 
     expect(clampInstructionIndex(-5, 2)).toBe(0);
     expect(clampInstructionIndex(10, 2)).toBe(2);

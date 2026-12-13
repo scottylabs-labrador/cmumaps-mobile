@@ -2,9 +2,14 @@ import { LogOut, Plus, UserRound } from "lucide-react-native";
 import { useEffect, useRef } from "react";
 import { Animated, Image, Modal, Pressable, Text, View } from "react-native";
 
+import type { DistanceUnitPreference } from "@/lib/distance";
 import { theme } from "@/theme";
 
 const DIAL_STEP = 62;
+const DISTANCE_OPTIONS = [
+  { unit: "feet", label: "Feet" },
+  { unit: "meters", label: "Meters" },
+] as const;
 
 interface AccountDialProps {
   open: boolean;
@@ -90,6 +95,8 @@ interface AccountModalProps {
   visible: boolean;
   name?: string | null;
   email?: string | null;
+  distanceUnit: DistanceUnitPreference;
+  onDistanceUnitChange: (unit: DistanceUnitPreference) => void;
   onSignOut: () => void;
   onDismiss: () => void;
 }
@@ -98,6 +105,8 @@ export const AccountCardModal = ({
   visible,
   name,
   email,
+  distanceUnit,
+  onDistanceUnitChange,
   onSignOut,
   onDismiss,
 }: AccountModalProps) => (
@@ -119,6 +128,35 @@ export const AccountCardModal = ({
               {email}
             </Text>
           ) : null}
+        </View>
+        <View className="my-[14px] h-[1px] bg-[#ebebeb]" />
+        <View
+          className="flex-row items-center justify-between gap-[8px]"
+          accessibilityRole="radiogroup"
+          accessibilityLabel="Distance units"
+        >
+          <Text className="shrink text-[16px] font-medium text-ink">Distance units</Text>
+          <View className="min-h-[44px] flex-row items-center gap-[6px]">
+            {DISTANCE_OPTIONS.map(({ unit, label }) => {
+              const selected = distanceUnit === unit;
+              return (
+                <Pressable
+                  key={unit}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: selected }}
+                  hitSlop={{ top: 6, bottom: 6 }}
+                  onPress={() => onDistanceUnitChange(unit)}
+                  className={`min-h-[32px] items-center justify-center rounded-[8px] border px-[10px] py-[4px] ${selected ? "border-brand bg-brand" : "border-[#ebebeb]"}`}
+                >
+                  <Text
+                    className={`text-[14px] font-medium ${selected ? "text-white" : "text-ink"}`}
+                  >
+                    {label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
         <View className="my-[14px] h-[1px] bg-[#ebebeb]" />
         <Pressable className="flex-row items-center gap-[10px] py-[4px]" onPress={onSignOut}>

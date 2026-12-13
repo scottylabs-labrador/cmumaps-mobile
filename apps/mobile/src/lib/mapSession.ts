@@ -20,6 +20,7 @@ import {
   regionForBuilding,
   regionForCoordinates,
 } from "./geometry";
+import type { DistanceUnitPreference } from "./distance";
 import { type RoutePlan, type RouteSummary, summarizeDistance, summarizeRoute } from "./routePlan";
 
 export type ActiveModal = "none" | "dial" | "account" | "about" | "steps" | "report";
@@ -91,6 +92,7 @@ export const resolveNavigationStep = (
   instructionIndex: number,
   navigating: boolean,
   now = Date.now(),
+  unit?: DistanceUnitPreference,
 ): NavigationStepState => {
   const instructions = route?.instructions ?? [];
   if (!route || !navigating) {
@@ -101,7 +103,7 @@ export const resolveNavigationStep = (
       stepNode: undefined,
       stepFloor: null,
       progressLines: null,
-      summary: summarizeRoute(route, now),
+      summary: summarizeRoute(route, now, unit),
     };
   }
 
@@ -122,7 +124,7 @@ export const resolveNavigationStep = (
         completed: path.map((node) => node.coordinate),
         remaining: [],
       },
-      summary: summarizeDistance(0, now),
+      summary: summarizeDistance(0, now, unit),
     };
   }
 
@@ -149,7 +151,7 @@ export const resolveNavigationStep = (
       ? { buildingCode: stepNode.floor.buildingCode, floor: stepNode.floor.level }
       : null,
     progressLines,
-    summary: summarizeDistance(remainingRouteDistance(route, splitIndex), now),
+    summary: summarizeDistance(remainingRouteDistance(route, splitIndex), now, unit),
   };
 };
 

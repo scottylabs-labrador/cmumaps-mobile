@@ -1,5 +1,9 @@
 # AGENTS.md
 
+## Writing style
+
+Never use em dashes in responses, documentation, code comments, or UI copy. Use periods, commas, colons, or parentheses instead.
+
 ## Cursor Cloud specific instructions
 
 ### Overview
@@ -8,7 +12,7 @@ CMU Maps is a Turborepo monorepo with apps under `apps/` (`mobile`, `server`, `d
 
 ### Design reference
 
-For mobile UI changes, inspect the relevant frames in [CMU Maps Figma — Mobile Interface](https://www.figma.com/design/4hihRwPsE7JDWI21q72B03/CMU-Maps?node-id=5185-25326) before adjusting layout or alignment. Use the specific screen's geometry as the reference; the map frame `4898:27303` places the 48-point plus button 32 points from the left edge with its icon centered.
+For mobile UI changes, inspect the relevant frames in [CMU Maps Figma: Mobile Interface](https://www.figma.com/design/4hihRwPsE7JDWI21q72B03/CMU-Maps?node-id=5185-25326) before adjusting layout or alignment. Use the specific screen's geometry as the reference; the map frame `4898:27303` places the 48-point plus button 32 points from the left edge with its icon centered.
 
 ### Services
 
@@ -51,14 +55,14 @@ Xcode 27 ships **Device Hub** instead of Simulator.app (`open -a Simulator` fail
 
 #### Running
 
-1. Start the full project using the default startup command above. Done when Expo prints a Metro URL on port 8081, the server listens on 8080, and `curl -sS https://local.cmumaps.com/` returns ok. Do not wrap mobile in `secretspec run` — that package has no SecretSpec secrets.
+1. Start the full project using the default startup command above. Done when Expo prints a Metro URL on port 8081, the server listens on 8080, and `curl -sS https://local.cmumaps.com/` returns ok. Do not wrap mobile in `secretspec run`: that package has no SecretSpec secrets.
 2. Open the project with `xcrun simctl openurl booted exp://127.0.0.1:8081`.
 3. In Device Hub, accept Expo Go’s **Open?** dialog if it appears, then the location permission card (**Allow While Using App** or **Not Now**).
 4. Done when the CMU Maps search field is on the map.
 
 #### Screenshots and taps
 
-- **Framebuffer (source of truth for app pixels):** `xcrun simctl io booted screenshot /tmp/cmumaps-sim.png`, then `Read` that PNG. Prefer this over Mac `screencapture` of the Device Hub window — Cursor often covers Device Hub, so a window grab shows the IDE instead of the phone.
+- **Framebuffer (source of truth for app pixels):** `xcrun simctl io booted screenshot /tmp/cmumaps-sim.png`, then `Read` that PNG. Prefer this over Mac `screencapture` of the Device Hub window. Cursor often covers Device Hub, so a window grab shows the IDE instead of the phone.
 - **Bring Device Hub above Cursor before clicking:** `osascript -e 'tell application "DeviceHub" to activate'` (or JXA `Application("System Events").processes.byName("DeviceHub").frontmost = true`).
 - **AX tree has no phone UI.** Device Hub exposes toolbar/sidebar chrome only; Expo/React Native controls are not accessibility targets. Tap via synthetic mouse events (`CGEvent` in JXA) into the device pane.
 - **Device pane is not window-centered when the sidebar is open.** With the left “Available” sidebar visible, the phone framebuffer sits in the **right** half of the Device Hub window (measure once from a Device Hub screenshot taken while it is frontmost). Map iPhone logical points (~402×874 on iPhone 17 Pro) into that rect, then `CGEventPost` left-click. Re-measure after resizing Device Hub.

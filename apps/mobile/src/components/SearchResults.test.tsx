@@ -1,0 +1,121 @@
+import type { ReactElement } from "react";
+import { beforeEach, expect, test, vi } from "vite-plus/test";
+import type { SearchDocument } from "@/api/adapter";
+
+const mocks = vi.hoisted(() => ({
+  search: vi.fn(),
+  nearby: vi.fn(),
+  fetchNextPage: vi.fn(),
+}));
+vi.mock("@/api/client", () => ({ useSearch: mocks.search, useNearbyRooms: mocks.nearby }));
+vi.mock("@/lib/campusTarget", () => ({
+  nearbyRoomWaypointToken: vi.fn(),
+  targetFromSearchDocument: vi.fn(),
+  targetWaypointToken: vi.fn(),
+}));
+vi.mock("@/theme", () => ({ theme: {} }));
+vi.mock("lucide-react-native", () => ({
+  Building: "Building",
+  DoorClosed: "DoorClosed",
+  Layers: "Layers",
+  LocateFixed: "LocateFixed",
+}));
+vi.mock("react-native", () => ({
+  Dimensions: { get: () => ({ height: 800 }) },
+  FlatList: "FlatList",
+  Pressable: "Pressable",
+  Text: "Text",
+  View: "View",
+}));
+
+import { SearchResults } from "./SearchResults";
+
+const document: SearchDocument = {
+  id: "A",
+  type: "building",
+  nameWithSpace: "A",
+  fullNameWithSpace: "Building A",
+  labelPosition: null,
+  alias: "",
+};
+const otherDocument = { ...document, id: "B" };
+const pick = vi.fn();
+type Element = ReactElement<{
+  children: (ReactElement<{ onPress: () => void }> | null)[];
+}>;
+type List = ReactElement<{
+  data?: SearchDocument[];
+  onEndReached: () => void;
+  ListFooterComponent?: Element;
+  ListHeaderComponent?: ReactElement<{ onPress: () => void }>;
+}>;
+
+const render = (query = "building", showYourLocation = false) =>
+  SearchResults({
+    query,
+    showYourLocation,
+    nearbyPosition: { latitude: 40, longitude: -79 },
+    pickingWaypoint: showYourLocation,
+    onPickWaypoint: pick,
+    onSelectTarget: vi.fn(),
+  })?.props.children as List;
+
+const results = {
+  data: { pages: [{ items: [document] }] },
+  hasNextPage: true,
+  fetchNextPage: mocks.fetchNextPage,
+};
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  mocks.search.mockReturnValue(results);
+  mocks.nearby.mockReturnValue({ isSuccess: true, data: [otherDocument] });
+});
+
+test("loads at the end, appends the next page, and stops when exhausted", () => {
+  render().props.onEndReached();
+  expect(mocks.fetchNextPage).toHaveBeenCalledWith({ cancelRefetch: false });
+  mocks.search.mockReturnValue({ ...results, isFetching: true, isFetchingNextPage: true });
+  render().props.onEndReached();
+  expect(mocks.fetchNextPage).toHaveBeenCalledTimes(1);
+  mocks.search.mockReturnValue({
+    ...results,
+    data: { pages: [...results.data.pages, { items: [otherDocument] }] },
+    hasNextPage: false,
+  });
+  const list = render();
+  expect(list.props.data).toEqual([document, otherDocument]);
+  list.props.onEndReached();
+  expect(mocks.fetchNextPage).toHaveBeenCalledTimes(1);
+});
+
+test("keeps previous results and retries a failed page only when asked", () => {
+  mocks.search.mockReturnValue({ ...results, isError: true, isFetchNextPageError: true });
+  const list = render();
+  list.props.onEndReached();
+  expect(mocks.fetchNextPage).not.toHaveBeenCalled();
+  expect(list.props.data).toEqual([document]);
+  list.props.ListFooterComponent?.props.children
+    .find((child) => child?.props.onPress)
+    ?.props.onPress();
+  expect(mocks.fetchNextPage).toHaveBeenCalledTimes(1);
+});
+
+test("a different query remounts the list at the top and uses its own results", () => {
+  const first = render(" building ");
+  mocks.search.mockReturnValue({ isLoading: true });
+  const next = render("room");
+  expect(mocks.search.mock.calls).toEqual([["building"], ["room"]]);
+  expect(first.key).toBe("building");
+  expect(next.key).toBe("room");
+  expect(next.props.data).toBeUndefined();
+});
+
+test("blank waypoint search keeps nearby results and Your Location without paging", () => {
+  const list = render(" ", true);
+  expect(list.props.data).toEqual([otherDocument]);
+  list.props.ListHeaderComponent?.props.onPress();
+  expect(pick).toHaveBeenCalledWith("user");
+  list.props.onEndReached();
+  expect(mocks.fetchNextPage).not.toHaveBeenCalled();
+});

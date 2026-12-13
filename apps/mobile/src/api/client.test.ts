@@ -4,18 +4,40 @@ const mocks = vi.hoisted(() => ({
   getCookie: vi.fn(),
   notifySession: vi.fn(),
   fetch: vi.fn(),
+  useInfiniteQuery: vi.fn(),
 }));
 vi.mock("@/auth/client", () => ({ authClient: { getCookie: mocks.getCookie } }));
 vi.mock("@/auth/sessionEvents", () => ({ notifySession: mocks.notifySession }));
 vi.mock("@/env", () => ({ env: { serverUrl: "https://example.invalid" } }));
-vi.mock("@tanstack/react-query", () => ({ useQuery: vi.fn(), useQueries: vi.fn() }));
+vi.mock("@tanstack/react-query", () => ({
+  useQuery: vi.fn(),
+  useQueries: vi.fn(),
+  useInfiniteQuery: mocks.useInfiniteQuery,
+}));
 
-import { httpCampusDataAdapter } from "./client";
+import { httpCampusDataAdapter, useSearch } from "./client";
 
 beforeEach(() => {
   vi.resetAllMocks();
   vi.stubGlobal("fetch", mocks.fetch);
   mocks.getCookie.mockResolvedValue("session=private-cookie");
+});
+
+test("typed search requests the supplied offset and stops at a null next offset", async () => {
+  const page = { items: [], nextOffset: 40 };
+  const signal = new AbortController().signal;
+  mocks.fetch.mockResolvedValue(new Response(JSON.stringify(page)));
+  useSearch("Room & Hall");
+  const options = mocks.useInfiniteQuery.mock.calls[0]![0];
+  expect(options.queryKey).toEqual(["search", "Room & Hall"]);
+  expect(options.initialPageParam).toBe(0);
+  expect(await options.queryFn({ pageParam: 20, signal })).toEqual(page);
+  expect(mocks.fetch).toHaveBeenCalledWith(
+    "https://example.invalid/search/page?query=Room+%26+Hall&offset=20",
+    { headers: { accept: "application/json", cookie: "session=private-cookie" }, signal },
+  );
+  expect(options.getNextPageParam(page)).toBe(40);
+  expect(options.getNextPageParam({ items: [], nextOffset: null })).toBeUndefined();
 });
 afterEach(() => vi.unstubAllGlobals());
 

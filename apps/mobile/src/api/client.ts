@@ -1,5 +1,5 @@
 import type { Buildings, GeoCoordinate, GeoRooms, PreciseRoute } from "@cmumaps/common";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
 import type { CampusDataAdapter, SearchDocument } from "@/api/adapter";
 import { authClient } from "@/auth/client";
 import { notifySession } from "@/auth/sessionEvents";
@@ -41,12 +41,24 @@ export const useBuildings = () =>
     queryFn: ({ signal }) => apiGet<Buildings>("/buildings", signal),
   });
 
+interface SearchPage {
+  items: SearchDocument[];
+  nextOffset: number | null;
+}
+
 export const useSearch = (query: string) =>
-  useQuery({
+  useInfiniteQuery({
     queryKey: ["search", query],
-    queryFn: ({ signal }) =>
-      apiGet<SearchDocument[]>(`/search?${new URLSearchParams({ query })}`, signal),
-    enabled: query.trim().length > 0,
+    initialPageParam: 0,
+    queryFn: ({ signal, pageParam }) =>
+      apiGet<SearchPage>(
+        `/search/page?${new URLSearchParams({ query, offset: String(pageParam) })}`,
+        signal,
+      ),
+    getNextPageParam: (page) => page.nextOffset ?? undefined,
+    enabled: query.length > 0,
+    // A new search starts at page one, even when returning to a previous query.
+    gcTime: 0,
   });
 
 export const useNearbyRooms = (position: GeoCoordinate | null) =>

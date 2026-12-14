@@ -7,11 +7,10 @@ import { createRefreshableSnapshot } from "./refreshableSnapshot.ts";
 export const mapCache = createRefreshableSnapshot(async () => {
   return db.transaction(
     async (tx) => {
-      // Acquire table locks before reading. TRUNCATE is not MVCC-safe, so a snapshot
-      // alone cannot protect readers from an overlapping refill. Printer is locked
-      // first by dataflow before it truncates the other map tables.
+      // Lock the tables we read in dataflow's TRUNCATE order before taking a
+      // snapshot. TRUNCATE is not MVCC-safe.
       await tx.execute(
-        sql`LOCK TABLE "Printer", "Building", "Floor", "Room", "Alias", "Node", "Edge" IN ACCESS SHARE MODE`,
+        sql`LOCK TABLE "Building", "Floor", "Room", "Alias", "Node", "Edge" IN ACCESS SHARE MODE`,
       );
       const search = await getSearchContext(tx);
       const graph = await buildGraph(tx);

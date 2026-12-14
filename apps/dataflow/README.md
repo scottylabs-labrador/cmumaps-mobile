@@ -30,13 +30,14 @@ renderer with raw HTML disabled and allow `https:`, `http:`, `mailto:`, and `tel
 Do not insert `supportText` directly as HTML.
 
 The deserializer imports the snapshot with the map data. Apply the `Printer` database
-migration before deploying the updated deserializer. The snapshot may be absent while the
-`Printer` table is empty. After the first import, a missing or invalid snapshot aborts the
-refill without replacing existing data.
+migration before deploying the updated deserializer. If the snapshot is missing, the
+refill clears `Printer` and continues with the rest of the map data. An invalid snapshot
+still aborts before replacing any data.
 
 ## Cache refresh rollout and recovery
 
-Deploy the server endpoint before enabling the updated Railway dataflow service. Verify
+Deploy the updated server before enabling the updated Railway dataflow service. An old
+server locks `Printer` first, which can deadlock with the new refill if they overlap. Verify
 its private URL from both the pre-deploy and scheduled environments, including with the
 server asleep. Both Railway commands require a successful refresh. The endpoint refreshes
 one server process; revisit how refreshes reach every process before adding replicas.

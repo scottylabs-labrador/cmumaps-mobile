@@ -17,6 +17,9 @@
     "vite-plus": "^1.8.0"
   },
   "packageManager": "bun@1.3.5",
+  "patchedDependencies": {
+    "@better-auth/expo@1.7.7": "patches/@better-auth%2Fexpo@1.7.7.patch"
+  },
   "private": true,
   "scripts": {
     "check": "vp check",

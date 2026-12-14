@@ -169,6 +169,19 @@ The account can browse maps and directions but cannot edit map data.
 Unset or empty `PASSWORD_SIGN_IN` and restart or redeploy to disable sign-in
 and hide the button.
 
+### CMU sign-in on iOS
+
+Verify CMU sign-in in TestFlight on an iPhone that previously showed Keycloak's
+`Restart login cookie not found` error. Test both a first sign-in and another
+sign-in after signing out of CMU Maps without clearing browser data.
+
+If the error still occurs with `SFSafariViewController`, switch iOS CMU sign-in
+back to `openAuthSessionAsync` with `preferEphemeralSession: true` in
+[`apps/mobile/src/auth/client.ts`](../apps/mobile/src/auth/client.ts). This
+starts sign-in without reusing shared browser cookies. Users should expect to
+enter their password and approve Duo two-factor authentication again when CMU
+requires it. Android and App Review password sign-in should stay unchanged.
+
 ### Screenshots and graphics
 
 The stores have separate screenshot directories:

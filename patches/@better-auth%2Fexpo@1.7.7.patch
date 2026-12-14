@@ -1,0 +1,24 @@
+diff --git a/dist/client.d.ts b/dist/client.d.ts
+--- a/dist/client.d.ts
++++ b/dist/client.d.ts
+@@ -80,5 +80,7 @@
+    * ```
+    */
+   webBrowserOptions?: _$expo_web_browser0.AuthSessionOpenOptions;
++  /** Override how the OAuth proxy URL is opened and its callback is received. */
++  openAuthSession?: typeof _$expo_web_browser0.openAuthSessionAsync;
+ }
+ declare function getSetCookie(header: string, prevCookie?: string | undefined): string;
+diff --git a/dist/client.js b/dist/client.js
+--- a/dist/client.js
++++ b/dist/client.js
+@@ -671,7 +671,8 @@
+ 					const params = new URLSearchParams({ authorizationURL: signInURL });
+ 					if (oauthStateValue) params.append("oauthState", oauthStateValue);
+ 					const proxyURL = `${context.request.baseURL}/expo-authorization-proxy?${params.toString()}`;
+-					const result = await Browser.openAuthSessionAsync(proxyURL, to, opts?.webBrowserOptions);
++					const openAuthSession = opts?.openAuthSession ?? Browser.openAuthSessionAsync;
++					const result = await openAuthSession(proxyURL, to, opts?.webBrowserOptions);
+ 					if (result.type !== "success") return;
+ 					const cookie = new URL(result.url).searchParams.get("cookie");
+ 					if (!cookie) return;

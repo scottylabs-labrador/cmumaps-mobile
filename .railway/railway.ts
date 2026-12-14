@@ -23,9 +23,9 @@ export default defineRailway(() => {
     },
     networking: { privateNetworkEndpoint: "cmumaps" },
     env: {
-      AUTH_CLIENT_ID: preserve(),
-      AUTH_CLIENT_SECRET: preserve(),
-      AUTH_ISSUER: preserve(),
+      AUTH_CLIENT_ID: "${{shared.AUTH_CLIENT_ID}}",
+      AUTH_CLIENT_SECRET: "${{shared.AUTH_CLIENT_SECRET}}",
+      AUTH_ISSUER: "${{shared.AUTH_ISSUER}}",
       AUTH_JWKS_URI: preserve(),
       BETTER_AUTH_SECRET: preserve(),
       DATABASE_URL: "${{Postgres.DATABASE_URL}}",
@@ -38,7 +38,7 @@ export default defineRailway(() => {
   });
 
   // 08:00 UTC is 03:00 or 04:00 in Pittsburgh, before the tables are truncated and refilled.
-  const dataflow = service("@cmumaps/dataflow", {
+  const deserializer = service("@cmumaps/deserializer", {
     source: repo,
     build: {
       builder: "DOCKERFILE",
@@ -51,20 +51,20 @@ export default defineRailway(() => {
       startCommand: "bun apps/dataflow/src/deserializer/populate.ts --require-refresh",
     },
     env: {
-      AUTH_CLIENT_ID: "${{@cmumaps/server.AUTH_CLIENT_ID}}",
-      AUTH_CLIENT_SECRET: "${{@cmumaps/server.AUTH_CLIENT_SECRET}}",
-      AUTH_ISSUER: "${{@cmumaps/server.AUTH_ISSUER}}",
+      AUTH_CLIENT_ID: "${{shared.AUTH_CLIENT_ID}}",
+      AUTH_CLIENT_SECRET: "${{shared.AUTH_CLIENT_SECRET}}",
+      AUTH_ISSUER: "${{shared.AUTH_ISSUER}}",
       SERVER_URL:
         "http://${{@cmumaps/server.RAILWAY_PRIVATE_DOMAIN}}:${{@cmumaps/server.SERVER_PORT}}",
       DATABASE_URL: "${{Postgres.DATABASE_URL}}",
-      S3_ACCESS_KEY: preserve(),
-      S3_BUCKET: preserve(),
-      S3_ENDPOINT: preserve(),
-      S3_SECRET_KEY: preserve(),
+      S3_ACCESS_KEY: "${{shared.S3_ACCESS_KEY}}",
+      S3_BUCKET: "${{shared.S3_BUCKET}}",
+      S3_ENDPOINT: "${{shared.S3_ENDPOINT}}",
+      S3_SECRET_KEY: "${{shared.S3_SECRET_KEY}}",
     },
   });
 
-  const printer = service("@cmumaps/dataflow-printer", {
+  const printer = service("@cmumaps/printers", {
     source: repo,
     build: {
       builder: "DOCKERFILE",
@@ -76,14 +76,14 @@ export default defineRailway(() => {
       startCommand: "bun apps/dataflow/src/scrapers/printers/printer.ts",
     },
     env: {
-      S3_ACCESS_KEY: preserve(),
-      S3_BUCKET: preserve(),
-      S3_ENDPOINT: preserve(),
-      S3_SECRET_KEY: preserve(),
+      S3_ACCESS_KEY: "${{shared.S3_ACCESS_KEY}}",
+      S3_BUCKET: "${{shared.S3_BUCKET}}",
+      S3_ENDPOINT: "${{shared.S3_ENDPOINT}}",
+      S3_SECRET_KEY: "${{shared.S3_SECRET_KEY}}",
     },
   });
 
   return project("CMU Maps", {
-    resources: [Postgres, server, dataflow, printer, postgresVolume],
+    resources: [Postgres, server, deserializer, printer, postgresVolume],
   });
 });

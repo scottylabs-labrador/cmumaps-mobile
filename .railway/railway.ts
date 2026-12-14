@@ -8,7 +8,7 @@ export default defineRailway(() => {
 
   const Postgres = postgres("Postgres");
   Postgres.networking = { privateNetworkEndpoint: "postgres" };
-  const postgresVolume = volume("volume");
+  const postgresVolume = volume("volume", { region: "us-east4-eqdc4a", sizeMB: 50000 });
 
   const server = service("@cmumaps/server", {
     source: repo,
@@ -33,6 +33,7 @@ export default defineRailway(() => {
       PASSWORD_SIGN_IN: preserve(),
       SERVER_PORT: "80",
       SERVER_URL: preserve(),
+      SLACK_REPORT_WEBHOOK_URL: preserve(),
     },
   });
 

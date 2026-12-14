@@ -24,6 +24,7 @@ interface Props {
   roomType?: string;
   sheet: SheetState;
   top: number;
+  closing?: boolean;
   onChange: (sheet: SheetState) => void;
   onClose: () => void;
   onDirections: () => void;
@@ -37,6 +38,7 @@ export const PlaceSheet = ({
   roomType,
   sheet,
   top,
+  closing = false,
   onChange,
   onClose,
   onDirections,
@@ -180,6 +182,7 @@ export const PlaceSheet = ({
         sheet={sheet}
         heights={heights}
         height={height}
+        closing={closing}
         onChange={onChange}
         onClose={onClose}
       >

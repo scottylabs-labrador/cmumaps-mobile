@@ -420,9 +420,11 @@ interface NavPanelProps {
   plan: RoutePlan;
   summary?: RouteSummary | null;
   navigating: boolean;
+  closing?: boolean;
   onSelect: (route: RouteKind) => void;
   onGo: () => void;
   onEnd: () => void;
+  onClose?: () => void;
   onOpenSteps?: () => void;
 }
 
@@ -430,9 +432,11 @@ export const NavPanel = ({
   plan,
   summary,
   navigating,
+  closing = false,
   onSelect,
   onGo,
   onEnd,
+  onClose,
   onOpenSteps,
 }: NavPanelProps) => {
   const stats = navigating && summary !== undefined ? summary : plan.summary;
@@ -441,7 +445,7 @@ export const NavPanel = ({
   if (navigating) {
     return (
       <View className="items-stretch" pointerEvents="box-none">
-        {onOpenSteps ? (
+        {onOpenSteps && !closing ? (
           <Pressable
             accessibilityLabel="Show all steps"
             onPress={onOpenSteps}
@@ -452,6 +456,8 @@ export const NavPanel = ({
         ) : null}
         <BottomSheet
           mode="static"
+          closing={closing}
+          onClose={onClose}
           className="mx-[14px] mb-[22px] flex-row items-center justify-between gap-[12px] rounded-[14px] bg-paper px-[16px] py-[14px] shadow-[0_4px_10px_#000000] [-rn-shadow-opacity:0.16] [-rn-elevation:8]"
         >
           <View className="flex-1 flex-row items-center justify-between pr-[4px]">
@@ -477,6 +483,8 @@ export const NavPanel = ({
   return (
     <BottomSheet
       mode="static"
+      closing={closing}
+      onClose={onClose}
       className="mx-[14px] mb-[22px] rounded-[14px] shadow-[0_4px_10px_#000000] [-rn-shadow-opacity:0.16] [-rn-elevation:8]"
     >
       <View className="overflow-hidden rounded-[14px] bg-paper">

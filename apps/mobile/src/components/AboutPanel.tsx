@@ -5,12 +5,13 @@ import { aboutDescription, credits, privacyPolicyUrl } from "@/content/about";
 
 interface Props {
   visible: boolean;
+  closing?: boolean;
   onClose: () => void;
   onReport: () => void;
 }
 
-export const AboutPanel = ({ visible, onClose, onReport }: Props) => {
-  if (!visible) {
+export const AboutPanel = ({ visible, closing = false, onClose, onReport }: Props) => {
+  if (!visible && !closing) {
     return null;
   }
 
@@ -19,6 +20,7 @@ export const AboutPanel = ({ visible, onClose, onReport }: Props) => {
       mode="dismiss"
       dismissLikeCollapsed
       visible={visible}
+      closing={closing}
       onClose={onClose}
       className="rounded-t-[20px] bg-paper pb-[28px]"
     >

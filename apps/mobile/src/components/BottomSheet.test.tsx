@@ -16,6 +16,8 @@ const gesture = vi.hoisted(() => ({
 vi.mock("react", async (original) => ({
   ...(await original<typeof import("react")>()),
   useLayoutEffect: (effect: () => void) => effect(),
+  // Direct component calls have no dispatcher; keep a mutable box instead.
+  useRef: <T,>(value: T) => ({ current: value }),
 }));
 vi.mock("react-native", () => ({
   View: "View",
@@ -134,6 +136,57 @@ test("place cards spring upward from an empty height on open", () => {
   });
   expect(gesture.spring).toHaveBeenLastCalledWith(160, spring);
   expect(height.value).toBe(160);
+});
+
+test("a closing request slides Credits down before onClose", () => {
+  const onClose = vi.fn();
+  renderDraggable({
+    mode: "dismiss",
+    visible: true,
+    closing: true,
+    dismissLikeCollapsed: true,
+    onClose,
+    children: "body",
+  });
+  expect(gesture.timing).toHaveBeenLastCalledWith(800, { duration: 180 }, expect.any(Function));
+  expect(onClose).not.toHaveBeenCalled();
+  gesture.finish?.(true);
+  expect(onClose).toHaveBeenCalledOnce();
+});
+
+test("a closing request collapses place cards before onClose", () => {
+  const onClose = vi.fn();
+  const height = makeMutable(160);
+  renderDraggable({
+    mode: "snap",
+    sheet: "collapsed",
+    heights: { collapsed: 160, default: 360, expanded: 700 },
+    height,
+    closing: true,
+    onChange: vi.fn(),
+    onClose,
+    children: "place",
+  });
+  expect(gesture.timing).toHaveBeenLastCalledWith(0, { duration: 180 }, expect.any(Function));
+  expect(onClose).not.toHaveBeenCalled();
+  gesture.finish?.(true);
+  expect(onClose).toHaveBeenCalledOnce();
+});
+
+test("a closing request slides static nav cards down before onClose", () => {
+  const onClose = vi.fn();
+  const sheet = BottomSheet({
+    mode: "static",
+    closing: true,
+    onClose,
+    children: "nav",
+  });
+  if (typeof sheet.type !== "function") throw new Error("Expected a static sheet");
+  sheet.type(sheet.props);
+  expect(gesture.timing).toHaveBeenLastCalledWith(800, { duration: 180 }, expect.any(Function));
+  expect(onClose).not.toHaveBeenCalled();
+  gesture.finish?.(true);
+  expect(onClose).toHaveBeenCalledOnce();
 });
 
 test("dismissal notifies the caller only after a completed animation", () => {

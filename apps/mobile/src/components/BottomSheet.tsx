@@ -1,4 +1,4 @@
-import { type ReactNode, useLayoutEffect } from "react";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 import {
   type LayoutChangeEvent,
   type StyleProp,
@@ -23,6 +23,13 @@ import {
 } from "../lib/bottomSheetMotion";
 
 const PLACE_SPRING = { damping: 36, stiffness: 260, overshootClamping: true };
+const EXIT_TIMING = { duration: 180 };
+
+const useStableCallback = <Args extends unknown[]>(callback: (...args: Args) => void) => {
+  const latest = useRef(callback);
+  latest.current = callback;
+  return useRef((...args: Args) => latest.current(...args)).current;
+};
 
 interface SurfaceProps {
   className?: string;
@@ -31,6 +38,9 @@ interface SurfaceProps {
 
 interface StaticProps extends SurfaceProps {
   mode: "static";
+  /** Slide down, then call onClose. Used when the map dismisses the card. */
+  closing?: boolean;
+  onClose?: () => void;
   children: ReactNode;
 }
 
@@ -38,6 +48,8 @@ interface DismissProps extends SurfaceProps {
   mode: "dismiss";
   visible: boolean;
   onClose: () => void;
+  /** Slide down, then call onClose. Used when the map dismisses the card. */
+  closing?: boolean;
   /** Use place-card drag and dismissal settings with the fixed rest as the collapsed point. */
   dismissLikeCollapsed?: boolean;
   /** When supplied, only this handle can start a drag. */
@@ -53,6 +65,8 @@ interface SnapProps extends SurfaceProps {
   height: SharedValue<number>;
   onChange: (sheet: SheetState) => void;
   onClose: () => void;
+  /** Collapse to height 0, then call onClose. Used when the map dismisses the card. */
+  closing?: boolean;
   children: ReactNode;
 }
 
@@ -63,15 +77,25 @@ export const BottomSheet = (props: StaticProps | DismissProps | SnapProps) => {
   return <DraggableSheet {...props} />;
 };
 
-const StaticSheet = ({ className, style, children }: StaticProps) => {
+const StaticSheet = ({ className, style, children, closing, onClose }: StaticProps) => {
   const { height: windowHeight } = useWindowDimensions();
   const offset = useSharedValue(windowHeight);
+  const notifyClose = useStableCallback(onClose ?? (() => undefined));
   useLayoutEffect(() => {
+    if (closing) return;
     cancelAnimation(offset);
     offset.value = windowHeight;
     offset.value = withSpring(0, PLACE_SPRING);
     return () => cancelAnimation(offset);
-  }, [offset, windowHeight]);
+  }, [offset, windowHeight, closing]);
+  useLayoutEffect(() => {
+    if (!closing || !onClose) return;
+    cancelAnimation(offset);
+    offset.value = withTiming(windowHeight, EXIT_TIMING, (finished) => {
+      if (finished) scheduleOnRN(notifyClose);
+    });
+    return () => cancelAnimation(offset);
+  }, [closing, onClose, notifyClose, offset, windowHeight]);
   const motionStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: offset.value }],
   }));
@@ -84,11 +108,13 @@ const StaticSheet = ({ className, style, children }: StaticProps) => {
 
 const DraggableSheet = (props: DismissProps | SnapProps) => {
   const { height: windowHeight } = useWindowDimensions();
-  const { onClose } = props;
-  const snap = props.mode === "snap" ? props : undefined;
+  const { onClose, closing = false } = props;
+  const notifyClose = useStableCallback(onClose);
+  const isSnap = props.mode === "snap";
+  const snap = isSnap ? props : undefined;
   const dismiss = props.mode === "dismiss" ? props : undefined;
   const dismissLikeCollapsed = dismiss?.dismissLikeCollapsed ?? false;
-  const activationDistance = snap || dismissLikeCollapsed ? 6 : 8;
+  const activationDistance = isSnap || dismissLikeCollapsed ? 6 : 8;
   const { heights, sheet, onChange } = snap ?? {};
   const settled = heights && sheet ? heights[sheet] : 0;
   const visible = dismiss?.visible ?? true;
@@ -104,7 +130,7 @@ const DraggableSheet = (props: DismissProps | SnapProps) => {
 
   const isDismiss = props.mode === "dismiss";
   useLayoutEffect(() => {
-    if (!isDismiss) return;
+    if (!isDismiss || closing) return;
     cancelAnimation(position);
     if (visible) {
       position.value = windowHeight;
@@ -113,16 +139,47 @@ const DraggableSheet = (props: DismissProps | SnapProps) => {
       position.value = windowHeight;
     }
     return () => cancelAnimation(position);
-  }, [isDismiss, visible, position, windowHeight]);
+  }, [isDismiss, visible, closing, position, windowHeight]);
 
   useLayoutEffect(() => {
+    if (!isDismiss || !closing) return;
+    cancelAnimation(position);
+    const destination =
+      dismissLikeCollapsed && measuredHeight.value > 0
+        ? Math.max(measuredHeight.value, position.value)
+        : Math.max(windowHeight, position.value);
+    position.value = withTiming(destination, EXIT_TIMING, (finished) => {
+      if (finished) scheduleOnRN(notifyClose);
+    });
+    return () => cancelAnimation(position);
+  }, [
+    isDismiss,
+    closing,
+    position,
+    windowHeight,
+    dismissLikeCollapsed,
+    measuredHeight,
+    notifyClose,
+  ]);
+
+  useLayoutEffect(() => {
+    if (!isSnap || closing) return;
     if (sheet && !dragging.value) {
       position.value = withSpring(settled, PLACE_SPRING);
     }
-  }, [position, dragging, sheet, settled]);
+  }, [position, dragging, sheet, settled, isSnap, closing]);
+
+  useLayoutEffect(() => {
+    if (!isSnap || !closing) return;
+    cancelAnimation(position);
+    position.value = withTiming(0, EXIT_TIMING, (finished) => {
+      if (finished) scheduleOnRN(notifyClose);
+    });
+    return () => cancelAnimation(position);
+  }, [closing, isSnap, position, notifyClose]);
 
   const pan = usePanGesture({
-    enabled: visible,
+    enabled: visible && !closing,
     activeOffsetY: [-activationDistance, activationDistance],
     failOffsetX: [-20, 20],
     onActivate: () => {
@@ -156,29 +213,30 @@ const DraggableSheet = (props: DismissProps | SnapProps) => {
           scheduleOnRN(onChange, next);
           return;
         }
-      } else {
-        const shouldDismiss = dismissLikeCollapsed
-          ? shouldDismissPlaceSheet(startPosition.value + translationY, velocityY, true, canceled)
-          : shouldDismissFixedSheet(translationY, velocityY, canceled);
-        if (!shouldDismiss) {
-          // Fixed sheets animate downward translation, whereas snap sheets animate height.
-          position.value = withSpring(
-            0,
-            dismissLikeCollapsed
-              ? { ...PLACE_SPRING, velocity: velocityY }
-              : { damping: 18, stiffness: 180 },
-          );
-          return;
-        }
+        position.value = withTiming(0, EXIT_TIMING, (finished) => {
+          if (finished) scheduleOnRN(notifyClose);
+        });
+        return;
       }
-
-      const destination = heights
-        ? 0
-        : dismissLikeCollapsed && measuredHeight.value > 0
+      const shouldDismiss = dismissLikeCollapsed
+        ? shouldDismissPlaceSheet(startPosition.value + translationY, velocityY, true, canceled)
+        : shouldDismissFixedSheet(translationY, velocityY, canceled);
+      if (!shouldDismiss) {
+        // Fixed sheets animate downward translation, whereas snap sheets animate height.
+        position.value = withSpring(
+          0,
+          dismissLikeCollapsed
+            ? { ...PLACE_SPRING, velocity: velocityY }
+            : { damping: 18, stiffness: 180 },
+        );
+        return;
+      }
+      const destination =
+        dismissLikeCollapsed && measuredHeight.value > 0
           ? Math.max(measuredHeight.value, position.value)
           : Math.max(windowHeight, position.value + 1);
-      position.value = withTiming(destination, { duration: 180 }, (finished) => {
-        if (finished) scheduleOnRN(onClose);
+      position.value = withTiming(destination, EXIT_TIMING, (finished) => {
+        if (finished) scheduleOnRN(notifyClose);
       });
     },
   });

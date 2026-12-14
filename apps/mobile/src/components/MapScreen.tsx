@@ -65,6 +65,7 @@ export const MapScreen = () => {
   const [navEdit, setNavEdit] = useState<"src" | "dst" | null>(null);
   const [searchFocused, setSearchFocused] = useState(false);
   const [reportAboveAbout, setReportAboveAbout] = useState(false);
+  const [exitingPanel, setExitingPanel] = useState<"about" | "place" | "nav" | null>(null);
   const [mapFloor, setMapFloor] = useState<FloorRef | null>(null);
   const [viewRegion, setViewRegion] = useState<Region | null>(null);
   const [focusKey, setFocusKey] = useState(0);
@@ -215,6 +216,9 @@ export const MapScreen = () => {
 
   const selectBuilding = (code: string) => {
     setFocusKey((key) => key + 1);
+    if (activeModal === "about" || exitingPanel === "about") {
+      setExitingPanel("about");
+    }
     open(`/${code}`);
   };
   const selectFloor = (code: string, level: string) => {
@@ -223,6 +227,9 @@ export const MapScreen = () => {
   };
   const selectRoom = (code: string, roomName: string) => {
     setFocusKey((key) => key + 1);
+    if (activeModal === "about" || exitingPanel === "about") {
+      setExitingPanel("about");
+    }
     open(`/${code}-${roomName}`);
   };
 
@@ -277,6 +284,14 @@ export const MapScreen = () => {
     resetNav();
     open(pathname, "", "");
   }, [clearSearch, open, pathname, resetNav]);
+
+  // Keep `closing` true until the live panel is gone. Clearing exitingPanel in
+  // onClose before the route/modal update lands lets the sheet spring back up.
+  useEffect(() => {
+    if (!exitingPanel) return;
+    if (chrome.bottomPanel === exitingPanel) return;
+    setExitingPanel(null);
+  }, [chrome.bottomPanel, exitingPanel]);
 
   useEffect(() => {
     if (!navOpen) {
@@ -353,12 +368,28 @@ export const MapScreen = () => {
         }}
         onPressMap={() => {
           setFloorplanTooltipKey((key) => key + 1);
-          closeModal();
           clearSearch();
-          if (!navigating && target.kind !== "home") {
-            setMapFloor((current) => mapFloorAfterClosingPlaceSheet(activeFloor, current));
-            open("/", src, dst, true);
+          if (chrome.bottomPanel === "about" || exitingPanel === "about") {
+            setExitingPanel("about");
+            // Clear a building selected while About was open so map dismiss
+            // does not reveal a place card after About finishes exiting.
+            if (!navigating && target.kind !== "home" && target.kind !== "pending") {
+              setMapFloor((current) => mapFloorAfterClosingPlaceSheet(activeFloor, current));
+              open("/", src, dst, true);
+            }
+            return;
           }
+          if (chrome.bottomPanel === "place") {
+            setExitingPanel("place");
+            closeModal();
+            return;
+          }
+          if (chrome.bottomPanel === "nav") {
+            setExitingPanel("nav");
+            closeModal();
+            return;
+          }
+          closeModal();
         }}
         onLongPress={(coordinate: GeoCoordinate) =>
           open(`/${coordinate.latitude},${coordinate.longitude}`)
@@ -561,24 +592,31 @@ export const MapScreen = () => {
       <View
         pointerEvents="box-none"
         className={
-          chrome.bottomPanel === "place"
+          chrome.bottomPanel === "place" || exitingPanel === "place"
             ? "absolute bottom-0 left-0 right-0 top-0 z-[17]"
             : "absolute bottom-0 left-0 right-0 z-[17]"
         }
       >
-        {chrome.bottomPanel === "about" ? (
-          <AboutPanel visible onClose={closeModal} onReport={() => setReportAboveAbout(true)} />
-        ) : chrome.bottomPanel === "nav" ? (
+        {chrome.bottomPanel === "about" || exitingPanel === "about" ? (
+          <AboutPanel
+            visible
+            closing={exitingPanel === "about"}
+            onClose={closeModal}
+            onReport={() => setReportAboveAbout(true)}
+          />
+        ) : chrome.bottomPanel === "nav" || exitingPanel === "nav" ? (
           <NavPanel
             plan={plan}
             summary={step.summary}
             navigating={navigating}
+            closing={exitingPanel === "nav"}
             onSelect={setSelectedRoute}
             onGo={startNavigation}
             onOpenSteps={() => openModal("steps")}
             onEnd={exitNavigation}
+            onClose={exitNavigation}
           />
-        ) : chrome.bottomPanel === "place" ? (
+        ) : chrome.bottomPanel === "place" || exitingPanel === "place" ? (
           <PlaceSheet
             key={sheetKey}
             target={target}
@@ -587,6 +625,7 @@ export const MapScreen = () => {
             roomType={target.kind === "room" ? rooms.data?.[target.roomName]?.type : undefined}
             sheet={sheet}
             top={searchTop + 84}
+            closing={exitingPanel === "place"}
             onChange={setSheet}
             onClose={() => {
               setMapFloor((current) => mapFloorAfterClosingPlaceSheet(activeFloor, current));

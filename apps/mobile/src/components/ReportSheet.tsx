@@ -124,8 +124,8 @@ export const ReportSheet = ({ visible, context, onDismiss }: Props) => {
             </Pressable>
           </View>
           <Text className="font-sans mt-[6px] text-muted">
-            Please describe the problem you are experiencing or what you would like improved.
-            Reports will auto include the app path, app version, and OS version.
+            Please describe below the problem you are experiencing or what you would like improved.
+            Reports will automatically include the app version, OS version, and app path.
           </Text>
           <TextInput
             value={message}

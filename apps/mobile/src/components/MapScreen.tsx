@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBuildings, useFloorplan, useFloorplans } from "@/api/client";
 import { signOut } from "@/auth/client";
 import { AboutPanel } from "@/components/AboutPanel";
-import { AccountCardModal, AccountDial } from "@/components/AccountControls";
+import { AccountDial, SettingsCard } from "@/components/AccountControls";
 import { CampusMap } from "@/components/CampusMap";
 import { FloorSwitcher } from "@/components/FloorSwitcher";
 import { FloorplansUnavailable } from "@/components/FloorplansUnavailable";
@@ -294,6 +294,15 @@ export const MapScreen = () => {
   }, [clearSearch, exitNavigation, navOpen, showSearchResults]);
 
   useEffect(() => {
+    if (!chrome.showDialBackdrop || reportAboveAbout) return;
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      closeModal();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [chrome.showDialBackdrop, closeModal, reportAboveAbout]);
+
+  useEffect(() => {
     if (chrome.bottomPanel !== "place" || navOpen || activeModal !== "none") return;
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
       if (showSearchResults) {
@@ -486,30 +495,36 @@ export const MapScreen = () => {
         />
       ) : null}
 
+      {activeModal === "account" ? (
+        <SettingsCard
+          name={user?.name}
+          email={user?.email}
+          distanceUnit={distanceUnit}
+          onDistanceUnitChange={setDistanceUnit}
+          onSignOut={() => {
+            closeModal();
+            signOut().catch(() => undefined);
+          }}
+        />
+      ) : null}
+
       {chrome.showAccountDial ? (
         // Runtime safe-area inset keeps the account dial above the home indicator.
-        <View className="absolute left-[10px] z-[25]" style={{ bottom: insets.bottom + 36 }}>
+        <View
+          className="absolute left-[10px] z-[25]"
+          style={{ bottom: insets.bottom + 36 }}
+          pointerEvents="box-none"
+        >
           <AccountDial
-            open={activeModal === "dial"}
-            onToggle={toggleDial}
-            onAccount={() => openModal("account")}
+            state={
+              activeModal === "account" ? "settings" : activeModal === "dial" ? "open" : "closed"
+            }
+            onToggle={activeModal === "account" ? closeModal : toggleDial}
+            onSettings={() => openModal(activeModal === "account" ? "dial" : "account")}
             onAbout={() => openModal("about")}
           />
         </View>
       ) : null}
-
-      <AccountCardModal
-        visible={activeModal === "account"}
-        name={user?.name}
-        email={user?.email}
-        distanceUnit={distanceUnit}
-        onDistanceUnitChange={setDistanceUnit}
-        onSignOut={() => {
-          closeModal();
-          signOut().catch(() => undefined);
-        }}
-        onDismiss={closeModal}
-      />
 
       <LocationPrompt
         visible={locationPromptVisible}

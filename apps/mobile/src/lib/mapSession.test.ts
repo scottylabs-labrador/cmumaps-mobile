@@ -617,6 +617,30 @@ describe("mapSession", () => {
     });
   });
 
+  test.each([
+    ["dial", true, "none"],
+    ["account", true, "none"],
+    ["about", false, "about"],
+  ] as const)(
+    "keeps the correct map chrome behind %s",
+    (activeModal, showAccountDial, bottomPanel) => {
+      expect(
+        deriveChromeVisibility({
+          target: { kind: "home" },
+          navOpen: false,
+          showSearchResults: false,
+          activeModal,
+          hasBuilding: false,
+        }),
+      ).toEqual({
+        showFloorSwitcher: false,
+        showAccountDial,
+        showDialBackdrop: activeModal !== "about",
+        bottomPanel,
+      });
+    },
+  );
+
   test("shows room numbers only when zoomed in on a floor and within viewport", () => {
     const floorRooms: GeoRooms = {
       "CUC:121": {

@@ -421,7 +421,7 @@ export const deriveChromeVisibility = (input: {
   return {
     showFloorSwitcher: !showSearchResults && hasBuilding,
     showAccountDial: !showSearchResults && !navOpen && activeModal !== "about" && isHome,
-    showDialBackdrop: activeModal === "dial",
+    showDialBackdrop: activeModal === "dial" || activeModal === "account",
     bottomPanel,
   };
 };

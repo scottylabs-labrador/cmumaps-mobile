@@ -12,6 +12,7 @@ import { env } from "./env.ts";
 import { auth, ensureAppReviewUser } from "./lib/auth.ts";
 import { errorHandler } from "./middleware/errorHandler.ts";
 import { notFoundHandler } from "./middleware/notFoundHandler.ts";
+import { mapCache } from "./services/mapCache.ts";
 
 const app = express();
 app.use(express.json({ limit: "1mb" }));
@@ -46,6 +47,9 @@ app.use(notFoundHandler);
 
 const port = env.SERVER_PORT;
 await ensureAppReviewUser();
+void mapCache
+  .get()
+  .catch((error) => console.error("Failed to build map caches on startup:", error));
 app.listen(port, () => {
   console.log(`Server listening on port ${port}`);
 });

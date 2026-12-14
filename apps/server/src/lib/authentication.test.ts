@@ -33,7 +33,13 @@ vi.mock("jsonwebtoken", async (importOriginal) => {
 
 import jwt from "jsonwebtoken";
 import { AuthCapabilitiesController } from "../controllers/authCapabilitiesController.ts";
-import { BEARER_AUTH, MEMBER_SCOPE, OIDC_AUTH, expressAuthentication } from "./authentication.ts";
+import {
+  ADMIN_SCOPE,
+  BEARER_AUTH,
+  MEMBER_SCOPE,
+  OIDC_AUTH,
+  expressAuthentication,
+} from "./authentication.ts";
 
 function request(method = "GET", path = "/buildings"): Request {
   return { method, path, headers: {}, params: { floorCode: "CUC1" } } as unknown as Request;
@@ -162,6 +168,23 @@ function requestWithBearer(): Request {
   req.headers.authorization = "Bearer test-token";
   return req;
 }
+
+test("cache rebuild scope denies anonymous and member tokens but accepts administrators and the existing service account", async () => {
+  const authorize = (req: Request) => expressAuthentication(req, BEARER_AUTH, [ADMIN_SCOPE]);
+  await expect(authorize(request("POST"))).rejects.toMatchObject({ status: 401 });
+  mocks.verify.mockImplementation((_token, _key, _options, callback) =>
+    callback(null, { groups: [MEMBER_SCOPE] }),
+  );
+  await expect(authorize(requestWithBearer())).rejects.toMatchObject({ status: 403 });
+  mocks.verify.mockImplementation((_token, _key, _options, callback) =>
+    callback(null, { groups: [ADMIN_SCOPE] }),
+  );
+  await expect(authorize(requestWithBearer())).resolves.toMatchObject({ groups: [ADMIN_SCOPE] });
+  mocks.verify.mockImplementation((_token, _key, _options, callback) =>
+    callback(null, { client_id: "cmumaps", preferred_username: "service-account-cmumaps" }),
+  );
+  await expect(authorize(requestWithBearer())).resolves.toMatchObject({ client_id: "cmumaps" });
+});
 
 test("public auth capabilities reflect the same switch used by auth", () => {
   const controller = new AuthCapabilitiesController();

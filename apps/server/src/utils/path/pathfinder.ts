@@ -134,7 +134,10 @@ export const waypointToNodes = (waypoint: WayPoint, graph: GeoNodes, buildings: 
           for (const neighborId of Object.keys(neighbors)) {
             const neighbor = graph[neighborId];
             if (neighbor) {
-              neighbor.neighbors[dummyNode.id] = {};
+              graph[neighborId] = {
+                ...neighbor,
+                neighbors: { ...neighbor.neighbors, [dummyNode.id]: {} },
+              };
             }
           }
 
@@ -281,7 +284,7 @@ export const findPath = (
 export const getPreciseRoute = (route: GeoNodeRoute): PreciseRoute => {
   // Convert nodes and calculate distances to next node in path
   const pathNodes = route.path.map((node, index) => {
-    const navNode = geoNodeToNavPathNode(node);
+    const navNode = geoNodeToNavPathNode({ ...node, neighbors: { ...node.neighbors } });
     // Calculate distance to next node in path
     if (index < route.path.length - 1) {
       const nextNode = route.path[index + 1];

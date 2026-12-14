@@ -2,7 +2,7 @@ import { expect, test, vi } from "vite-plus/test";
 import type { Document, SearchIndex } from "../utils/search/types.ts";
 
 vi.mock("../lib/authentication.ts", () => ({ OIDC_AUTH: "oidc", BEARER_AUTH: "bearer" }));
-vi.mock("../utils/search/build.ts", () => {
+vi.mock("../services/mapCache.ts", () => {
   const keys = Array.from({ length: 22 }, (_, i) => `room-${String(i).padStart(2, "0")}`).reverse();
   const documents = Object.fromEntries(
     keys.map((id) => [
@@ -19,7 +19,7 @@ vi.mock("../utils/search/build.ts", () => {
     ]),
   );
   const index: SearchIndex = { "#a#": keys.map((id) => [id, 1]) };
-  return { getSearchContext: async () => ({ documents, index }) };
+  return { mapCache: { get: async () => ({ search: { documents, index, avgDl: 1 } }) } };
 });
 
 import { SearchController } from "./searchController.ts";

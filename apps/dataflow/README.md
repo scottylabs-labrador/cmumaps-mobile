@@ -2,7 +2,8 @@
 
 Loads campus floorplan JSON from the `cmumaps` S3 bucket and refills the database.
 
-The server does not need to be running. Restart it afterward so the in-memory search index and graph cache rebuild.
+Local imports do not request a cache refresh and can run without the server. Restart a
+running local server after populating to reload its caches.
 
 ```zsh
 bun run --filter @cmumaps/dataflow populate
@@ -32,3 +33,15 @@ The deserializer imports the snapshot with the map data. Apply the `Printer` dat
 migration before deploying the updated deserializer. The snapshot may be absent while the
 `Printer` table is empty. After the first import, a missing or invalid snapshot aborts the
 refill without replacing existing data.
+
+## Cache refresh rollout and recovery
+
+Deploy the server endpoint before enabling the updated Railway dataflow service. Verify
+its private URL from both the pre-deploy and scheduled environments, including with the
+server asleep. Both Railway commands require a successful refresh. The endpoint refreshes
+one server process; revisit how refreshes reach every process before adding replicas.
+
+If dataflow logs `Postgres committed, but server cache refresh failed`, the new map is
+already in Postgres. After restoring connectivity or fixing authentication, retry
+`POST /admin/caches/rebuild` with a Keycloak admin access token or the existing service
+account token. A `204` confirms both caches were replaced. No database refill is needed.

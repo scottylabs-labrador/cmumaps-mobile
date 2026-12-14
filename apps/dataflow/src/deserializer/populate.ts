@@ -3,6 +3,7 @@ import { alias, building, edge, floor, node, poi, printer, room } from "@cmumaps
 import { sql } from "drizzle-orm";
 import { readEnv } from "./env.ts";
 import { buildPrinterRows } from "./printers.ts";
+import { readRefreshConfig, refillThenRefresh, requestCacheRebuild } from "./refresh.ts";
 import type { FloorplanFiles } from "./s3.ts";
 import { loadFloorplans } from "./s3.ts";
 import type { RoomFile } from "./schemas.ts";
@@ -167,13 +168,20 @@ async function refill(rows: Rows): Promise<void> {
 }
 
 const env = readEnv();
+const refresh = readRefreshConfig(process.argv.includes("--require-refresh"));
 const files = await loadFloorplans(env);
 const rows = buildRows(files);
 try {
-  await refill(rows);
-  console.log(
-    `Populated ${rows.buildings.length} buildings, ${rows.floors.length} floors, ${rows.rooms.length} rooms, ${rows.aliases.length} aliases, ${rows.nodes.length} nodes, ${rows.edges.length} edges, ${rows.pois.length} pois, ${rows.printers?.length ?? 0} printers`,
+  await refillThenRefresh(
+    async () => {
+      await refill(rows);
+      console.log(
+        `Populated ${rows.buildings.length} buildings, ${rows.floors.length} floors, ${rows.rooms.length} rooms, ${rows.aliases.length} aliases, ${rows.nodes.length} nodes, ${rows.edges.length} edges, ${rows.pois.length} pois, ${rows.printers?.length ?? 0} printers`,
+      );
+    },
+    refresh && (() => requestCacheRebuild(refresh)),
   );
+  if (refresh) console.log("Server search and routing caches rebuilt");
 } finally {
   // A cron run has to exit. The Postgres pool would otherwise keep the process open.
   await db.$client.end();

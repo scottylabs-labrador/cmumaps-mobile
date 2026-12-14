@@ -119,8 +119,8 @@ export function floorToDocument({
   return { doc, terms };
 }
 
-export async function getFloorplans(): Promise<FloorPlans> {
-  const allRooms = await db.query.room.findMany({
+export async function getFloorplans(database: Pick<typeof db, "query"> = db): Promise<FloorPlans> {
+  const allRooms = await database.query.room.findMany({
     with: {
       aliases: true,
     },
@@ -277,10 +277,10 @@ export function buildSearchIndex(floorplans: FloorPlans, buildingMap: Buildings)
   };
 }
 
-export async function getSearchContext() {
+export async function getSearchContext(database: Pick<typeof db, "query"> = db) {
   const [buildings, floorplans] = await Promise.all([
-    buildingService.getBuildings(),
-    getFloorplans(),
+    buildingService.getBuildings(database),
+    getFloorplans(database),
   ]);
   const { index, documents } = buildSearchIndex(floorplans, buildings);
   return { index, documents, buildings, floorplans };

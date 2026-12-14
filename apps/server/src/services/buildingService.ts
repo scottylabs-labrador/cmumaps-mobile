@@ -2,9 +2,9 @@ import type { Buildings, GeoCoordinate } from "@cmumaps/common";
 import { db } from "@cmumaps/db/client";
 
 export const buildingService = {
-  async getBuildings(): Promise<Buildings> {
+  async getBuildings(database: Pick<typeof db, "query"> = db): Promise<Buildings> {
     // get all buildings and their floors and default floor
-    const dbBuildings = await db.query.building.findMany({
+    const dbBuildings = await database.query.building.findMany({
       with: { floors: true },
     });
 

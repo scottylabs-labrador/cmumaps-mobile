@@ -3,69 +3,64 @@ import type { GeoNodes, PreciseRoute } from "@cmumaps/common";
 import { db } from "@cmumaps/db/client";
 import { building as buildingTable } from "@cmumaps/db/schema";
 import { getRoute, parseWaypoint, waypointToNodes } from "../utils/path/pathfinder.ts";
+import { mapCache } from "./mapCache.ts";
 
 export type Buildings = (typeof buildingTable.$inferSelect)[];
 
 const OUTSIDE_MULTIPLIER = 100;
-// Cache the graph
-let graphCache: GeoNodes | null = null;
-
-async function getOrBuildGraph(): Promise<GeoNodes> {
-  if (!graphCache) {
-    console.log("Building graph cache...");
-    const dbNodes = await db.query.node.findMany({
-      with: {
-        outEdges: {
-          with: {
-            outNode: { columns: { buildingCode: true, floorLevel: true } },
-          },
+export async function buildGraph(database: Pick<typeof db, "query">): Promise<GeoNodes> {
+  console.log("Building graph cache...");
+  const dbNodes = await database.query.node.findMany({
+    with: {
+      outEdges: {
+        with: {
+          outNode: { columns: { buildingCode: true, floorLevel: true } },
         },
-        floor: true,
       },
-    });
+      floor: true,
+    },
+  });
 
-    const graph: GeoNodes = {};
-    for (const node of dbNodes) {
-      const neighbors: Record<string, { outFloorCode?: string }> = {};
-      for (const edge of node.outEdges) {
-        const out = edge.outNode;
-        const outFloorCode = `${out.buildingCode ?? "outside"}-${out.floorLevel ?? "outside"}`;
-        neighbors[edge.outNodeId] = {};
-        if (out.buildingCode !== node.buildingCode || out.floorLevel !== node.floorLevel) {
-          neighbors[edge.outNodeId].outFloorCode = outFloorCode;
-        }
+  const graph: GeoNodes = {};
+  for (const node of dbNodes) {
+    const neighbors: Record<string, { outFloorCode?: string }> = {};
+    for (const edge of node.outEdges) {
+      const out = edge.outNode;
+      const outFloorCode = `${out.buildingCode ?? "outside"}-${out.floorLevel ?? "outside"}`;
+      neighbors[edge.outNodeId] = {};
+      if (out.buildingCode !== node.buildingCode || out.floorLevel !== node.floorLevel) {
+        neighbors[edge.outNodeId].outFloorCode = outFloorCode;
       }
-
-      graph[node.nodeId] = {
-        id: node.nodeId,
-        neighbors,
-        roomId: node.roomId ?? null,
-        pos: {
-          latitude: node.latitude,
-          longitude: node.longitude,
-        },
-        floor: node.floor
-          ? {
-              buildingCode: node.floor.buildingCode,
-              level: node.floor.floorLevel,
-              centerX: node.floor.centerX,
-              centerY: node.floor.centerY,
-              centerLatitude: node.floor.centerLatitude,
-              centerLongitude: node.floor.centerLongitude,
-              scale: node.floor.scale,
-              angle: node.floor.angle,
-            }
-          : {
-              buildingCode: "outside",
-              level: "1",
-            },
-      } as GeoNodes[string];
     }
 
-    graphCache = graph;
-    console.log(`Graph cache built with ${Object.keys(graph).length} nodes`);
+    graph[node.nodeId] = {
+      id: node.nodeId,
+      neighbors,
+      roomId: node.roomId ?? null,
+      pos: {
+        latitude: node.latitude,
+        longitude: node.longitude,
+      },
+      floor: node.floor
+        ? {
+            buildingCode: node.floor.buildingCode,
+            level: node.floor.floorLevel,
+            centerX: node.floor.centerX,
+            centerY: node.floor.centerY,
+            centerLatitude: node.floor.centerLatitude,
+            centerLongitude: node.floor.centerLongitude,
+            scale: node.floor.scale,
+            angle: node.floor.angle,
+          }
+        : {
+            buildingCode: "outside",
+            level: "1",
+          },
+    } as GeoNodes[string];
   }
-  return graphCache;
+
+  console.log(`Graph cache built with ${Object.keys(graph).length} nodes`);
+  return graph;
 }
 
 export const pathService = {
@@ -75,13 +70,14 @@ export const pathService = {
     }
 
     // Get cached graph
-    const graph = await getOrBuildGraph();
+    const snapshot = await mapCache.get();
+    const graph = { ...snapshot.graph };
 
     // Parse waypoints
     const startWaypoint = parseWaypoint(start);
     const endWaypoint = parseWaypoint(end);
 
-    const buildings = await db.query.building.findMany();
+    const { buildings } = snapshot;
     const startNodes = waypointToNodes(startWaypoint, graph, buildings);
     const endNodes = waypointToNodes(endWaypoint, graph, buildings);
 
@@ -111,8 +107,3 @@ export const pathService = {
     return result;
   },
 };
-
-// Build graph cache on startup for faster first request and easier debugging
-getOrBuildGraph().catch((err) => {
-  console.error("Failed to build graph cache on startup:", err);
-});

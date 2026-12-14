@@ -1,43 +1,13 @@
 import type { GeoCoordinate } from "@cmumaps/common";
-import { getSearchContext } from "../utils/search/build.ts";
 import { parseQuery } from "../utils/search/parse.ts";
 import { BM25Term, distanceWeightedScore, rankNearbyRooms, topN } from "../utils/search/rank.ts";
 import type { Document } from "../utils/search/types.ts";
+import { mapCache } from "./mapCache.ts";
 
 export const DEFAULT_NUM_RESULTS = 20;
 
-// Cache the search context (index, documents, and avgDl)
-let searchContextCache:
-  | (Awaited<ReturnType<typeof getSearchContext>> & {
-      avgDl: number;
-    })
-  | null = null;
-
-/**
- * Calculate average document length from a collection of documents.
- */
-function calculateAvgDl(documents: Record<string, Document>): number {
-  const numDocs = Object.keys(documents).length;
-  if (numDocs === 0) return 0;
-  let total = 0;
-  for (const doc of Object.values(documents)) {
-    total += doc.numTerms;
-  }
-  return total / numDocs;
-}
-
 async function getOrBuildSearchContext() {
-  if (!searchContextCache) {
-    console.log("Building search context...");
-    const context = await getSearchContext();
-
-    const avgDl = calculateAvgDl(context.documents);
-    const numDocs = Object.keys(context.documents).length;
-
-    searchContextCache = { ...context, avgDl };
-    console.log(`Search context built with ${numDocs} documents (avgDl: ${avgDl.toFixed(2)})`);
-  }
-  return searchContextCache;
+  return (await mapCache.get()).search;
 }
 
 async function scoreSearch(query: string, lat?: number, lon?: number) {
@@ -124,8 +94,3 @@ export const searchService = {
     };
   },
 };
-
-// Build search context on startup for faster first request and easier debugging
-getOrBuildSearchContext().catch((err) => {
-  console.error("Failed to build search context on startup:", err);
-});

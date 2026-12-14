@@ -31,6 +31,7 @@ export default defineRailway(() => {
       DATABASE_URL: "${{Postgres.DATABASE_URL}}",
       NODE_ENV: "production",
       PASSWORD_SIGN_IN: preserve(),
+      SERVER_PORT: "80",
       SERVER_URL: preserve(),
     },
   });
@@ -44,11 +45,16 @@ export default defineRailway(() => {
     },
     deploy: {
       cronSchedule: "0 8 * * *",
-      preDeployCommand: ["bun apps/dataflow/src/deserializer/populate.ts"],
+      preDeployCommand: ["bun apps/dataflow/src/deserializer/populate.ts --require-refresh"],
       restartPolicyType: "NEVER",
-      startCommand: "bun apps/dataflow/src/deserializer/populate.ts",
+      startCommand: "bun apps/dataflow/src/deserializer/populate.ts --require-refresh",
     },
     env: {
+      AUTH_CLIENT_ID: "${{@cmumaps/server.AUTH_CLIENT_ID}}",
+      AUTH_CLIENT_SECRET: "${{@cmumaps/server.AUTH_CLIENT_SECRET}}",
+      AUTH_ISSUER: "${{@cmumaps/server.AUTH_ISSUER}}",
+      SERVER_URL:
+        "http://${{@cmumaps/server.RAILWAY_PRIVATE_DOMAIN}}:${{@cmumaps/server.SERVER_PORT}}",
       DATABASE_URL: "${{Postgres.DATABASE_URL}}",
       S3_ACCESS_KEY: preserve(),
       S3_BUCKET: preserve(),

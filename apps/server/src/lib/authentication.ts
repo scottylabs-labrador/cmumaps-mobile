@@ -87,11 +87,12 @@ const validateOidc = async (
       return reject(err);
     }
 
+    const ctx = await auth.$context;
+    const accounts = await ctx.internalAdapter.findAccounts(session.user.id);
+
     // The seeded review account has no Keycloak token. Only its credential-backed
     // session can read unscoped resources; it never receives CMU group privileges.
     if (session.user.email === APP_REVIEW_EMAIL) {
-      const ctx = await auth.$context;
-      const accounts = await ctx.internalAdapter.findAccounts(session.user.id);
       if (
         !passwordSignInEnabled ||
         !accounts.some((account) => account.providerId === "credential")
@@ -106,10 +107,17 @@ const validateOidc = async (
       return resolve({ sub: session.user.id, email: session.user.email, groups: [] });
     }
 
-    // Get the group from the user access token
+    const keycloakAccount = accounts.find((account) => account.providerId === "keycloak");
+    if (!keycloakAccount) {
+      const err = new AuthenticationError();
+      request.authErrors?.push(err);
+      return reject(err);
+    }
+
+    // Get the group from the user's Keycloak access token.
     const decoded = await auth.api
       .getAccessToken({
-        body: { useAccountCookie: true },
+        body: { accountId: keycloakAccount.id },
         headers: fromNodeHeaders(request.headers),
       })
       .then((accessToken) => jwt.decode(accessToken.accessToken));

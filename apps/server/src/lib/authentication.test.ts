@@ -99,12 +99,21 @@ describe("existing authentication policies", () => {
 
   test("CMU sessions retain their token group requirements", async () => {
     mocks.getSession.mockResolvedValue({ user: { id: "cmu-id", email: "user@andrew.cmu.edu" } });
+    mocks.findAccounts.mockResolvedValue([
+      { id: "credential-row", providerId: "credential" },
+      { id: "keycloak-row", accountId: "provider-subject", providerId: "keycloak" },
+    ]);
     mocks.getAccessToken.mockResolvedValue({
       accessToken: jwt.sign({ sub: "cmu-id", groups: [MEMBER_SCOPE] }, "test-secret"),
     });
     await expect(
       expressAuthentication(request("PUT"), OIDC_AUTH, [MEMBER_SCOPE]),
     ).resolves.toMatchObject({ sub: "cmu-id", groups: [MEMBER_SCOPE] });
+    expect(mocks.findAccounts).toHaveBeenCalledWith("cmu-id");
+    expect(mocks.getAccessToken).toHaveBeenCalledWith({
+      body: { accountId: "keycloak-row" },
+      headers: expect.any(Headers),
+    });
     await expect(
       expressAuthentication(request("PUT"), OIDC_AUTH, ["cmumaps-admins"]),
     ).rejects.toMatchObject({ status: 403 });
@@ -112,10 +121,19 @@ describe("existing authentication policies", () => {
 
   test("non-review users still need a valid Keycloak access token", async () => {
     mocks.getSession.mockResolvedValue({ user: { id: "other-id", email: "other@example.com" } });
+    mocks.findAccounts.mockResolvedValue([{ id: "keycloak-row", providerId: "keycloak" }]);
     mocks.getAccessToken.mockResolvedValue({ accessToken: "invalid" });
     await expect(expressAuthentication(request(), OIDC_AUTH, [])).rejects.toMatchObject({
       status: 401,
     });
+  });
+
+  test("non-review sessions without a stored Keycloak account are denied", async () => {
+    mocks.getSession.mockResolvedValue({ user: { id: "other-id", email: "other@example.com" } });
+    await expect(expressAuthentication(request(), OIDC_AUTH, [])).rejects.toMatchObject({
+      status: 401,
+    });
+    expect(mocks.getAccessToken).not.toHaveBeenCalled();
   });
 
   test("bearer tokens still require groups unless they identify this service account", async () => {

@@ -45,11 +45,9 @@ app.use(errorHandler as ErrorRequestHandler);
 app.use(notFoundHandler);
 
 const port = env.SERVER_PORT;
+await ensureAppReviewUser();
 app.listen(port, () => {
   console.log(`Server listening on port ${port}`);
-  ensureAppReviewUser().catch((error: unknown) => {
-    console.error("Failed to seed App Review user", error);
-  });
 });
 
 process.on("SIGINT", async () => {

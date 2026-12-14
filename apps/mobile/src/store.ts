@@ -20,7 +20,6 @@ interface MapState {
   instructionIndex: number;
   selectedRoute: RouteKind;
   userPosition: Position | null;
-  locationPromptVisible: boolean;
   setSheet: (sheet: SheetState) => void;
   cycleSheet: () => void;
   openModal: (modal: ActiveModal) => void;
@@ -33,7 +32,6 @@ interface MapState {
   jumpToStep: (index: number, instructionCount: number) => void;
   setSelectedRoute: (selectedRoute: RouteKind) => void;
   setUserPosition: (userPosition: Position | null) => void;
-  setLocationPromptVisible: (locationPromptVisible: boolean) => void;
   resetNav: () => void;
   resetSession: () => void;
 }
@@ -53,7 +51,6 @@ export const useMapStore = create<MapState>((set) => ({
   instructionIndex: 0,
   selectedRoute: "Fastest",
   userPosition: null,
-  locationPromptVisible: false,
   setSheet: (sheet) => set({ sheet }),
   cycleSheet: () => set((state) => ({ sheet: nextSheet[state.sheet] })),
   openModal: (modal) => set({ activeModal: modal }),
@@ -71,7 +68,6 @@ export const useMapStore = create<MapState>((set) => ({
     set({ instructionIndex: clampInstructionIndex(index, instructionCount) }),
   setSelectedRoute: (selectedRoute) => set({ selectedRoute }),
   setUserPosition: (userPosition) => set({ userPosition }),
-  setLocationPromptVisible: (locationPromptVisible) => set({ locationPromptVisible }),
   resetNav: () => set({ navigating: false, instructionIndex: 0, activeModal: "none" }),
   resetSession: () =>
     set({
@@ -83,6 +79,5 @@ export const useMapStore = create<MapState>((set) => ({
       instructionIndex: 0,
       selectedRoute: "Fastest",
       userPosition: null,
-      locationPromptVisible: false,
     }),
 }));

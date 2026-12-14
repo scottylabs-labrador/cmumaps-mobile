@@ -13,7 +13,6 @@ import { CampusMap } from "@/components/CampusMap";
 import { FloorSwitcher } from "@/components/FloorSwitcher";
 import { FloorplansUnavailable } from "@/components/FloorplansUnavailable";
 
-import { LocationPrompt } from "@/components/LocationPrompt";
 import { NavHeader, NavPanel, StepsSheet, TurnByTurnBanner } from "@/components/NavigationChrome";
 import { PlaceSheet } from "@/components/PlaceSheet";
 import { ReportSheet } from "@/components/ReportSheet";
@@ -90,8 +89,6 @@ export const MapScreen = () => {
   const selectedRoute = useMapStore((state) => state.selectedRoute);
   const setSelectedRoute = useMapStore((state) => state.setSelectedRoute);
   const userPosition = useMapStore((state) => state.userPosition);
-  const locationPromptVisible = useMapStore((state) => state.locationPromptVisible);
-  const setLocationPromptVisible = useMapStore((state) => state.setLocationPromptVisible);
   const resetNav = useMapStore((state) => state.resetNav);
   const distanceUnit = useDistancePreferences((state) => state.unit);
   const setDistanceUnit = useDistancePreferences((state) => state.setUnit);
@@ -557,15 +554,6 @@ export const MapScreen = () => {
         </View>
       ) : null}
 
-      <LocationPrompt
-        visible={locationPromptVisible}
-        onAllow={() => {
-          setLocationPromptVisible(false);
-          requestUserLocation().catch(() => undefined);
-        }}
-        onDismiss={() => setLocationPromptVisible(false)}
-      />
-
       <StepsSheet
         visible={activeModal === "steps" && navigating}
         plan={plan}
@@ -637,7 +625,7 @@ export const MapScreen = () => {
                 return;
               }
               if (!userPosition) {
-                setLocationPromptVisible(true);
+                requestUserLocation().catch(() => undefined);
               }
               resetNav();
               open(pathname, "user", nextDst);

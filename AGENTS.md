@@ -59,7 +59,7 @@ Xcode 27 ships **Device Hub** instead of Simulator.app (`open -a Simulator` fail
 
 1. Start the full project using the default startup command above. Done when Expo prints a Metro URL on port 8081, the server listens on 8080, and `curl -sS https://local.cmumaps.com/` returns ok. Do not wrap mobile in `secretspec run`: that package has no SecretSpec secrets.
 2. Open the project with `xcrun simctl openurl booted exp://127.0.0.1:8081`.
-3. In Device Hub, accept Expo Go’s **Open?** dialog if it appears, then the location permission card (**Allow While Using App** or **Not Now**).
+3. In Device Hub, accept Expo Go’s **Open?** dialog if it appears, then the system location permission card (**Allow While Using App** or **Don’t Allow**).
 4. Done when the CMU Maps search field is on the map.
 
 #### Screenshots and taps
@@ -72,7 +72,7 @@ Xcode 27 ships **Device Hub** instead of Simulator.app (`open -a Simulator` fail
 
 #### Location (Directions from “Your location”)
 
-1. Accept the in-app location prompt (“Enable location”) so Expo Go gets When In Use permission.
+1. Accept the system location permission dialog on first map load so Expo Go gets When In Use permission.
 2. Set a campus coordinate on the simulator: `xcrun simctl location booted set 40.4433,-79.9436` (or Simulator → Features → Location → Custom Location near campus).
 3. After grant, `userPosition` should fill and Directions from “Your location” should return a real route (not 0 ft). Do not rely on an in-app fake GPS for local testing.
 

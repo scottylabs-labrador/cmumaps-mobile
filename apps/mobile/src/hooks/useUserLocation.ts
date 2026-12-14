@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { AppState } from "react-native";
 import * as Location from "expo-location";
 import { env } from "@/env";
 import { useMapStore } from "@/store";
@@ -8,75 +9,118 @@ const watchOptions: Location.LocationOptions = {
   distanceInterval: 8,
 };
 
-const startWatch = async (
-  setUserPosition: (position: { latitude: number; longitude: number } | null) => void,
-) => {
+let subscription: Location.LocationSubscription | null = null;
+let inFlight: Promise<boolean> | null = null;
+let watchGeneration = 0;
+
+const stopWatch = () => {
+  watchGeneration += 1;
+  subscription?.remove();
+  subscription = null;
+};
+
+const startWatch = async () => {
+  const generation = watchGeneration;
+  const setUserPosition = useMapStore.getState().setUserPosition;
   const position = await Location.getCurrentPositionAsync({});
+  if (generation !== watchGeneration) {
+    return;
+  }
   setUserPosition({
     latitude: position.coords.latitude,
     longitude: position.coords.longitude,
   });
-  return Location.watchPositionAsync(watchOptions, (next) => {
+  const next = await Location.watchPositionAsync(watchOptions, (update) => {
+    if (generation !== watchGeneration) {
+      return;
+    }
     setUserPosition({
-      latitude: next.coords.latitude,
-      longitude: next.coords.longitude,
+      latitude: update.coords.latitude,
+      longitude: update.coords.longitude,
     });
   });
+  if (generation !== watchGeneration) {
+    next.remove();
+    return;
+  }
+  subscription?.remove();
+  subscription = next;
+};
+
+/** Test helper: drop the module-level watch and in-flight promise. */
+export const resetUserLocationForTests = () => {
+  stopWatch();
+  inFlight = null;
+};
+
+/**
+ * Ensure location permission + watch, single-flight across mount / AppState / Directions.
+ * `request: true` may show the system dialog when not already granted.
+ * `request: false` only reads current permission (resume path).
+ */
+export const syncUserLocation = async (options: { request: boolean }): Promise<boolean> => {
+  const spoofedLocation = env.spoofedLocation;
+  if (spoofedLocation) {
+    useMapStore.getState().setUserPosition(spoofedLocation);
+    return true;
+  }
+
+  if (inFlight) {
+    return inFlight;
+  }
+
+  inFlight = (async () => {
+    try {
+      let permission = await Location.getForegroundPermissionsAsync();
+      if (permission.status !== Location.PermissionStatus.GRANTED) {
+        if (!options.request) {
+          stopWatch();
+          useMapStore.getState().setUserPosition(null);
+          return false;
+        }
+        permission = await Location.requestForegroundPermissionsAsync();
+      }
+      if (permission.status !== Location.PermissionStatus.GRANTED) {
+        stopWatch();
+        useMapStore.getState().setUserPosition(null);
+        return false;
+      }
+      if (!subscription) {
+        await startWatch();
+      }
+      return subscription !== null;
+    } catch {
+      stopWatch();
+      useMapStore.getState().setUserPosition(null);
+      return false;
+    } finally {
+      inFlight = null;
+    }
+  })();
+
+  return inFlight;
 };
 
 export const useUserLocation = () => {
-  const setUserPosition = useMapStore((state) => state.setUserPosition);
-  const setLocationPromptVisible = useMapStore((state) => state.setLocationPromptVisible);
-
   useEffect(() => {
     const spoofedLocation = env.spoofedLocation;
     if (spoofedLocation) {
-      setUserPosition(spoofedLocation);
-      setLocationPromptVisible(false);
+      useMapStore.getState().setUserPosition(spoofedLocation);
       return;
     }
 
-    let subscription: Location.LocationSubscription | null = null;
-    let active = true;
-
-    const watch = async () => {
-      const current = await Location.getForegroundPermissionsAsync();
-      if (!active) {
-        return;
+    void syncUserLocation({ request: true });
+    const listener = AppState.addEventListener("change", (state) => {
+      if (state === "active") {
+        void syncUserLocation({ request: false });
       }
-      if (current.status !== Location.PermissionStatus.GRANTED) {
-        setLocationPromptVisible(true);
-        return;
-      }
-      setLocationPromptVisible(false);
-      subscription = await startWatch(setUserPosition);
-    };
-
-    watch().catch(() => {
-      setLocationPromptVisible(true);
     });
 
     return () => {
-      active = false;
-      subscription?.remove();
+      listener.remove();
+      stopWatch();
     };
-  }, [setLocationPromptVisible, setUserPosition]);
+  }, []);
 };
 
-export const requestUserLocation = async () => {
-  const spoofedLocation = env.spoofedLocation;
-  if (spoofedLocation) {
-    const { setUserPosition, setLocationPromptVisible } = useMapStore.getState();
-    setUserPosition(spoofedLocation);
-    setLocationPromptVisible(false);
-    return true;
-  }
-  const result = await Location.requestForegroundPermissionsAsync();
-  if (result.status !== Location.PermissionStatus.GRANTED) {
-    return false;
-  }
-  const setUserPosition = useMapStore.getState().setUserPosition;
-  await startWatch(setUserPosition);
-  useMapStore.getState().setLocationPromptVisible(false);
-  return true;
-};
+export const requestUserLocation = async () => syncUserLocation({ request: true });

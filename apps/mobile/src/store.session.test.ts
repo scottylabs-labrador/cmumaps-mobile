@@ -19,7 +19,6 @@ test("session reset clears private search, route, position, and open UI while pr
     instructionIndex: 8,
     selectedRoute: "Inside",
     userPosition: { latitude: 40.443, longitude: -79.943 },
-    locationPromptVisible: true,
   });
   useMapStore.getState().resetSession();
   expect(useMapStore.getState()).toEqual(initial);

@@ -57,7 +57,26 @@ export default defineRailway(() => {
     },
   });
 
+  const printer = service("@cmumaps/dataflow-printer", {
+    source: repo,
+    build: {
+      builder: "DOCKERFILE",
+      dockerfilePath: "/apps/dataflow/Dockerfile",
+      watchPatterns: ["/apps/dataflow/src/scrapers/printers/printer.ts"],
+    },
+    deploy: {
+      restartPolicyType: "NEVER",
+      startCommand: "bun apps/dataflow/src/scrapers/printers/printer.ts",
+    },
+    env: {
+      S3_ACCESS_KEY: preserve(),
+      S3_BUCKET: preserve(),
+      S3_ENDPOINT: preserve(),
+      S3_SECRET_KEY: preserve(),
+    },
+  });
+
   return project("CMU Maps", {
-    resources: [Postgres, server, dataflow, postgresVolume],
+    resources: [Postgres, server, dataflow, printer, postgresVolume],
   });
 });

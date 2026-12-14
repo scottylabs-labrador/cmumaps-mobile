@@ -3,12 +3,14 @@
   "version": "0.0.0",
   "dependencies": {
     "@cmumaps/db": "workspace:*",
+    "cheerio": "^1.2.0",
     "drizzle-orm": "^0.45.2",
     "zod": "^4.1.12"
   },
   "private": true,
   "scripts": {
-    "populate": "secretspec run -P local -- bun src/deserializer/populate.ts"
+    "populate": "secretspec run -P local -- bun src/deserializer/populate.ts",
+    "scrape:printers": "secretspec run -P local -f src/scrapers/printers/secretspec.toml -S printers -- bun src/scrapers/printers/printer.ts"
   },
   "type": "module"
 }

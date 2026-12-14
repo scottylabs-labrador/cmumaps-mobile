@@ -44,9 +44,9 @@ export default defineRailway(() => {
     },
     deploy: {
       cronSchedule: "0 8 * * *",
-      preDeployCommand: ["bun apps/dataflow/src/populate.ts"],
+      preDeployCommand: ["bun apps/dataflow/src/deserializer/populate.ts"],
       restartPolicyType: "NEVER",
-      startCommand: "bun apps/dataflow/src/populate.ts",
+      startCommand: "bun apps/dataflow/src/deserializer/populate.ts",
     },
     env: {
       DATABASE_URL: "${{Postgres.DATABASE_URL}}",

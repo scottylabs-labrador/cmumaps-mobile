@@ -8,7 +8,7 @@
   },
   "private": true,
   "scripts": {
-    "populate": "secretspec run -P local -- bun src/populate.ts"
+    "populate": "secretspec run -P local -- bun src/deserializer/populate.ts"
   },
   "type": "module"
 }

@@ -5,4 +5,4 @@ WORKDIR /app
 COPY . .
 RUN bun install --frozen-lockfile --ignore-scripts
 
-CMD ["bun", "apps/dataflow/src/populate.ts"]
+CMD ["bun", "apps/dataflow/src/deserializer/populate.ts"]

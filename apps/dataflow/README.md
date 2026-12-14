@@ -27,3 +27,8 @@ deploys triggered only by changes to `src/scrapers/printers/printer.ts`.
 `supportText` is inline Markdown with text and links. To display it as HTML, use a Markdown
 renderer with raw HTML disabled and allow `https:`, `http:`, `mailto:`, and `tel:` links.
 Do not insert `supportText` directly as HTML.
+
+The deserializer imports the snapshot with the map data. Apply the `Printer` database
+migration before deploying the updated deserializer. The snapshot may be absent while the
+`Printer` table is empty. After the first import, a missing or invalid snapshot aborts the
+refill without replacing existing data.

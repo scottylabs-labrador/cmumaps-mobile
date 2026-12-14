@@ -15,6 +15,13 @@
       "when": 1797221074761,
       "tag": "0001_better_auth",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797286374155,
+      "tag": "0002_printer",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,7 @@
 import { relations } from "drizzle-orm";
 import {
   boolean,
+  check,
   doublePrecision,
   foreignKey,
   index,
@@ -10,6 +11,7 @@ import {
   primaryKey,
   text,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 export const building = pgTable(
   "Building",
@@ -171,6 +173,38 @@ export const poi = pgTable(
       .onDelete("set null")
       .onUpdate("cascade"),
     index("Poi_buildingCode_floorLevel_idx").on(table.buildingCode, table.floorLevel),
+  ],
+);
+
+export const printer = pgTable(
+  "Printer",
+  {
+    displayText: text("displayText").primaryKey(),
+    buildingCode: text("buildingCode")
+      .notNull()
+      .references(() => building.buildingCode),
+    floorLevel: text("floorLevel"),
+    roomId: text("roomId").references(() => room.roomId),
+    blackAndWhite: boolean("blackAndWhite").notNull(),
+    color: boolean("color").notNull(),
+    letter: boolean("letter").notNull(),
+    tabloid: boolean("tabloid").notNull(),
+    duplex: boolean("duplex").notNull(),
+    copyAndScan: boolean("copyAndScan").notNull(),
+    supportText: text("supportText").notNull(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.buildingCode, table.floorLevel],
+      foreignColumns: [floor.buildingCode, floor.floorLevel],
+      name: "Printer_buildingCode_floorLevel_fkey",
+    }),
+    check(
+      "Printer_room_requires_floor",
+      sql`${table.roomId} IS NULL OR ${table.floorLevel} IS NOT NULL`,
+    ),
+    index("Printer_buildingCode_floorLevel_idx").on(table.buildingCode, table.floorLevel),
+    index("Printer_roomId_idx").on(table.roomId),
   ],
 );
 

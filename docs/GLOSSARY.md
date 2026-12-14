@@ -16,6 +16,9 @@ _Avoid_: Location, place
 One level of a building.
 _Avoid_: Story
 
+**Printer**:
+One advertised destination where campus printing is available, regardless of how many devices are there.
+
 **CUC**:
 The public building. Its floors can be seen without a signed-in person.
 _Avoid_: Public location

@@ -1,4 +1,9 @@
 import { S3Client } from "bun";
+import {
+  PRINTERS_KEY,
+  type PrinterSnapshot,
+  printersSchema,
+} from "../scrapers/printers/printerSnapshot.ts";
 import type { Env } from "./env.ts";
 import {
   type BuildingsFile,
@@ -31,6 +36,20 @@ export interface FloorplanFiles {
   floorplans: FloorplansFile;
   graph: GraphFile;
   pois: PoisFile;
+  printers: PrinterSnapshot | null;
+}
+
+export async function loadPrinterSnapshot(
+  readText: () => Promise<string>,
+): Promise<PrinterSnapshot | null> {
+  let text: string;
+  try {
+    text = await readText();
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "NoSuchKey") return null;
+    throw error;
+  }
+  return printersSchema.parse(JSON.parse(text));
 }
 
 export async function loadFloorplans(env: Env): Promise<FloorplanFiles> {
@@ -54,6 +73,7 @@ export async function loadFloorplans(env: Env): Promise<FloorplanFiles> {
     graphSchema.parse(data),
   );
   const pois = await readJson(client, "floorplans/osm-pois.json", (data) => poisSchema.parse(data));
+  const printers = await loadPrinterSnapshot(() => client.file(PRINTERS_KEY).text());
 
-  return { buildings, placements, floorplans, graph, pois };
+  return { buildings, placements, floorplans, graph, pois, printers };
 }

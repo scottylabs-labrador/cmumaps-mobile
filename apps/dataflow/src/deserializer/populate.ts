@@ -1,14 +1,15 @@
 import { db } from "@cmumaps/db/client";
-import { alias, building, edge, floor, node, poi, room } from "@cmumaps/db/schema";
+import { alias, building, edge, floor, node, poi, printer, room } from "@cmumaps/db/schema";
 import { sql } from "drizzle-orm";
 import { readEnv } from "./env.ts";
+import { buildPrinterRows } from "./printers.ts";
 import type { FloorplanFiles } from "./s3.ts";
 import { loadFloorplans } from "./s3.ts";
 import type { RoomFile } from "./schemas.ts";
 
 const CHUNK_SIZE = 5000;
 const OUTSIDE = "outside";
-const TRUNCATE = `TRUNCATE TABLE "Building", "Floor", "Room", "Alias", "Node", "Edge", "Poi" RESTART IDENTITY CASCADE`;
+const TRUNCATE = `TRUNCATE TABLE "Building", "Floor", "Room", "Alias", "Node", "Edge", "Poi", "Printer" RESTART IDENTITY CASCADE`;
 
 interface Rows {
   buildings: (typeof building.$inferInsert)[];
@@ -18,6 +19,7 @@ interface Rows {
   nodes: (typeof node.$inferInsert)[];
   edges: (typeof edge.$inferInsert)[];
   pois: (typeof poi.$inferInsert)[];
+  printers: (typeof printer.$inferInsert)[] | null;
 }
 
 function aliasesFor(roomFile: RoomFile): Rows["aliases"] {
@@ -129,7 +131,9 @@ function buildRows(files: FloorplanFiles): Rows {
     floorLevel: entry.floorLevel ?? null,
   }));
 
-  return { buildings, floors, rooms, aliases, nodes, edges, pois };
+  const printers =
+    files.printers === null ? null : buildPrinterRows(files.printers, { buildings, floors, rooms });
+  return { buildings, floors, rooms, aliases, nodes, edges, pois, printers };
 }
 
 async function insertChunks<T>(rows: T[], insert: (chunk: T[]) => Promise<unknown>): Promise<void> {
@@ -144,6 +148,12 @@ async function insertChunks<T>(rows: T[], insert: (chunk: T[]) => Promise<unknow
 
 async function refill(rows: Rows): Promise<void> {
   await db.transaction(async (tx) => {
+    await tx.execute(sql`LOCK TABLE ${printer} IN ACCESS EXCLUSIVE MODE`);
+    if (rows.printers === null) {
+      if ((await tx.select({ displayText: printer.displayText }).from(printer).limit(1)).length) {
+        throw new Error("Printer snapshot is missing after a previous import; map refill aborted");
+      }
+    }
     await tx.execute(sql.raw(TRUNCATE));
     await insertChunks(rows.buildings, (chunk) => tx.insert(building).values(chunk));
     await insertChunks(rows.floors, (chunk) => tx.insert(floor).values(chunk));
@@ -152,6 +162,7 @@ async function refill(rows: Rows): Promise<void> {
     await insertChunks(rows.nodes, (chunk) => tx.insert(node).values(chunk));
     await insertChunks(rows.edges, (chunk) => tx.insert(edge).values(chunk));
     await insertChunks(rows.pois, (chunk) => tx.insert(poi).values(chunk));
+    await insertChunks(rows.printers ?? [], (chunk) => tx.insert(printer).values(chunk));
   });
 }
 
@@ -161,7 +172,7 @@ const rows = buildRows(files);
 try {
   await refill(rows);
   console.log(
-    `Populated ${rows.buildings.length} buildings, ${rows.floors.length} floors, ${rows.rooms.length} rooms, ${rows.aliases.length} aliases, ${rows.nodes.length} nodes, ${rows.edges.length} edges, ${rows.pois.length} pois`,
+    `Populated ${rows.buildings.length} buildings, ${rows.floors.length} floors, ${rows.rooms.length} rooms, ${rows.aliases.length} aliases, ${rows.nodes.length} nodes, ${rows.edges.length} edges, ${rows.pois.length} pois, ${rows.printers?.length ?? 0} printers`,
   );
 } finally {
   // A cron run has to exit. The Postgres pool would otherwise keep the process open.

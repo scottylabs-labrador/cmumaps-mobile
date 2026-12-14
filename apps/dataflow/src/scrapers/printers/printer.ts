@@ -1,6 +1,13 @@
 import { type CheerioAPI, load } from "cheerio";
 import { type Env, readEnv } from "../../deserializer/env.ts";
-import { PRINTERS_KEY, type PrinterSnapshot, printersSchema } from "./printerSnapshot.ts";
+import { buildingsSchema, floorplansSchema, placementsSchema } from "../../deserializer/schemas.ts";
+import {
+  PRINTERS_KEY,
+  type PrinterListing,
+  printerListingSchema,
+  printersSchema,
+} from "./printerSnapshot.ts";
+import { type PrinterMap, resolvePrinterTargets } from "./printerTargets.ts";
 
 const SOURCE_URL = "https://www.cmu.edu/computing/services/endpoint/printing-kiosks/locations.html";
 
@@ -55,7 +62,7 @@ function supportMarkdown($: CheerioAPI, contents: HtmlContents) {
   return normalize(contents.toArray().map(nodeText).join(""));
 }
 
-export function parsePrinterTable(html: string): PrinterSnapshot {
+export function parsePrinterTable(html: string): PrinterListing[] {
   const $ = load(html);
   const matchingTables = $("table")
     .toArray()
@@ -73,51 +80,54 @@ export function parsePrinterTable(html: string): PrinterSnapshot {
     .map((cell) => normalize($(cell).text()));
   if (columns.length !== headers.length) throw new Error("Unexpected CMU printer table columns");
 
-  return printersSchema.parse(
-    rows.slice(1).flatMap((row, index) => {
-      const cells = $(row).children("td, th").toArray();
-      if (
-        cells.length !== columns.length ||
-        cells.some((cell) => $(cell).is("[colspan], [rowspan]"))
-      ) {
-        throw new Error(`Unexpected cells on CMU printer row ${index + 1}`);
+  if (rows.length < 2) throw new Error("CMU printer table is empty");
+  return rows.slice(1).flatMap((row, index) => {
+    const cells = $(row).children("td, th").toArray();
+    if (
+      cells.length !== columns.length ||
+      cells.some((cell) => $(cell).is("[colspan], [rowspan]"))
+    ) {
+      throw new Error(`Unexpected cells on CMU printer row ${index + 1}`);
+    }
+    const cell = (header: string) => cells[columns.indexOf(header)];
+    const text = (header: string) => normalize($(cell(header)).text());
+    const capability = (header: string) => {
+      const images = $(cell(header)).find("img").toArray();
+      if (text(header) === "" && images.length === 0) return false;
+      const src = images.length === 1 ? $(images[0]).attr("src") : undefined;
+      if (text(header) === "" && src && new URL(src, SOURCE_URL).pathname.endsWith("/dot.svg")) {
+        return true;
       }
-      const cell = (header: string) => cells[columns.indexOf(header)];
-      const text = (header: string) => normalize($(cell(header)).text());
-      const capability = (header: string) => {
-        const images = $(cell(header)).find("img").toArray();
-        if (text(header) === "" && images.length === 0) return false;
-        const src = images.length === 1 ? $(images[0]).attr("src") : undefined;
-        if (text(header) === "" && src && new URL(src, SOURCE_URL).pathname.endsWith("/dot.svg")) {
-          return true;
-        }
-        throw new Error(`Unrecognized ${header} marker on CMU printer row ${index + 1}`);
-      };
-      const sourceBuilding = text("Building");
-      const sourceLocation = text("Location");
-      const listing = {
-        sourceBuilding,
-        sourceLocation,
-        blackAndWhite: capability("Black & White"),
-        color: capability("Color"),
-        letter: capability("Letter-sized (8.5 x 11)"),
-        tabloid: capability("Tabloid (11 x 17)"),
-        duplex: capability("Double-sided (Duplex)"),
-        copyAndScan: capability("Copy and Scan"),
-        supportText: supportMarkdown($, $(cell("Printing Support")).contents()),
-      };
-      return splitDestinations(sourceLocation).map((destination) => ({ ...listing, destination }));
-    }),
-  );
+      throw new Error(`Unrecognized ${header} marker on CMU printer row ${index + 1}`);
+    };
+    const sourceBuilding = text("Building");
+    const location = text("Location");
+    const listing = {
+      sourceBuilding,
+      blackAndWhite: capability("Black & White"),
+      color: capability("Color"),
+      letter: capability("Letter-sized (8.5 x 11)"),
+      tabloid: capability("Tabloid (11 x 17)"),
+      duplex: capability("Double-sided (Duplex)"),
+      copyAndScan: capability("Copy and Scan"),
+      supportText: supportMarkdown($, $(cell("Printing Support")).contents()),
+    };
+    return splitDestinations(location).map((destination) =>
+      printerListingSchema.parse({ ...listing, destination }),
+    );
+  });
 }
 
 export async function publishPrinters(
+  map: PrinterMap,
   write: (key: string, body: string) => Promise<unknown>,
   fetchPage: (url: string, options: RequestInit) => Promise<Response> = fetch,
 ): Promise<number> {
   const response = await fetchPage(SOURCE_URL, { signal: AbortSignal.timeout(30_000) });
   if (!response.ok) throw new Error(`CMU printer page returned HTTP ${response.status}`);
-  const printers = parsePrinterTable(await response.text());
+  const printers = printersSchema.parse(
+    resolvePrinterTargets(parsePrinterTable(await response.text()), map),
+  );
   await write(PRINTERS_KEY, `${JSON.stringify(printers, null, 2)}\n`);
   return printers.length;
 }
@@ -130,7 +140,33 @@ async function run(env: Env) {
     bucket: env.S3_BUCKET,
     endpoint: /^https?:\/\//.test(env.S3_ENDPOINT) ? env.S3_ENDPOINT : `https://${env.S3_ENDPOINT}`,
   });
-  const count = await publishPrinters((key, body) =>
+  const read = (name: string) => client.file(`floorplans/${name}.json`).json();
+  const [rawBuildings, rawPlacements, rawFloorplans] = await Promise.all([
+    read("buildings"),
+    read("placements"),
+    read("floorplans"),
+  ]);
+  const map: PrinterMap = {
+    buildings: Object.entries(buildingsSchema.parse(rawBuildings)).map(([buildingCode, entry]) => ({
+      buildingCode,
+      name: entry.name,
+    })),
+    floors: Object.entries(placementsSchema.parse(rawPlacements)).flatMap(
+      ([buildingCode, levels]) =>
+        Object.keys(levels).map((floorLevel) => ({ buildingCode, floorLevel })),
+    ),
+    rooms: Object.values(floorplansSchema.parse(rawFloorplans)).flatMap((levels) =>
+      Object.values(levels).flatMap((rooms) =>
+        Object.values(rooms).map(({ floor, name, aliases }) => ({
+          buildingCode: floor.buildingCode,
+          floorLevel: floor.level,
+          name,
+          aliases: aliases ?? [],
+        })),
+      ),
+    ),
+  };
+  const count = await publishPrinters(map, (key, body) =>
     client.file(key).write(body, { type: "application/json" }),
   );
   console.log(`Published ${count} printer destinations to ${PRINTERS_KEY}`);

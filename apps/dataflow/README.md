@@ -17,6 +17,13 @@ bun run --filter @cmumaps/dataflow scrape:printers
 ```
 
 This fetches the CMU printer table and replaces `floorplans/printers.json` in the configured
-bucket. It requires S3 write access and does not connect to Postgres. The separate
+bucket. It reads the map exports in that bucket to resolve `buildingCode`, `floorLevel`, and
+`roomName` before publishing. A missing mapped floor or room is represented by `null`.
+It requires read access to the map exports and write access to the snapshot, and does not
+connect to Postgres. The separate
 `@cmumaps/dataflow-printer` Railway service runs once per deployment, with automatic GitHub
 deploys triggered only by changes to `src/scrapers/printers/printer.ts`.
+
+`supportText` is inline Markdown with text and links. To display it as HTML, use a Markdown
+renderer with raw HTML disabled and allow `https:`, `http:`, `mailto:`, and `tel:` links.
+Do not insert `supportText` directly as HTML.

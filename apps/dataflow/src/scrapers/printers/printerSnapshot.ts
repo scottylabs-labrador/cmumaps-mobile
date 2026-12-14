@@ -2,9 +2,8 @@ import { z } from "zod";
 
 export const PRINTERS_KEY = "floorplans/printers.json";
 
-const printerSchema = z.strictObject({
+export const printerListingSchema = z.strictObject({
   sourceBuilding: z.string().trim().min(1),
-  sourceLocation: z.string().trim().min(1),
   destination: z.string().trim().min(1),
   blackAndWhite: z.boolean(),
   color: z.boolean(),
@@ -14,6 +13,20 @@ const printerSchema = z.strictObject({
   copyAndScan: z.boolean(),
   supportText: z.string().trim(),
 });
+
+export type PrinterListing = z.infer<typeof printerListingSchema>;
+
+const mapField = z.string().trim().min(1);
+const printerSchema = printerListingSchema
+  .extend({
+    buildingCode: mapField,
+    floorLevel: mapField.nullable(),
+    roomName: mapField.nullable(),
+  })
+  .refine(({ floorLevel, roomName }) => roomName === null || floorLevel !== null, {
+    path: ["roomName"],
+    message: "A mapped room requires a mapped floor",
+  });
 
 export const printersSchema = z
   .array(printerSchema)

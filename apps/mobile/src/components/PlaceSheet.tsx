@@ -47,7 +47,8 @@ export const PlaceSheet = ({
   const [measured, setMeasured] = useState({ collapsed: 160, default: 360 });
   const heights = snapHeights(measured, windowHeight - top);
   const index = sheetStates.indexOf(sheet);
-  const height = useSharedValue(heights[sheet]);
+  // Start at 0 so BottomSheet springs the card up on mount.
+  const height = useSharedValue(0);
   const photo = locationImage(
     targetBuildingCode(target),
     target.kind === "room" ? target.roomName : undefined,

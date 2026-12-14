@@ -80,11 +80,19 @@ beforeEach(() => {
   gesture.finish = undefined;
 });
 
-test("a static surface keeps its content but installs no gesture", () => {
-  const surface = BottomSheet({ mode: "static", className: "floating", children: "controls" });
-  expect(surface.type).toBe("View");
+test("a static surface springs upward and installs no gesture", () => {
+  const sheet = BottomSheet({ mode: "static", className: "floating", children: "controls" });
+  if (typeof sheet.type !== "function") throw new Error("Expected a static sheet");
+  const surface: unknown = sheet.type(sheet.props);
+  if (!isValidElement(surface)) throw new Error("Expected the animated surface");
+  expect(surface.type).toBe("AnimatedView");
   expect(surface.props).toMatchObject({ className: "floating", children: "controls" });
   expect(gesture.attach).not.toHaveBeenCalled();
+  expect(gesture.spring).toHaveBeenLastCalledWith(0, {
+    damping: 36,
+    stiffness: 260,
+    overshootClamping: true,
+  });
 });
 
 test("dismissal can attach to the whole surface or only a separate handle", () => {
@@ -101,6 +109,31 @@ test("dismissal can attach to the whole surface or only a separate handle", () =
   ]);
   renderDismiss(vi.fn(), true, false);
   expect(gesture.attach).toHaveBeenLastCalledWith(expect.objectContaining({ enabled: false }));
+});
+
+test("Credits and Route Steps spring upward on open", () => {
+  const spring = { damping: 36, stiffness: 260, overshootClamping: true };
+  renderDismiss(vi.fn(), false, true, true);
+  expect(gesture.spring).toHaveBeenLastCalledWith(0, spring);
+  gesture.spring.mockClear();
+  renderDismiss(vi.fn(), true, true, false);
+  expect(gesture.spring).toHaveBeenLastCalledWith(0, spring);
+});
+
+test("place cards spring upward from an empty height on open", () => {
+  const spring = { damping: 36, stiffness: 260, overshootClamping: true };
+  const height = makeMutable(0);
+  renderDraggable({
+    mode: "snap",
+    sheet: "collapsed",
+    heights: { collapsed: 160, default: 360, expanded: 700 },
+    height,
+    onChange: vi.fn(),
+    onClose: vi.fn(),
+    children: "place",
+  });
+  expect(gesture.spring).toHaveBeenLastCalledWith(160, spring);
+  expect(height.value).toBe(160);
 });
 
 test("dismissal notifies the caller only after a completed animation", () => {

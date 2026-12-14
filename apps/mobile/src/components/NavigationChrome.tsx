@@ -275,7 +275,7 @@ export const StepsSheet = ({
   const stats = summary === undefined ? plan.summary : summary;
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <GestureHandlerRootView>
         <View className="flex-1 justify-end bg-black/[0.32]">
           <Pressable className="flex-1" onPress={onClose} />

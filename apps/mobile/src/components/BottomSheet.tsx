@@ -2,7 +2,6 @@ import { type ReactNode, useLayoutEffect } from "react";
 import {
   type LayoutChangeEvent,
   type StyleProp,
-  View,
   type ViewStyle,
   useWindowDimensions,
 } from "react-native";
@@ -59,13 +58,28 @@ interface SnapProps extends SurfaceProps {
 
 export const BottomSheet = (props: StaticProps | DismissProps | SnapProps) => {
   if (props.mode === "static") {
-    return (
-      <View className={props.className} style={props.style}>
-        {props.children}
-      </View>
-    );
+    return <StaticSheet {...props} />;
   }
   return <DraggableSheet {...props} />;
+};
+
+const StaticSheet = ({ className, style, children }: StaticProps) => {
+  const { height: windowHeight } = useWindowDimensions();
+  const offset = useSharedValue(windowHeight);
+  useLayoutEffect(() => {
+    cancelAnimation(offset);
+    offset.value = windowHeight;
+    offset.value = withSpring(0, PLACE_SPRING);
+    return () => cancelAnimation(offset);
+  }, [offset, windowHeight]);
+  const motionStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: offset.value }],
+  }));
+  return (
+    <Animated.View className={className} style={[style, motionStyle]}>
+      {children}
+    </Animated.View>
+  );
 };
 
 const DraggableSheet = (props: DismissProps | SnapProps) => {
@@ -78,7 +92,8 @@ const DraggableSheet = (props: DismissProps | SnapProps) => {
   const { heights, sheet, onChange } = snap ?? {};
   const settled = heights && sheet ? heights[sheet] : 0;
   const visible = dismiss?.visible ?? true;
-  const translation = useSharedValue(0);
+  // Dismiss sheets start below the fold so the first paint can spring upward.
+  const translation = useSharedValue(props.mode === "dismiss" ? windowHeight : 0);
   const position = snap?.height ?? translation;
   const startPosition = useSharedValue(settled);
   const dragging = useSharedValue(false);
@@ -91,9 +106,14 @@ const DraggableSheet = (props: DismissProps | SnapProps) => {
   useLayoutEffect(() => {
     if (!isDismiss) return;
     cancelAnimation(position);
-    position.value = 0;
+    if (visible) {
+      position.value = windowHeight;
+      position.value = withSpring(0, PLACE_SPRING);
+    } else {
+      position.value = windowHeight;
+    }
     return () => cancelAnimation(position);
-  }, [isDismiss, visible, position]);
+  }, [isDismiss, visible, position, windowHeight]);
 
   useLayoutEffect(() => {
     if (sheet && !dragging.value) {

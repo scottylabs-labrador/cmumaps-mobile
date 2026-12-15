@@ -19,6 +19,10 @@ _Avoid_: Story
 **Printer**:
 One advertised destination where campus printing is available, regardless of how many devices are there.
 
+**Printer Scope**:
+The search constraint that limits results to Printers.
+_Avoid_: Printer mode, browse mode
+
 **CUC**:
 The public building. Its floors can be seen without a signed-in person.
 _Avoid_: Public location

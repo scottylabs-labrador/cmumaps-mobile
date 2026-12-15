@@ -5,6 +5,7 @@ import { PrinterCapabilityChip } from "./PrinterCapabilityChip";
 import { SearchResultsList, searchResultsCardClassName } from "./SearchResultsList";
 
 interface Props {
+  query: string;
   userPosition?: GeoCoordinate | null;
   filters: readonly PrinterCapability[];
   onToggleCapability: (capability: PrinterCapability) => void;
@@ -12,6 +13,9 @@ interface Props {
   onSelectTarget: (target: CampusTarget) => void;
   onPickWaypoint: (token: string) => void;
 }
+
+/** Empty bar still seeds the printer list while Printer Scope is active. */
+export const printerScopeQuery = (query: string) => query.trim() || "printer";
 
 const CapabilityFilters = ({
   filters,
@@ -42,6 +46,7 @@ const CapabilityFilters = ({
 );
 
 export const PrinterSearchResults = ({
+  query,
   userPosition = null,
   filters,
   onToggleCapability,
@@ -52,7 +57,7 @@ export const PrinterSearchResults = ({
   <View className={searchResultsCardClassName}>
     <CapabilityFilters filters={filters} onToggleCapability={onToggleCapability} />
     <SearchResultsList
-      query="printer"
+      query={printerScopeQuery(query)}
       userPosition={userPosition}
       printerFilters={filters}
       keepChrome

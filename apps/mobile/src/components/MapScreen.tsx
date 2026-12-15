@@ -284,13 +284,12 @@ export const MapScreen = () => {
   }, [selectedTargetTitle, setSearchQuery]);
   const showSearchResults = searchOpen;
   const startPrinterSearch = () => {
-    setSearchQuery("printer");
+    setSearchQuery("");
     setPrinterFilters([]);
     setSearchOpen(true);
     Keyboard.dismiss();
   };
-  const browsingPrinters =
-    printerFilters !== null && searchQuery.trim().toLowerCase() === "printer";
+  const browsingPrinters = printerFilters !== null;
   const pickingWaypoint = navEdit !== null || (Boolean(src) && !dst);
   const showFloorplansUnavailable =
     !showSearchResults && floorplansUnavailable(buildings.data, viewRegion, screenWidth);
@@ -539,7 +538,6 @@ export const MapScreen = () => {
           }}
           onBlur={() => setSearchFocused(false)}
           onChangeQuery={(value) => {
-            setPrinterFilters(null);
             setSearchQuery(value);
             setSearchOpen(true);
           }}

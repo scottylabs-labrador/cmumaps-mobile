@@ -65,7 +65,8 @@ export const Search = ({
   onSelectTarget,
   onPickWaypoint,
 }: SearchProps) => {
-  const barValue = focused || query.length > 0 ? query : idleValue;
+  // While results are open, keep the typed query (including empty) instead of the idle title.
+  const barValue = focused || query.length > 0 || showResults ? query : idleValue;
   const resultsTop = showBar ? top + 56 : top + 158;
 
   return (
@@ -104,6 +105,7 @@ export const Search = ({
             {showResults ? (
               browsingPrinters && printerFilters !== null ? (
                 <PrinterSearchResults
+                  query={query}
                   userPosition={userPosition}
                   filters={printerFilters}
                   onToggleCapability={onToggleCapability}

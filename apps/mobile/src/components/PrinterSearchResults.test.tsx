@@ -40,7 +40,7 @@ vi.mock("react-native", () => ({
   View: "View",
 }));
 
-import { PrinterSearchResults } from "./PrinterSearchResults";
+import { PrinterSearchResults, printerScopeQuery } from "./PrinterSearchResults";
 
 const document: SearchDocument = {
   id: "p1",
@@ -62,8 +62,9 @@ type Root = ReactElement<{
   children: ReactElement | ReactElement[];
 }>;
 
-const root = (filters: readonly PrinterCapability[] = []) =>
+const root = (filters: readonly PrinterCapability[] = [], query = "printer") =>
   PrinterSearchResults({
+    query,
     filters,
     onToggleCapability: toggleCapability,
     pickingWaypoint: false,
@@ -120,4 +121,15 @@ test("Printer filters stay outside the remounting results list", () => {
   const selected = filters.props.children.find((child) => child.props.selected);
   selected?.props.onPress();
   expect(toggleCapability).toHaveBeenCalledWith("color");
+});
+
+test("Printer Scope keeps the live bar query and seeds an empty bar", () => {
+  expect(printerScopeQuery("")).toBe("printer");
+  expect(printerScopeQuery("  ")).toBe("printer");
+  expect(printerScopeQuery("color")).toBe("color");
+
+  listFrom(root([], "color wean"));
+  expect(mocks.search).toHaveBeenLastCalledWith("color wean", null, []);
+  listFrom(root(["duplex"], ""));
+  expect(mocks.search).toHaveBeenLastCalledWith("printer", null, ["duplex"]);
 });

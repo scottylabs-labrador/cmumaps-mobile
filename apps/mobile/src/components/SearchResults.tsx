@@ -2,6 +2,7 @@ import type { GeoCoordinate } from "@cmumaps/common";
 import { Building, DoorClosed, Layers, LocateFixed } from "lucide-react-native";
 import { Dimensions, FlatList, Pressable, Text, View } from "react-native";
 import { type SearchDocument, useNearbyRooms, useSearch } from "@/api/client";
+import { useSearchPosition } from "@/hooks/useSearchPosition";
 
 import {
   type CampusTarget,
@@ -18,6 +19,7 @@ const resultKey = ({ type, id, floor }: SearchDocument) =>
 
 interface Props {
   query: string;
+  userPosition?: GeoCoordinate | null;
   nearbyPosition?: GeoCoordinate | null;
   showYourLocation?: boolean;
   pickingWaypoint: boolean;
@@ -27,6 +29,7 @@ interface Props {
 
 export const SearchResults = ({
   query,
+  userPosition = null,
   nearbyPosition = null,
   showYourLocation = false,
   pickingWaypoint,
@@ -34,7 +37,8 @@ export const SearchResults = ({
   onPickWaypoint,
 }: Props) => {
   const trimmed = query.trim();
-  const results = useSearch(trimmed);
+  const position = useSearchPosition(trimmed, userPosition);
+  const results = useSearch(trimmed, position);
   const nearbyRooms = useNearbyRooms(nearbyPosition);
   const showingNearby = !trimmed && nearbyPosition !== null;
   const documents = trimmed

@@ -39,6 +39,21 @@ test("typed search requests the supplied offset and stops at a null next offset"
   expect(options.getNextPageParam(page)).toBe(40);
   expect(options.getNextPageParam({ items: [], nextOffset: null })).toBeUndefined();
 });
+
+test("typed search sends the same position on every offset page", async () => {
+  mocks.fetch.mockImplementation(async () => new Response('{"items":[],"nextOffset":null}'));
+  const position = { latitude: 40.44, longitude: -79.94 };
+  useSearch("Hall", position);
+  const options = mocks.useInfiniteQuery.mock.calls[0]![0];
+  expect(options.queryKey).toEqual(["search", "Hall", position]);
+  for (const pageParam of [0, 20]) {
+    await options.queryFn({ pageParam });
+    expect(mocks.fetch.mock.lastCall?.[0]).toBe(
+      `https://example.invalid/search/page?query=Hall&offset=${pageParam}&lat=40.44&lon=-79.94`,
+    );
+  }
+});
+
 afterEach(() => vi.unstubAllGlobals());
 
 describe("authenticated campus API adapter", () => {

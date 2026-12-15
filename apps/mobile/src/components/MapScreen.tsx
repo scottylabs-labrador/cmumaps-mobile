@@ -653,6 +653,7 @@ export const MapScreen = () => {
           >
             <SearchResults
               query={searchQuery}
+              userPosition={userPosition}
               nearbyPosition={nearbyRoomSearchPosition(navEdit, searchQuery, userPosition)}
               showYourLocation={navEdit !== null}
               pickingWaypoint={navEdit !== null || (Boolean(src) && !dst)}

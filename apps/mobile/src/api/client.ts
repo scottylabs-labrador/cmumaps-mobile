@@ -46,15 +46,18 @@ interface SearchPage {
   nextOffset: number | null;
 }
 
-export const useSearch = (query: string) =>
+export const useSearch = (query: string, position: GeoCoordinate | null = null) =>
   useInfiniteQuery({
-    queryKey: ["search", query],
+    queryKey: ["search", query, ...(position ? [position] : [])],
     initialPageParam: 0,
-    queryFn: ({ signal, pageParam }) =>
-      apiGet<SearchPage>(
-        `/search/page?${new URLSearchParams({ query, offset: String(pageParam) })}`,
-        signal,
-      ),
+    queryFn: ({ signal, pageParam }) => {
+      const params = new URLSearchParams({ query, offset: String(pageParam) });
+      if (position) {
+        params.set("lat", String(position.latitude));
+        params.set("lon", String(position.longitude));
+      }
+      return apiGet<SearchPage>(`/search/page?${params}`, signal);
+    },
     getNextPageParam: (page) => page.nextOffset ?? undefined,
     enabled: query.length > 0,
     // A new search starts at page one, even when returning to a previous query.

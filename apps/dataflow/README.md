@@ -11,6 +11,15 @@ bun run --filter @cmumaps/dataflow populate
 
 `S3_ENDPOINT`, `S3_ACCESS_KEY`, and `S3_SECRET_KEY` are required. The script writes through the Drizzle client in `@cmumaps/db`, which reads `DATABASE_URL`.
 
+To load from repo `data/floorplans` instead of S3 (no S3 credentials used):
+
+```zsh
+bun run --filter @cmumaps/dataflow populate:local
+```
+
+Required local files: `buildings.json`, `placements.json`, `floorplans.json`, `all-graph.json`.
+`osm-pois.json` and `printers.json` are optional (empty POIs / no printers if absent).
+
 ## Printer snapshot
 
 ```zsh

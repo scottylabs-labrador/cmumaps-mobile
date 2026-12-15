@@ -5,7 +5,7 @@ import { readEnv } from "./env.ts";
 import { buildPrinterRows } from "./printers.ts";
 import { readRefreshConfig, refillThenRefresh, requestCacheRebuild } from "./refresh.ts";
 import type { FloorplanFiles } from "./s3.ts";
-import { loadFloorplans } from "./s3.ts";
+import { loadFloorplans, loadFloorplansFromDir } from "./s3.ts";
 import type { RoomFile } from "./schemas.ts";
 
 const CHUNK_SIZE = 5000;
@@ -161,9 +161,12 @@ async function refill(rows: Rows): Promise<void> {
   });
 }
 
-const env = readEnv();
+const useLocal = process.argv.includes("--local");
 const refresh = readRefreshConfig(process.argv.includes("--require-refresh"));
-const files = await loadFloorplans(env);
+const files = useLocal ? await loadFloorplansFromDir() : await loadFloorplans(readEnv());
+if (useLocal) {
+  console.log("Loading floorplans from local data/floorplans");
+}
 const rows = buildRows(files);
 try {
   await refillThenRefresh(

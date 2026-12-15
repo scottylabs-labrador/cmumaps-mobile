@@ -10,6 +10,7 @@ export function buildPrinterRows(
   { buildings, floors, rooms }: { buildings: Building[]; floors: Floor[]; rooms: Room[] },
 ): (typeof printer.$inferInsert)[] {
   const labels = new Set<string>();
+  const targets = new Map<string, string>();
   return snapshot.map(
     ({ sourceBuilding, destination, buildingCode, floorLevel, roomName, ...data }) => {
       const displayText = `${sourceBuilding}, ${destination}`;
@@ -19,29 +20,46 @@ export function buildPrinterRows(
       if (!buildings.some((entry) => entry.buildingCode === buildingCode)) {
         throw new Error(`Printer ${displayText} refers to unknown building ${buildingCode}`);
       }
-      const mappedFloor = floors.some(
-        (entry) => entry.buildingCode === buildingCode && entry.floorLevel === floorLevel,
-      )
-        ? floorLevel
-        : null;
+      if (
+        floorLevel === null ||
+        !floors.some(
+          (entry) => entry.buildingCode === buildingCode && entry.floorLevel === floorLevel,
+        )
+      ) {
+        throw new Error(
+          `Printer ${displayText} has no mapped floor in ${buildingCode} (snapshot floor: ${floorLevel ?? "none"})`,
+        );
+      }
       const matches =
-        mappedFloor !== null && roomName !== null
+        roomName !== null
           ? rooms.filter(
               (entry) =>
                 entry.buildingCode === buildingCode &&
-                entry.floorLevel === mappedFloor &&
+                entry.floorLevel === floorLevel &&
                 entry.name === roomName,
             )
           : [];
       if (matches.length > 1)
         throw new Error(`Ambiguous room ${roomName} for printer ${displayText}`);
 
+      const roomId = matches[0]?.roomId ?? null;
+      // A Room and its containing Floor are different map targets.
+      const target = roomId === null ? ["Floor", buildingCode, floorLevel] : ["Room", roomId];
+      const key = JSON.stringify(target);
+      const existing = targets.get(key);
+      if (existing !== undefined) {
+        throw new Error(
+          `Duplicate printer map target (${target.join(" ")}): ${existing} and ${displayText}`,
+        );
+      }
+      targets.set(key, displayText);
+
       return {
         ...data,
         displayText,
         buildingCode,
-        floorLevel: mappedFloor,
-        roomId: matches[0]?.roomId ?? null,
+        floorLevel,
+        roomId,
       };
     },
   );

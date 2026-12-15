@@ -19,7 +19,8 @@ bun run --filter @cmumaps/dataflow scrape:printers
 
 This fetches the CMU printer table and replaces `floorplans/printers.json` in the configured
 bucket. It reads the map exports in that bucket to resolve `buildingCode`, `floorLevel`, and
-`roomName` before publishing. A missing mapped floor or room is represented by `null`.
+`roomName` before publishing. Every Printer must resolve to a mapped Room or Floor, and
+Printers may not share a map target. `roomName: null` represents a Floor target.
 It requires read access to the map exports and write access to the snapshot, and does not
 connect to Postgres. The separate
 `@cmumaps/dataflow-printer` Railway service runs once per deployment, with automatic GitHub
@@ -29,10 +30,15 @@ deploys triggered only by changes to `src/scrapers/printers/printer.ts`.
 renderer with raw HTML disabled and allow `https:`, `http:`, `mailto:`, and `tel:` links.
 Do not insert `supportText` directly as HTML.
 
-The deserializer imports the snapshot with the map data. Apply the `Printer` database
-migration before deploying the updated deserializer. If the snapshot is missing, the
-refill clears `Printer` and continues with the rest of the map data. An invalid snapshot
-still aborts before replacing any data.
+The deserializer revalidates the snapshot against the imported map before opening the
+refill transaction. If a Room is no longer mapped, its mapped Floor may be used as long
+as no other Printer targets that Floor. A missing snapshot still allows a map-only refill
+and leaves `Printer` empty. A present but invalid snapshot aborts without replacing data.
+
+Apply the `Printer` database migration before deploying the deserializer. Republish
+snapshots that still contain building-only destinations before running the stricter refill.
+The older Intersection Lounge entry is one example. Its replacement targets MMC Floor A,
+the street level shown on the [CMU Housing plan](https://www.cmu.edu/housing/our-communities/residences/floor-plans/margaret-morrison-apartments/mma_101-105_street_level.pdf).
 
 ## Cache refresh rollout and recovery
 

@@ -1,5 +1,6 @@
 import { type CheerioAPI, load } from "cheerio";
 import { type Env, readEnv } from "../../deserializer/env.ts";
+import { buildPrinterRows } from "../../deserializer/printers.ts";
 import { buildingsSchema, floorplansSchema, placementsSchema } from "../../deserializer/schemas.ts";
 import {
   PRINTERS_KEY,
@@ -128,6 +129,7 @@ export async function publishPrinters(
   const printers = printersSchema.parse(
     resolvePrinterTargets(parsePrinterTable(await response.text()), map),
   );
+  buildPrinterRows(printers, map);
   await write(PRINTERS_KEY, `${JSON.stringify(printers, null, 2)}\n`);
   return printers.length;
 }
@@ -153,17 +155,22 @@ async function run(env: Env) {
     })),
     floors: Object.entries(placementsSchema.parse(rawPlacements)).flatMap(
       ([buildingCode, levels]) =>
-        Object.keys(levels).map((floorLevel) => ({ buildingCode, floorLevel })),
+        buildingCode === "outside"
+          ? []
+          : Object.keys(levels).map((floorLevel) => ({ buildingCode, floorLevel })),
     ),
-    rooms: Object.values(floorplansSchema.parse(rawFloorplans)).flatMap((levels) =>
-      Object.values(levels).flatMap((rooms) =>
-        Object.values(rooms).map(({ floor, name, aliases }) => ({
-          buildingCode: floor.buildingCode,
-          floorLevel: floor.level,
-          name,
-          aliases: aliases ?? [],
-        })),
-      ),
+    rooms: Object.entries(floorplansSchema.parse(rawFloorplans)).flatMap(([buildingCode, levels]) =>
+      buildingCode === "outside"
+        ? []
+        : Object.values(levels).flatMap((rooms) =>
+            Object.values(rooms).map(({ floor, id, name, aliases }) => ({
+              buildingCode: floor.buildingCode,
+              floorLevel: floor.level,
+              roomId: id,
+              name,
+              aliases: aliases ?? [],
+            })),
+          ),
     ),
   };
   const count = await publishPrinters(map, (key, body) =>

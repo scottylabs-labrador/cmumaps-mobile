@@ -38,12 +38,25 @@ const map = {
   ],
   floors: [
     { buildingCode: "BH", floorLevel: "1" },
+    { buildingCode: "HBH", floorLevel: "A" },
+    { buildingCode: "HL", floorLevel: "1" },
     { buildingCode: "HL", floorLevel: "4" },
+    { buildingCode: "TEP", floorLevel: "2" },
+    { buildingCode: "TEP", floorLevel: "3" },
     { buildingCode: "WEH", floorLevel: "4" },
   ],
   rooms: [
-    { buildingCode: "BH", floorLevel: "1", name: "140", aliases: [] },
-    { buildingCode: "WEH", floorLevel: "4", name: "4400", aliases: ["Sorrells Library"] },
+    { buildingCode: "BH", floorLevel: "1", roomId: "bh-140", name: "140", aliases: [] },
+    { buildingCode: "TEP", floorLevel: "2", roomId: "tep-2104", name: "2104", aliases: [] },
+    { buildingCode: "TEP", floorLevel: "2", roomId: "tep-2202", name: "2202", aliases: [] },
+    { buildingCode: "TEP", floorLevel: "3", roomId: "tep-3805", name: "3805", aliases: [] },
+    {
+      buildingCode: "WEH",
+      floorLevel: "4",
+      roomId: "weh-4400",
+      name: "4400",
+      aliases: ["Sorrells Library"],
+    },
   ],
 };
 
@@ -88,14 +101,42 @@ test("publishes one validated JSON object at the agreed S3 key", async () => {
   expect(write).toHaveBeenCalledExactlyOnceWith("floorplans/printers.json", expect.any(String));
   expect(JSON.parse(write.mock.calls[0]?.[1] ?? "")).toMatchObject([
     { buildingCode: "BH", floorLevel: "1", roomName: "140" },
-    { buildingCode: "HBH", floorLevel: null, roomName: null },
-    { buildingCode: "HL", floorLevel: null, roomName: null },
+    { buildingCode: "HBH", floorLevel: "A", roomName: null },
+    { buildingCode: "HL", floorLevel: "1", roomName: null },
     { buildingCode: "HL", floorLevel: "4", roomName: null },
-    { buildingCode: "TEP", floorLevel: null, roomName: null },
-    { buildingCode: "TEP", floorLevel: null, roomName: null },
-    { buildingCode: "TEP", floorLevel: null, roomName: null },
-    { buildingCode: "TEP", floorLevel: null, roomName: null },
+    { buildingCode: "TEP", floorLevel: "2", roomName: "2104" },
+    { buildingCode: "TEP", floorLevel: "2", roomName: "2202" },
+    { buildingCode: "TEP", floorLevel: "3", roomName: null },
+    { buildingCode: "TEP", floorLevel: "3", roomName: "3805" },
     { buildingCode: "WEH", floorLevel: "4", roomName: "4400" },
+  ]);
+});
+
+test("maps Intersection Lounge to the verified Plaza floor without guessing a Room", async () => {
+  const html = `<table>${header}${row("Margaret Morrison Plaza (MMP)", "Intersection Lounge", "101010", support)}</table>`;
+  const write = vi.fn(async (_key: string, _body: string) => {});
+  await expect(
+    publishPrinters(
+      {
+        buildings: [
+          { buildingCode: "MMA", name: "Margaret Morrison Apartments Greek Housing" },
+          { buildingCode: "MMC", name: "Margaret Morrison Apartments C & Plaza" },
+        ],
+        floors: [
+          { buildingCode: "MMC", floorLevel: "1" },
+          { buildingCode: "MMC", floorLevel: "A" },
+        ],
+        rooms: [
+          { buildingCode: "MMC", floorLevel: "A", roomId: "a20", name: "A20", aliases: [] },
+          { buildingCode: "MMC", floorLevel: "A", roomId: "a22", name: "A22", aliases: [] },
+        ],
+      },
+      write,
+      async () => new Response(html),
+    ),
+  ).resolves.toBe(1);
+  expect(JSON.parse(write.mock.calls[0]?.[1] ?? "")).toMatchObject([
+    { destination: "Intersection Lounge", buildingCode: "MMC", floorLevel: "A", roomName: null },
   ]);
 });
 
@@ -115,6 +156,8 @@ test("does not write an object when the HTTP response or source table is invalid
     new Response(fixture.replace("<td></td>", "")),
     new Response(fixture.replace("mailto:it-help@cmu.edu", "javascript:void(0)")),
     new Response(fixture.replace("Baker Hall", "Unmapped Hall")),
+    new Response(fixture.replace("A-Level", "Unmapped room")),
+    new Response(`<table>${header}${baker}${row("Baker Hall", "140", "101010", support)}</table>`),
   ];
   for (const response of invalid) {
     const write = vi.fn(async () => {});

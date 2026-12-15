@@ -3,13 +3,24 @@ import type { PrinterListing } from "./printerSnapshot.ts";
 export interface PrinterMap {
   buildings: { buildingCode: string; name: string }[];
   floors: { buildingCode: string; floorLevel: string }[];
-  rooms: { buildingCode: string; floorLevel: string; name: string; aliases: string[] }[];
+  rooms: {
+    buildingCode: string;
+    floorLevel: string;
+    roomId: string;
+    name: string;
+    aliases: string[];
+  }[];
 }
 
 const buildingOverrides = new Map([
   ["Gates-Hillman", "GHC"],
   ["Tepper Quad", "TEP"],
-  ["Margaret Morrison Plaza (MMP)", "MMA"],
+]);
+
+const destinationOverrides = new Map([
+  // CMU Housing's apartments 101-105 street-level plan shows the lounge below the
+  // apartments' entry level. The map places those apartments in MMC and the study spaces on A.
+  ["Margaret Morrison Plaza (MMP), Intersection Lounge", { buildingCode: "MMC", floorLevel: "A" }],
 ]);
 
 const normalize = (text: string) => text.trim().toLowerCase();
@@ -17,7 +28,8 @@ const normalize = (text: string) => text.trim().toLowerCase();
 export function resolvePrinterTargets(listings: PrinterListing[], map: PrinterMap) {
   return listings.map((listing) => {
     const { sourceBuilding, destination } = listing;
-    const override = buildingOverrides.get(sourceBuilding);
+    const targetOverride = destinationOverrides.get(`${sourceBuilding}, ${destination}`);
+    const override = targetOverride?.buildingCode ?? buildingOverrides.get(sourceBuilding);
     const buildings = map.buildings.filter((building) =>
       override
         ? building.buildingCode === override
@@ -29,6 +41,7 @@ export function resolvePrinterTargets(listings: PrinterListing[], map: PrinterMa
     }
     const { buildingCode } = building;
     const advertisedFloor =
+      targetOverride?.floorLevel ??
       /\bFloor\s+([A-Z0-9-]+)\b/i.exec(destination)?.[1] ??
       /\b([A-Z])[- ]Level\b/i.exec(destination)?.[1];
     const floorLevel =
@@ -55,7 +68,10 @@ export function resolvePrinterTargets(listings: PrinterListing[], map: PrinterMa
             [room.name, ...room.aliases].some((name) => normalize(name) === normalize(roomHint)),
         )
       : [];
-    const match = rooms.length === 1 ? rooms[0] : undefined;
+    if (rooms.length > 1) {
+      throw new Error(`Ambiguous room ${roomHint} for printer ${sourceBuilding}, ${destination}`);
+    }
+    const [match] = rooms;
     return {
       ...listing,
       buildingCode,

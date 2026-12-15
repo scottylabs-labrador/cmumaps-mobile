@@ -1,8 +1,7 @@
-import { Search, X } from "lucide-react-native";
 import type { GeoCoordinate, PrinterCapability } from "@cmumaps/common";
 import { router, useGlobalSearchParams, usePathname, useRootNavigationState } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { BackHandler, Dimensions, Keyboard, Pressable, Share, TextInput, View } from "react-native";
+import { BackHandler, Dimensions, Keyboard, Pressable, Share, View } from "react-native";
 import type { Region } from "react-native-maps";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBuildings, useFloorplan, useFloorplans, usePrinter } from "@/api/client";
@@ -15,9 +14,8 @@ import { FloorplansUnavailable } from "@/components/FloorplansUnavailable";
 
 import { NavHeader, NavPanel, StepsSheet, TurnByTurnBanner } from "@/components/NavigationChrome";
 import { PlaceSheet } from "@/components/PlaceSheet";
-import { PrinterTag } from "@/components/PrinterTag";
 import { ReportSheet } from "@/components/ReportSheet";
-import { SearchResults } from "@/components/SearchResults";
+import { Search } from "@/components/Search";
 import { useDistancePreferences } from "@/distancePreferences";
 import { env } from "@/env";
 import { useRoutes } from "@/hooks/useRoutes";
@@ -25,6 +23,7 @@ import { useShakeGesture } from "@/hooks/useShakeGesture";
 import { requestUserLocation, useUserLocation } from "@/hooks/useUserLocation";
 import { useSignedInUser } from "@/hooks/useWaypoint";
 import {
+  type CampusTarget,
   type FloorRef,
   focusedRouteParams,
   formatFloorCode,
@@ -54,7 +53,6 @@ import {
 } from "@/lib/mapSession";
 import { useMapStore } from "@/store";
 import { placeSheetKey } from "@/lib/placeSheet";
-import { theme } from "@/theme";
 
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
@@ -276,6 +274,9 @@ export const MapScreen = () => {
     setSearchOpen(true);
     Keyboard.dismiss();
   };
+  const browsingPrinters =
+    printerFilters !== null && searchQuery.trim().toLowerCase() === "printer";
+  const pickingWaypoint = navEdit !== null || (Boolean(src) && !dst);
   const showFloorplansUnavailable =
     !showSearchResults && floorplansUnavailable(buildings.data, viewRegion, screenWidth);
   const chrome = deriveChromeVisibility({
@@ -296,6 +297,29 @@ export const MapScreen = () => {
     setNavEdit(null);
     Keyboard.dismiss();
   }, [setSearchOpen, setSearchQuery]);
+
+  const onPickSearchWaypoint = (value: string) => {
+    if (navEdit === "src") {
+      open(pathname, value, dst);
+    } else if (navEdit === "dst") {
+      open(pathname, src, value);
+    } else {
+      open(pathname === "/" ? "/" : pathname, src, value);
+    }
+    clearSearch();
+  };
+  const onSelectSearchTarget = (nextTarget: CampusTarget) => {
+    clearSearch();
+    setFocusKey((key) => key + 1);
+    open(targetPath(nextTarget));
+  };
+  const togglePrinterCapability = (capability: PrinterCapability) => {
+    setPrinterFilters((current) =>
+      current?.includes(capability)
+        ? current.filter((item) => item !== capability)
+        : [...(current ?? []), capability],
+    );
+  };
 
   const exitNavigation = useCallback(() => {
     clearSearch();
@@ -471,51 +495,52 @@ export const MapScreen = () => {
             }}
           />
         </View>
-      ) : (
-        <View className="absolute left-[16px] right-[16px] z-[20]" style={{ top: searchTop }}>
-          <View className="shadow-map-search h-[48px] flex-row items-center rounded-[100px] bg-paper pl-[16px] pr-[14px]">
-            <View className="mr-[10px]">
-              <Search strokeWidth={2} size={19} color={theme.muted} />
-            </View>
-            <TextInput
-              value={searchFocused || searchQuery.length > 0 ? searchQuery : selectedTargetTitle}
-              placeholder="Search..."
-              placeholderTextColor={theme.subtle}
-              className="font-sans flex-1 py-[10px] text-[16px] text-ink"
-              onFocus={() => {
-                setNavEdit(null);
-                setSearchOpen(true);
-                setSearchFocused(true);
-              }}
-              onBlur={() => setSearchFocused(false)}
-              onChangeText={(value) => {
-                setPrinterFilters(null);
-                setSearchQuery(value);
-                setSearchOpen(true);
-              }}
-            />
-            {searchFocused || searchQuery.length > 0 || selectedTargetTitle ? (
-              <Pressable
-                accessibilityLabel={
-                  selectedTargetTitle && !searchFocused ? "Clear selection" : "Clear search"
-                }
-                onPress={() => {
-                  if (searchFocused || searchQuery.length > 0) {
-                    clearSearch();
-                  } else {
-                    setMapFloor(null);
-                    open("/", src, dst, true);
-                  }
-                }}
-                hitSlop={8}
-                className="h-[28px] w-[28px] items-center justify-center"
-              >
-                <X strokeWidth={2} size={18} color={theme.muted} />
-              </Pressable>
-            ) : null}
-          </View>
-        </View>
-      )}
+      ) : null}
+
+      {!(navigating && step.instructions.length > 0) && (!navOpen || showSearchResults) ? (
+        <Search
+          top={searchTop}
+          showBar={!navOpen}
+          query={searchQuery}
+          idleValue={selectedTargetTitle}
+          focused={searchFocused}
+          showResults={showSearchResults}
+          showTags={chrome.showSearchTags}
+          browsingPrinters={browsingPrinters}
+          printerFilters={printerFilters}
+          userPosition={userPosition}
+          nearbyPosition={nearbyRoomSearchPosition(navEdit, searchQuery, userPosition)}
+          showYourLocation={navEdit !== null}
+          pickingWaypoint={pickingWaypoint}
+          onFocus={() => {
+            setNavEdit(null);
+            setSearchOpen(true);
+            setSearchFocused(true);
+          }}
+          onBlur={() => setSearchFocused(false)}
+          onChangeQuery={(value) => {
+            setPrinterFilters(null);
+            setSearchQuery(value);
+            setSearchOpen(true);
+          }}
+          onClearBar={() => {
+            if (searchFocused || searchQuery.length > 0) {
+              clearSearch();
+            } else {
+              setMapFloor(null);
+              open("/", src, dst, true);
+            }
+          }}
+          clearAccessibilityLabel={
+            selectedTargetTitle && !searchFocused ? "Clear selection" : "Clear search"
+          }
+          onDismissResults={clearSearch}
+          onPressPrinterTag={startPrinterSearch}
+          onToggleCapability={togglePrinterCapability}
+          onSelectTarget={onSelectSearchTarget}
+          onPickWaypoint={onPickSearchWaypoint}
+        />
+      ) : null}
 
       {showFloorplansUnavailable && !(chrome.bottomPanel === "place" && sheet === "expanded") ? (
         // Runtime window height anchors the floor controls to the current viewport.
@@ -668,60 +693,6 @@ export const MapScreen = () => {
           />
         ) : null}
       </View>
-
-      {(!navOpen || showSearchResults) && !(navigating && step.instructions.length > 0) ? (
-        <View className="absolute inset-0 z-[18]" pointerEvents="box-none">
-          {showSearchResults ? (
-            <Pressable className="absolute inset-0" onPress={clearSearch} />
-          ) : null}
-          <View
-            className="absolute left-[16px] right-[16px] flex-col gap-[8px]"
-            style={{
-              top: navOpen ? searchTop + 158 : searchTop + 56,
-              bottom: showSearchResults ? 8 : undefined,
-            }}
-            pointerEvents="box-none"
-          >
-            <View className="absolute left-0 right-0 top-0" pointerEvents="box-none">
-              <PrinterTag visible={chrome.showSearchTags} onPress={startPrinterSearch} />
-            </View>
-            {showSearchResults ? (
-              <SearchResults
-                query={searchQuery}
-                userPosition={userPosition}
-                printerFilters={
-                  searchQuery.trim().toLowerCase() === "printer" ? printerFilters : null
-                }
-                onToggleCapability={(capability) => {
-                  setPrinterFilters((current) =>
-                    current?.includes(capability)
-                      ? current.filter((item) => item !== capability)
-                      : [...(current ?? []), capability],
-                  );
-                }}
-                nearbyPosition={nearbyRoomSearchPosition(navEdit, searchQuery, userPosition)}
-                showYourLocation={navEdit !== null}
-                pickingWaypoint={navEdit !== null || (Boolean(src) && !dst)}
-                onPickWaypoint={(value) => {
-                  if (navEdit === "src") {
-                    open(pathname, value, dst);
-                  } else if (navEdit === "dst") {
-                    open(pathname, src, value);
-                  } else {
-                    open(pathname === "/" ? "/" : pathname, src, value);
-                  }
-                  clearSearch();
-                }}
-                onSelectTarget={(nextTarget) => {
-                  clearSearch();
-                  setFocusKey((key) => key + 1);
-                  open(targetPath(nextTarget));
-                }}
-              />
-            ) : null}
-          </View>
-        </View>
-      ) : null}
     </View>
   );
 };

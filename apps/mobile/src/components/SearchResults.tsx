@@ -27,7 +27,6 @@ interface Props {
   query: string;
   userPosition?: GeoCoordinate | null;
   printerFilters: readonly PrinterCapability[] | null;
-  onPrinterTag: () => void;
   onToggleCapability: (capability: PrinterCapability) => void;
   nearbyPosition?: GeoCoordinate | null;
   showYourLocation?: boolean;
@@ -40,7 +39,6 @@ export const SearchResults = ({
   query,
   userPosition = null,
   printerFilters,
-  onPrinterTag,
   onToggleCapability,
   nearbyPosition = null,
   showYourLocation = false,
@@ -59,6 +57,8 @@ export const SearchResults = ({
     : showingNearby && nearbyRooms.isSuccess
       ? nearbyRooms.data
       : undefined;
+
+  if (!trimmed && !showYourLocation) return null;
 
   const loadNextPage = () => {
     if (trimmed && results.hasNextPage && !results.isFetching) {
@@ -85,18 +85,6 @@ export const SearchResults = ({
         onEndReachedThreshold={0.5}
         ListHeaderComponent={
           <>
-            {!trimmed ? (
-              <View className="flex-row px-[16px] py-[9px]">
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={onPrinterTag}
-                  className="flex-row items-center gap-[6px] rounded-full border border-line px-[12px] py-[7px]"
-                >
-                  <Printer size={16} color={theme.brandDark} />
-                  <Text className="font-inter-medium text-brandDark">Printer</Text>
-                </Pressable>
-              </View>
-            ) : null}
             {printerFilters !== null ? (
               <View className="flex-row flex-wrap gap-x-[14px] gap-y-[4px] border-b-hairline border-line px-[16px] py-[8px]">
                 {printerCapabilities.map((capability) => {

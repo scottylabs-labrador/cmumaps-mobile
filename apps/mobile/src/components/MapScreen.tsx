@@ -15,6 +15,7 @@ import { FloorplansUnavailable } from "@/components/FloorplansUnavailable";
 
 import { NavHeader, NavPanel, StepsSheet, TurnByTurnBanner } from "@/components/NavigationChrome";
 import { PlaceSheet } from "@/components/PlaceSheet";
+import { PrinterTag } from "@/components/PrinterTag";
 import { ReportSheet } from "@/components/ReportSheet";
 import { SearchResults } from "@/components/SearchResults";
 import { useDistancePreferences } from "@/distancePreferences";
@@ -269,6 +270,12 @@ export const MapScreen = () => {
       ? targetTitle(target, buildings.data, rooms.data)
       : "";
   const showSearchResults = searchOpen;
+  const startPrinterSearch = () => {
+    setSearchQuery("printer");
+    setPrinterFilters([]);
+    setSearchOpen(true);
+    Keyboard.dismiss();
+  };
   const showFloorplansUnavailable =
     !showSearchResults && floorplansUnavailable(buildings.data, viewRegion, screenWidth);
   const chrome = deriveChromeVisibility({
@@ -660,51 +667,52 @@ export const MapScreen = () => {
         ) : null}
       </View>
 
-      {showSearchResults ? (
+      {(!navOpen || showSearchResults) && !(navigating && step.instructions.length > 0) ? (
         <View className="absolute inset-0 z-[18]" pointerEvents="box-none">
-          <Pressable className="absolute inset-0" onPress={clearSearch} />
+          {showSearchResults ? (
+            <Pressable className="absolute inset-0" onPress={clearSearch} />
+          ) : null}
           {/* Runtime safe-area inset and navigation state determine dropdown placement. */}
           <View
-            className="absolute left-[16px] right-[16px]"
+            className="absolute left-[16px] right-[16px] gap-[8px]"
             style={{ top: navOpen ? searchTop + 158 : searchTop + 56 }}
+            pointerEvents="box-none"
           >
-            <SearchResults
-              query={searchQuery}
-              userPosition={userPosition}
-              printerFilters={
-                searchQuery.trim().toLowerCase() === "printer" ? printerFilters : null
-              }
-              onPrinterTag={() => {
-                setSearchQuery("printer");
-                setPrinterFilters([]);
-                Keyboard.dismiss();
-              }}
-              onToggleCapability={(capability) => {
-                setPrinterFilters((current) =>
-                  current?.includes(capability)
-                    ? current.filter((item) => item !== capability)
-                    : [...(current ?? []), capability],
-                );
-              }}
-              nearbyPosition={nearbyRoomSearchPosition(navEdit, searchQuery, userPosition)}
-              showYourLocation={navEdit !== null}
-              pickingWaypoint={navEdit !== null || (Boolean(src) && !dst)}
-              onPickWaypoint={(value) => {
-                if (navEdit === "src") {
-                  open(pathname, value, dst);
-                } else if (navEdit === "dst") {
-                  open(pathname, src, value);
-                } else {
-                  open(pathname === "/" ? "/" : pathname, src, value);
+            <PrinterTag onPress={startPrinterSearch} />
+            {showSearchResults ? (
+              <SearchResults
+                query={searchQuery}
+                userPosition={userPosition}
+                printerFilters={
+                  searchQuery.trim().toLowerCase() === "printer" ? printerFilters : null
                 }
-                clearSearch();
-              }}
-              onSelectTarget={(nextTarget) => {
-                clearSearch();
-                setFocusKey((key) => key + 1);
-                open(targetPath(nextTarget));
-              }}
-            />
+                onToggleCapability={(capability) => {
+                  setPrinterFilters((current) =>
+                    current?.includes(capability)
+                      ? current.filter((item) => item !== capability)
+                      : [...(current ?? []), capability],
+                  );
+                }}
+                nearbyPosition={nearbyRoomSearchPosition(navEdit, searchQuery, userPosition)}
+                showYourLocation={navEdit !== null}
+                pickingWaypoint={navEdit !== null || (Boolean(src) && !dst)}
+                onPickWaypoint={(value) => {
+                  if (navEdit === "src") {
+                    open(pathname, value, dst);
+                  } else if (navEdit === "dst") {
+                    open(pathname, src, value);
+                  } else {
+                    open(pathname === "/" ? "/" : pathname, src, value);
+                  }
+                  clearSearch();
+                }}
+                onSelectTarget={(nextTarget) => {
+                  clearSearch();
+                  setFocusKey((key) => key + 1);
+                  open(targetPath(nextTarget));
+                }}
+              />
+            ) : null}
           </View>
         </View>
       ) : null}

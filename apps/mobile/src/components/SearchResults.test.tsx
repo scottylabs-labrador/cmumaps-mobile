@@ -45,7 +45,6 @@ const document: SearchDocument = {
 };
 const otherDocument = { ...document, id: "B" };
 const pick = vi.fn();
-const tapTag = vi.fn();
 const toggleCapability = vi.fn();
 type Element = ReactElement<{
   children: (ReactElement<{ onPress: () => void }> | null)[];
@@ -65,7 +64,6 @@ const render = (
   SearchResults({
     query,
     printerFilters,
-    onPrinterTag: tapTag,
     onToggleCapability: toggleCapability,
     showYourLocation,
     nearbyPosition: { latitude: 40, longitude: -79 },
@@ -130,25 +128,23 @@ test("a different query remounts the list at the top and uses its own results", 
 test("blank waypoint search keeps nearby results and Your Location without paging", () => {
   const list = render(" ", true);
   expect(list.props.data).toEqual([otherDocument]);
-  list.props.ListHeaderComponent?.props.children[2]?.props.onPress();
+  list.props.ListHeaderComponent?.props.children[1]?.props.onPress();
   expect(pick).toHaveBeenCalledWith("user");
   list.props.onEndReached();
   expect(mocks.fetchNextPage).not.toHaveBeenCalled();
 });
 
-test("blank search exposes the Printer tag and browsing exposes capability checkboxes", () => {
-  const tag = render("").props.ListHeaderComponent?.props.children[0] as unknown as ReactElement<{
-    children: ReactElement<{ onPress: () => void }>;
-  }>;
-  tag.props.children.props.onPress();
-  expect(tapTag).toHaveBeenCalledOnce();
+test("blank map search does not render a results card", () => {
+  expect(render("")).toBeUndefined();
+});
 
+test("Printer browsing exposes capability checkboxes", () => {
   const initial = render("printer", false, []);
   const filtered = render("printer", false, ["color"]);
   expect(initial.key).not.toBe(filtered.key);
   expect(mocks.search).toHaveBeenLastCalledWith("printer", null, ["color"]);
   const filterList = filtered.props.ListHeaderComponent?.props
-    .children[1] as unknown as ReactElement<{
+    .children[0] as unknown as ReactElement<{
     children: ReactElement<{ accessibilityState: { checked: boolean }; onPress: () => void }>[];
   }>;
   expect(filterList.props.children).toHaveLength(6);

@@ -32,6 +32,10 @@ const findClosestNeighbors = (
 export const parseWaypoint = (s: string): WayPoint => {
   const waypoint = s.trim();
 
+  if (waypoint.startsWith("building:")) {
+    return { type: "Building", buildingCode: waypoint.slice("building:".length) };
+  }
+
   if (waypoint.startsWith("floor:")) {
     return { type: "Floor", floorCode: waypoint.slice("floor:".length) };
   }

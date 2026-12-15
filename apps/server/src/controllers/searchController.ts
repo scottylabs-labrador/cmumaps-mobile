@@ -1,3 +1,4 @@
+import { printerCapabilities, type PrinterCapability, type PrinterDetails } from "@cmumaps/common";
 import { Get, Query, Route, Security } from "tsoa";
 import { BEARER_AUTH, OIDC_AUTH } from "../lib/authentication.ts";
 import { HttpError } from "../middleware/errorHandler.ts";
@@ -28,6 +29,8 @@ export class SearchController {
     @Query() limit = DEFAULT_NUM_RESULTS,
     @Query() lat?: number,
     @Query() lon?: number,
+    @Query() scope?: "printer",
+    @Query() capabilities?: string,
   ): Promise<{ items: Document[]; nextOffset: number | null }> {
     if (!Number.isSafeInteger(offset) || offset < 0) {
       throw new HttpError(400, "Offset must be a nonnegative safe integer.");
@@ -35,7 +38,27 @@ export class SearchController {
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_PAGE_SIZE) {
       throw new HttpError(400, `Limit must be an integer between 1 and ${MAX_PAGE_SIZE}.`);
     }
-    return await searchService.searchPage(query, offset, limit, lat, lon);
+    const requested = capabilities?.split(",") ?? [];
+    const isCapability = (value: string): value is PrinterCapability =>
+      printerCapabilities.some((capability) => capability === value);
+    const selected = requested.filter(isCapability);
+    if (selected.length !== requested.length || (selected.length && scope !== "printer")) {
+      throw new HttpError(
+        400,
+        "Printer capabilities require Printer scope and valid capability names.",
+      );
+    }
+    return await searchService.searchPage(query, offset, limit, lat, lon, {
+      printerOnly: scope === "printer",
+      capabilities: selected,
+    });
+  }
+
+  @Get("printer")
+  public async printer(@Query() id: string): Promise<PrinterDetails> {
+    const result = await searchService.printer(id);
+    if (!result) throw new HttpError(404, "Printer not found.");
+    return result;
   }
 
   @Get("nearby-rooms")

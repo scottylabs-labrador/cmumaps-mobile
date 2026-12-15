@@ -10,10 +10,10 @@ export const mapCache = createRefreshableSnapshot(async () => {
       // Lock the tables we read in dataflow's TRUNCATE order before taking a
       // snapshot. TRUNCATE is not MVCC-safe.
       await tx.execute(
-        sql`LOCK TABLE "Building", "Floor", "Room", "Alias", "Node", "Edge" IN ACCESS SHARE MODE`,
+        sql`LOCK TABLE "Building", "Floor", "Room", "Alias", "Node", "Edge", "Printer" IN ACCESS SHARE MODE`,
       );
-      const search = await getSearchContext(tx);
       const graph = await buildGraph(tx);
+      const search = await getSearchContext(tx, graph);
       const buildings = await tx.query.building.findMany();
       const lengths = Object.values(search.documents).map((doc) => doc.numTerms);
       const avgDl = lengths.reduce((sum, length) => sum + length, 0) / (lengths.length || 1);

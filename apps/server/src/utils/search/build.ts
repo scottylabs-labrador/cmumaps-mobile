@@ -1,7 +1,8 @@
-import type { Buildings, Floor, GeoCoordinate, RoomType } from "@cmumaps/common";
+import type { Buildings, Floor, GeoCoordinate, GeoNodes, RoomType } from "@cmumaps/common";
 import { db } from "@cmumaps/db/client";
 import { buildingService } from "../../services/buildingService.ts";
 import { parseQuery } from "./parse.ts";
+import { printerRoutingTargets, printerToDocument } from "./printers.ts";
 import type { Document, FloorPlans, SearchIndex } from "./types.ts";
 
 export function buildingToDocument({
@@ -277,11 +278,42 @@ export function buildSearchIndex(floorplans: FloorPlans, buildingMap: Buildings)
   };
 }
 
-export async function getSearchContext(database: Pick<typeof db, "query"> = db) {
-  const [buildings, floorplans] = await Promise.all([
+export async function getSearchContext(
+  database: Pick<typeof db, "query"> = db,
+  graph: GeoNodes = {},
+) {
+  const [buildings, floorplans, printerRows, floorRows] = await Promise.all([
     buildingService.getBuildings(database),
     getFloorplans(database),
+    database.query.printer.findMany(),
+    database.query.floor.findMany({
+      columns: {
+        buildingCode: true,
+        floorLevel: true,
+        centerLatitude: true,
+        centerLongitude: true,
+      },
+    }),
   ]);
   const { index, documents } = buildSearchIndex(floorplans, buildings);
+  const floorLocations = new Map(
+    floorRows.map((row) => [`${row.buildingCode}-${row.floorLevel}`, row]),
+  );
+  const routing = printerRoutingTargets(graph);
+  for (const row of printerRows) {
+    const result = printerToDocument(
+      row,
+      buildings,
+      floorplans,
+      floorLocations,
+      routing.rooms,
+      routing.floors,
+    );
+    if (!result) continue; // Older imports can contain an unmapped Printer.
+    const key = `printer:${result.doc.id}`;
+    if (documents[key]) throw new Error(`Duplicate Printer map target: ${result.doc.id}`);
+    documents[key] = result.doc;
+    insertTerms(index, result.terms, key);
+  }
   return { index, documents, buildings, floorplans };
 }

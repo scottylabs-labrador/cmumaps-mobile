@@ -312,6 +312,15 @@ export const MapScreen = () => {
     Keyboard.dismiss();
   }, [selectedTargetTitle, setSearchOpen, setSearchQuery]);
 
+  /** Back leaves Printer Scope first; a second Back dismisses search. */
+  const onSearchBack = useCallback(() => {
+    if (printerFilters !== null) {
+      setPrinterFilters(null);
+      return;
+    }
+    clearSearch();
+  }, [clearSearch, printerFilters]);
+
   const onPickSearchWaypoint = (value: string) => {
     if (navEdit === "src") {
       open(pathname, value, dst);
@@ -360,14 +369,14 @@ export const MapScreen = () => {
     }
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
       if (showSearchResults) {
-        clearSearch();
+        onSearchBack();
         return true;
       }
       exitNavigation();
       return true;
     });
     return () => subscription.remove();
-  }, [clearSearch, exitNavigation, navOpen, showSearchResults]);
+  }, [exitNavigation, navOpen, onSearchBack, showSearchResults]);
 
   useEffect(() => {
     if (!chrome.showDialBackdrop || reportAboveAbout) return;
@@ -382,7 +391,7 @@ export const MapScreen = () => {
     if (chrome.bottomPanel !== "place" || navOpen || activeModal !== "none") return;
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
       if (showSearchResults) {
-        clearSearch();
+        onSearchBack();
       } else if (sheet !== "collapsed") {
         setSheet(sheet === "expanded" ? "default" : "collapsed");
       } else {
@@ -396,9 +405,9 @@ export const MapScreen = () => {
     activeFloor,
     activeModal,
     chrome.bottomPanel,
-    clearSearch,
     dst,
     navOpen,
+    onSearchBack,
     open,
     setSheet,
     sheet,
@@ -560,7 +569,7 @@ export const MapScreen = () => {
               open("/", src, dst, true);
             }
           }}
-          onBack={clearSearch}
+          onBack={onSearchBack}
           clearAccessibilityLabel={
             selectedTargetTitle && !searchFocused ? "Clear selection" : "Clear search"
           }

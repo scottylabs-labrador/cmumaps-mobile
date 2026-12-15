@@ -626,16 +626,38 @@ describe("mapSession", () => {
     expect(mapFloorAfterClosingPlaceSheet(null, null)).toBeNull();
   });
 
+  const idleHome = {
+    target: { kind: "home" },
+    navOpen: false,
+    navigating: false,
+    showSearchResults: false,
+    searchQuery: "",
+    activeModal: "none",
+    hasBuilding: false,
+  } satisfies Parameters<typeof deriveChromeVisibility>[0];
+
+  test("only shows search tags on the idle home map", () => {
+    expect(deriveChromeVisibility(idleHome).showSearchTags).toBe(true);
+    expect(deriveChromeVisibility({ ...idleHome, hasBuilding: true }).showSearchTags).toBe(true);
+
+    const nonHomeStates: Partial<Parameters<typeof deriveChromeVisibility>[0]>[] = [
+      { target: { kind: "pending" } },
+      { target: { kind: "building", buildingCode: "CUC" } },
+      { showSearchResults: true },
+      { searchQuery: "printer" },
+      { searchQuery: " " },
+      { navOpen: true },
+      { navigating: true },
+      { activeModal: "report" },
+    ];
+    for (const state of nonHomeStates) {
+      expect(deriveChromeVisibility({ ...idleHome, ...state }).showSearchTags).toBe(false);
+    }
+  });
+
   test("keeps AccountDial, PlaceSheet, and NavPanel mutually exclusive", () => {
-    expect(
-      deriveChromeVisibility({
-        target: { kind: "home" },
-        navOpen: false,
-        showSearchResults: false,
-        activeModal: "none",
-        hasBuilding: false,
-      }),
-    ).toEqual({
+    expect(deriveChromeVisibility(idleHome)).toEqual({
+      showSearchTags: true,
       showFloorSwitcher: false,
       showAccountDial: true,
       showDialBackdrop: false,
@@ -644,13 +666,12 @@ describe("mapSession", () => {
 
     expect(
       deriveChromeVisibility({
+        ...idleHome,
         target: { kind: "building", buildingCode: "CUC" },
-        navOpen: false,
-        showSearchResults: false,
-        activeModal: "none",
         hasBuilding: true,
       }),
     ).toEqual({
+      showSearchTags: false,
       showFloorSwitcher: true,
       showAccountDial: false,
       showDialBackdrop: false,
@@ -667,13 +688,11 @@ describe("mapSession", () => {
     (activeModal, showAccountDial, bottomPanel) => {
       expect(
         deriveChromeVisibility({
-          target: { kind: "home" },
-          navOpen: false,
-          showSearchResults: false,
+          ...idleHome,
           activeModal,
-          hasBuilding: false,
         }),
       ).toEqual({
+        showSearchTags: false,
         showFloorSwitcher: false,
         showAccountDial,
         showDialBackdrop: activeModal !== "about",

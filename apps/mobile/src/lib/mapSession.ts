@@ -410,11 +410,14 @@ export const deriveCamera = (input: {
 export const deriveChromeVisibility = (input: {
   target: CampusTarget;
   navOpen: boolean;
+  navigating: boolean;
   showSearchResults: boolean;
+  searchQuery: string;
   activeModal: ActiveModal;
   hasBuilding: boolean;
 }) => {
-  const { target, navOpen, showSearchResults, activeModal, hasBuilding } = input;
+  const { target, navOpen, navigating, showSearchResults, searchQuery, activeModal, hasBuilding } =
+    input;
   const isHome = target.kind === "home" || target.kind === "pending";
 
   const bottomPanel: "about" | "nav" | "place" | "none" =
@@ -427,6 +430,13 @@ export const deriveChromeVisibility = (input: {
           : "none";
 
   return {
+    showSearchTags:
+      target.kind === "home" &&
+      !showSearchResults &&
+      searchQuery.length === 0 &&
+      !navOpen &&
+      !navigating &&
+      activeModal === "none",
     showFloorSwitcher: !showSearchResults && hasBuilding,
     showAccountDial: !showSearchResults && !navOpen && activeModal !== "about" && isHome,
     showDialBackdrop: activeModal === "dial" || activeModal === "account",

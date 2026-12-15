@@ -281,7 +281,9 @@ export const MapScreen = () => {
   const chrome = deriveChromeVisibility({
     target,
     navOpen,
+    navigating,
     showSearchResults,
+    searchQuery,
     activeModal,
     hasBuilding: Boolean(switcherBuilding),
   });
@@ -678,7 +680,7 @@ export const MapScreen = () => {
             style={{ top: navOpen ? searchTop + 158 : searchTop + 56 }}
             pointerEvents="box-none"
           >
-            {!showSearchResults ? <PrinterTag onPress={startPrinterSearch} /> : null}
+            {chrome.showSearchTags ? <PrinterTag onPress={startPrinterSearch} /> : null}
             {showSearchResults ? (
               <SearchResults
                 query={searchQuery}

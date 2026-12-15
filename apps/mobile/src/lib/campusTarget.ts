@@ -92,6 +92,13 @@ export const printerTargetFromRouteParams = (path: unknown): CampusTarget | null
   return typeof id === "string" && isPrinterId(id) ? { kind: "printer", id } : { kind: "unknown" };
 };
 
+/** Attach fetched printer details when the id matches the route target. */
+export const withPrinterDetails = (
+  target: CampusTarget,
+  details: PrinterDetails | undefined,
+): CampusTarget =>
+  target.kind === "printer" && details?.id === target.id ? { ...target, details } : target;
+
 export const parseCampusTarget = (
   pathname: string,
   buildings: Buildings | undefined,

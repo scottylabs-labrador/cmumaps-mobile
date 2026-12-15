@@ -16,6 +16,7 @@ import {
   targetSubtitle,
   targetTitle,
   targetWaypointToken,
+  withPrinterDetails,
 } from "./campusTarget";
 import { resolveWaypointData } from "./routePlan";
 
@@ -109,6 +110,15 @@ describe("campusTarget", () => {
     expect(
       parseCampusTarget(decodeURIComponent(path), undefined, "", { decodedPath: true }),
     ).toEqual({ kind: "printer", id: printer.id });
+    // open() reparses the path without details; title must still use displayText.
+    expect(
+      targetTitle(
+        withPrinterDetails(parseCampusTarget(path, undefined), printer),
+        buildings,
+        rooms,
+      ),
+    ).toBe("Rangos Printer");
+    expect(targetTitle(parseCampusTarget(path, undefined), buildings, rooms)).toBe("Printer");
 
     const shareUrl = new URL(
       targetShareUrl(target, { src: "user", dst: token }, "https://cmumaps.com"),

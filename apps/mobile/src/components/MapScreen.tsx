@@ -39,6 +39,7 @@ import {
   targetSubtitle,
   targetTitle,
   targetWaypointToken,
+  withPrinterDetails,
 } from "@/lib/campusTarget";
 import {
   deriveCamera,
@@ -114,10 +115,7 @@ export const MapScreen = () => {
     parseCampusTarget(decodedPathname, buildings.data, floorParam, { decodedPath: true });
   const pathname = parsedTarget.kind === "printer" ? targetPath(parsedTarget) : decodedPathname;
   const printer = usePrinter(parsedTarget.kind === "printer" ? parsedTarget.id : null);
-  const target =
-    parsedTarget.kind === "printer" && printer.data
-      ? { ...parsedTarget, details: printer.data }
-      : parsedTarget;
+  const target = withPrinterDetails(parsedTarget, printer.data);
   const mappedRoom = targetMappedRoom(target);
   const sheetKey = placeSheetKey(target);
   const floor = targetFocusedFloor(target, buildings.data);
@@ -216,14 +214,15 @@ export const MapScreen = () => {
       router.replace(targetHref(path, nextSrc || undefined, nextDst || undefined));
       setSearchOpen(false);
       setPrinterFilters(null);
-      const nextTarget = parseCampusTarget(path, buildings.data);
+      // Path parse has no printer details; reuse the cached fetch when the id matches.
+      const nextTarget = withPrinterDetails(parseCampusTarget(path, buildings.data), printer.data);
       const title =
         nextTarget.kind !== "home" && nextTarget.kind !== "pending"
           ? targetTitle(nextTarget, buildings.data, rooms.data)
           : "";
       setSearchQuery(title);
     },
-    [buildings.data, dst, rooms.data, setSearchOpen, setSearchQuery, src],
+    [buildings.data, dst, printer.data, rooms.data, setSearchOpen, setSearchQuery, src],
   );
 
   const selectBuilding = (code: string) => {

@@ -9,6 +9,9 @@ const mocks = vi.hoisted(() => ({
   fetchNextPage: vi.fn(),
 }));
 vi.mock("@/api/client", () => ({ useSearch: mocks.search, useNearbyRooms: mocks.nearby }));
+vi.mock("use-debounce", () => ({
+  useDebounce: <T,>(value: T) => [value],
+}));
 vi.mock("@/hooks/useSearchPosition", () => ({ useSearchPosition: () => null }));
 vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({ setQueryData: vi.fn() }) }));
 vi.mock("@/lib/campusTarget", () => ({
@@ -19,7 +22,6 @@ vi.mock("@/lib/campusTarget", () => ({
 vi.mock("@/theme", () => ({ theme: {} }));
 vi.mock("lucide-react-native", () => ({
   Building: "Building",
-  Check: "Check",
   Printer: "Printer",
   DoorClosed: "DoorClosed",
   Layers: "Layers",
@@ -28,6 +30,7 @@ vi.mock("lucide-react-native", () => ({
 vi.mock("react-native", () => ({
   FlatList: "FlatList",
   Pressable: "Pressable",
+  ScrollView: "ScrollView",
   Text: "Text",
   View: "View",
 }));
@@ -185,17 +188,19 @@ test("blank map search does not render a results card", () => {
   expect(render("")).toBeUndefined();
 });
 
-test("Printer browsing exposes capability checkboxes", () => {
+test("Printer browsing exposes capability filter chips", () => {
   const initial = render("printer", false, []);
   const filtered = render("printer", false, ["color"]);
   expect(initial.key).not.toBe(filtered.key);
   expect(mocks.search).toHaveBeenLastCalledWith("printer", null, ["color"]);
   const filterList = filtered.props.ListHeaderComponent?.props
     .children[0] as unknown as ReactElement<{
-    children: ReactElement<{ accessibilityState: { checked: boolean }; onPress: () => void }>[];
+    children: ReactElement<{ accessibilityState: { selected: boolean }; onPress: () => void }>[];
   }>;
   expect(filterList.props.children).toHaveLength(6);
-  const checked = filterList.props.children.find((child) => child.props.accessibilityState.checked);
-  checked?.props.onPress();
+  const selected = filterList.props.children.find(
+    (child) => child.props.accessibilityState.selected,
+  );
+  selected?.props.onPress();
   expect(toggleCapability).toHaveBeenCalledWith("color");
 });

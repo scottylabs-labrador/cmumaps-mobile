@@ -5,11 +5,11 @@ import {
   printerCapabilityLabels,
 } from "@cmumaps/common";
 import { useQueryClient } from "@tanstack/react-query";
-import { Building, Check, DoorClosed, Layers, LocateFixed, Printer } from "lucide-react-native";
-import { FlatList, Pressable, Text, View } from "react-native";
+import { Building, DoorClosed, Layers, LocateFixed, Printer } from "lucide-react-native";
+import { FlatList, Pressable, ScrollView, Text, View } from "react-native";
+import { useDebounce } from "use-debounce";
 import { type SearchDocument, useNearbyRooms, useSearch } from "@/api/client";
 import { useSearchPosition } from "@/hooks/useSearchPosition";
-
 import {
   type CampusTarget,
   nearbyRoomWaypointToken,
@@ -18,8 +18,20 @@ import {
 } from "@/lib/campusTarget";
 import { theme } from "@/theme";
 
+/** Delay before a typed search query hits the network. */
+const SEARCH_DEBOUNCE_MS = 300;
+
 const resultKey = ({ type, id, floor }: SearchDocument) =>
   JSON.stringify([type, floor?.buildingCode, floor?.level, id]);
+const capabilityChipClass = (selected: boolean) =>
+  selected
+    ? "h-[32px] flex-row items-center rounded-[4px] bg-[#e7f5fa] px-[10px]"
+    : "h-[32px] flex-row items-center rounded-[4px] border border-line bg-paper px-[10px]";
+
+const capabilityChipLabelClass = (selected: boolean) =>
+  selected
+    ? "font-inter-semibold text-[14px] leading-[20px] text-[#0a6b94]"
+    : "font-inter-semibold text-[14px] leading-[20px] text-ink";
 
 interface Props {
   query: string;
@@ -46,11 +58,14 @@ export const SearchResults = ({
 }: Props) => {
   const queryClient = useQueryClient();
   const trimmed = query.trim();
-  const position = useSearchPosition(trimmed, userPosition);
-  const results = useSearch(trimmed, position, printerFilters);
+  // Empty query uses delay 0 so clearing search does not linger.
+  const [debouncedQuery] = useDebounce(trimmed, trimmed ? SEARCH_DEBOUNCE_MS : 0);
+  const pendingSearch = trimmed.length > 0 && trimmed !== debouncedQuery;
+  const position = useSearchPosition(debouncedQuery, userPosition);
+  const results = useSearch(debouncedQuery, position, printerFilters);
   const nearbyRooms = useNearbyRooms(nearbyPosition);
   const showingNearby = !trimmed && nearbyPosition !== null;
-  const documents = trimmed
+  const documents = debouncedQuery
     ? results.data?.pages.flatMap((page) => page.items)
     : showingNearby && nearbyRooms.isSuccess
       ? nearbyRooms.data
@@ -62,7 +77,7 @@ export const SearchResults = ({
   const expand = hasRows || (!trimmed && (showYourLocation || showingNearby));
 
   const loadNextPage = () => {
-    if (trimmed && results.hasNextPage && !results.isFetching) {
+    if (debouncedQuery && results.hasNextPage && !results.isFetching) {
       void results.fetchNextPage({ cancelRefetch: false });
     }
   };
@@ -76,7 +91,7 @@ export const SearchResults = ({
       }
     >
       <FlatList
-        key={JSON.stringify([trimmed, printerFilters])}
+        key={JSON.stringify([debouncedQuery, printerFilters])}
         className={expand ? "flex-1" : undefined}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
@@ -90,27 +105,29 @@ export const SearchResults = ({
         ListHeaderComponent={
           <>
             {printerFilters !== null ? (
-              <View className="flex-row flex-wrap gap-x-[14px] gap-y-[4px] border-b-hairline border-line px-[16px] py-[8px]">
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                className="border-b-hairline border-line"
+                contentContainerClassName="flex-row gap-[8px] px-[16px] py-[8px]"
+              >
                 {printerCapabilities.map((capability) => {
-                  const checked = printerFilters.includes(capability);
+                  const selected = printerFilters.includes(capability);
                   return (
                     <Pressable
                       key={capability}
-                      accessibilityRole="checkbox"
-                      accessibilityState={{ checked }}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
                       onPress={() => onToggleCapability(capability)}
-                      className="min-h-[32px] flex-row items-center gap-[6px]"
+                      className={capabilityChipClass(selected)}
                     >
-                      <View className="h-[17px] w-[17px] items-center justify-center rounded-[3px] border border-line">
-                        {checked ? <Check size={14} color={theme.brandDark} /> : null}
-                      </View>
-                      <Text className="font-sans text-[13px] text-ink">
+                      <Text className={capabilityChipLabelClass(selected)}>
                         {printerCapabilityLabels[capability]}
                       </Text>
                     </Pressable>
                   );
                 })}
-              </View>
+              </ScrollView>
             ) : null}
             {showYourLocation && printerFilters === null ? (
               <Pressable
@@ -188,7 +205,7 @@ export const SearchResults = ({
         ListFooterComponent={
           trimmed ? (
             <>
-              {results.isLoading ? (
+              {pendingSearch || results.isLoading ? (
                 <View className={expand ? "px-[16px] py-[14px]" : "px-[16px] py-[18px]"}>
                   <Text
                     accessibilityLiveRegion="polite"
@@ -198,12 +215,12 @@ export const SearchResults = ({
                   </Text>
                 </View>
               ) : null}
-              {results.isError && !results.data ? (
+              {!pendingSearch && results.isError && !results.data ? (
                 <View className={expand ? "px-[16px] py-[14px]" : "px-[16px] py-[18px]"}>
                   <Text className="font-sans text-[12px] text-muted">Search is unavailable.</Text>
                 </View>
               ) : null}
-              {results.isSuccess && documents?.length === 0 ? (
+              {!pendingSearch && results.isSuccess && documents?.length === 0 ? (
                 <View className={expand ? "px-[16px] py-[14px]" : "px-[16px] py-[18px]"}>
                   <Text className="font-sans text-[12px] text-muted">
                     No places match that search.

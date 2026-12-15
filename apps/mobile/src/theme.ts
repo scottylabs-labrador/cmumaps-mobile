@@ -11,6 +11,8 @@ export const theme = {
   paper: "#ffffff",
   canvas: "#f5f5f5",
   disabled: "#bababa",
+  "unavailable-surface": "#f0f4f8",
+  "unavailable-ink": "#4a5662",
   danger: "#c4213e",
   chip: "rgba(182, 223, 253, 0.71)",
   dialSecondary: "#869db3",

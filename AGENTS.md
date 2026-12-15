@@ -14,6 +14,8 @@ CMU Maps is a Turborepo monorepo with apps under `apps/` (`mobile`, `server`, `d
 
 For mobile UI changes, inspect the relevant frames in [CMU Maps Figma: Mobile Interface](https://www.figma.com/design/4hihRwPsE7JDWI21q72B03/CMU-Maps?node-id=5185-25326) before adjusting layout or alignment. Use the specific screen's geometry as the reference.
 
+When the CMU Maps frames leave a design choice unclear, consult the [ScottyLabs UI Kit](https://www.figma.com/design/TlYR1IqgGhRDXHyKJ1LHQs/ScottyLabs-UI-Kit?node-id=0-1&p=f&t=2LMVKvMr41XuLBJh-0) for colors, typography, and component states.
+
 Use Inter for mobile UI text in Figma and the app. For React Native `Text` and `TextInput`, use `font-sans` for regular text and `font-inter-medium`, `font-inter-semibold`, `font-inter-bold`, or `font-inter-italic` for other faces. Nested `Text` can inherit its parent's face.
 
 ### Services

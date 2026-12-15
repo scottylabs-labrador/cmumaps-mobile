@@ -2,6 +2,7 @@ import { FileX } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { Region } from "react-native-maps";
+import { theme } from "@/theme";
 
 export const FloorplansUnavailable = ({ region }: { region: Region | null }) => {
   const [tooltipRegion, setTooltipRegion] = useState<Region | null>(null);
@@ -14,13 +15,13 @@ export const FloorplansUnavailable = ({ region }: { region: Region | null }) => 
         accessibilityLabel="Floorplans Unavailable"
         accessibilityState={{ expanded }}
         onPress={() => setTooltipRegion(expanded ? null : region)}
-        className="h-[46px] w-[46px] items-center justify-center rounded-[23px] bg-[#FEF3C7] shadow-[0_4px_8px_#000000] [-rn-shadow-opacity:0.2] [-rn-elevation:6]"
+        className="h-[46px] w-[46px] items-center justify-center rounded-[23px] bg-unavailable-surface shadow-[0_4px_8px_#000000] [-rn-shadow-opacity:0.2] [-rn-elevation:6]"
       >
-        <FileX size={24} color="#92400E" strokeWidth={1.9} />
+        <FileX size={24} color={theme["unavailable-ink"]} strokeWidth={1.9} />
       </Pressable>
       {expanded ? (
-        <View className="rounded-[10px] bg-[#FEF3C7] px-[12px] py-[10px] shadow-[0_4px_8px_#000000] [-rn-shadow-opacity:0.12] [-rn-elevation:6]">
-          <Text className="text-[14px] font-inter-semibold text-[#92400E]">
+        <View className="rounded-[10px] bg-unavailable-surface px-[12px] py-[10px] shadow-[0_4px_8px_#000000] [-rn-shadow-opacity:0.12] [-rn-elevation:6]">
+          <Text className="font-inter-semibold text-[14px] text-unavailable-ink">
             Floorplans Unavailable
           </Text>
         </View>

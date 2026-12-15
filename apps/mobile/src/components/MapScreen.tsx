@@ -59,7 +59,7 @@ const one = (value: string | string[] | undefined) => (Array.isArray(value) ? va
 
 export const MapScreen = () => {
   const insets = useSafeAreaInsets();
-  const pathname = usePathname();
+  const decodedPathname = usePathname();
   const navigationState = useRootNavigationState();
   const params = useGlobalSearchParams<{ src?: string; dst?: string; floor?: string }>();
   const src = one(params.src) ?? "";
@@ -112,7 +112,8 @@ export const MapScreen = () => {
   const buildings = useBuildings();
   const parsedTarget =
     printerTargetFromRouteParams(focusedRouteParams(navigationState)?.path) ??
-    parseCampusTarget(pathname, buildings.data, floorParam, { decodedPath: true });
+    parseCampusTarget(decodedPathname, buildings.data, floorParam, { decodedPath: true });
+  const pathname = parsedTarget.kind === "printer" ? targetPath(parsedTarget) : decodedPathname;
   const printer = usePrinter(parsedTarget.kind === "printer" ? parsedTarget.id : null);
   const target: CampusTarget =
     parsedTarget.kind !== "printer"

@@ -12,7 +12,9 @@ const capabilities = {
   tabloid: false,
   duplex: true,
   copyAndScan: false,
-  support: [{ type: "link" as const, label: "Computing Services", href: "mailto:it-help@cmu.edu" }],
+  support: [
+    { type: "link" as const, label: "Email Computing Services", href: "mailto:it-help@cmu.edu" },
+  ],
 };
 
 const listing = {

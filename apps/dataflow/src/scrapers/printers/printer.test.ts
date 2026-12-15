@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vite-plus/test";
-import { parsePrinterTable, publishPrinters } from "./printer.ts";
+import { formatSupportPhone, parsePrinterTable, publishPrinters } from "./printer.ts";
 
 // Representative rows from the live CMU table, with layout attributes omitted.
 const header = `<tr>
@@ -72,14 +72,20 @@ test("preserves capability column positions, support links, and qualified locati
     duplex: true,
     copyAndScan: false,
     support: [
-      { type: "link", label: "Computing Services", href: "mailto:it-help@cmu.edu" },
-      { type: "text", value: ", 412-268-4357 (HELP)" },
+      { type: "link", label: "Email Computing Services", href: "mailto:it-help@cmu.edu" },
+      { type: "link", label: "Call 412-268-4357 (HELP)", href: "tel:4122684357" },
     ],
   });
   expect(printers.at(-1)).toMatchObject({
     destination: "Sorrells Library, Floor 4",
-    support: [{ type: "text", value: library }],
+    support: [{ type: "text", value: `Contact ${library}` }],
   });
+});
+
+test("formats support phones for Call labels", () => {
+  expect(formatSupportPhone("412-268-4357")).toBe("412-268-4357");
+  expect(formatSupportPhone("+14122683425")).toBe("412-268-3425");
+  expect(formatSupportPhone("4122684357")).toBe("412-268-4357");
 });
 
 test("splits multiple floors and mixed room and floor stops", () => {
@@ -147,8 +153,8 @@ test("converts support markup to structured parts without copying HTML", () => {
   const help = '<a href="tel:+14122684357"><strong>Call</strong></a><br>&lt;desk&gt;';
   const html = `<table>${header}${row("Baker Hall", "Floor 1", "101010", help)}</table>`;
   expect(parsePrinterTable(html)[0]?.support).toEqual([
-    { type: "link", label: "Call", href: "tel:+14122684357" },
-    { type: "text", value: " <desk>" },
+    { type: "link", label: "Call 412-268-4357", href: "tel:+14122684357" },
+    { type: "text", value: "<desk>" },
   ]);
 });
 

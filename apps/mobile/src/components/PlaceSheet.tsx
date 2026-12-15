@@ -1,5 +1,4 @@
-import { type PrinterSupportPart } from "@cmumaps/common";
-import { ArrowRight, DoorClosed, Share } from "lucide-react-native";
+import { ArrowRight, DoorClosed, Headset, Share } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import Animated, {
   Extrapolation,
@@ -11,6 +10,7 @@ import Animated, {
 import {
   Image,
   Linking,
+  Modal,
   Pressable,
   ScrollView,
   Text,
@@ -22,33 +22,80 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomSheet } from "@/components/BottomSheet";
 import { PrinterCapabilityTags } from "@/components/PrinterCapabilityChip";
 import { sheetStates, snapHeights } from "@/lib/bottomSheetMotion";
-import { locationImage } from "@/lib/locationImage";
 import { type CampusTarget, targetBuildingCode, targetMappedRoom } from "@/lib/campusTarget";
+import { locationImage } from "@/lib/locationImage";
+import { type PrinterSupportContact, printerSupport } from "@/lib/placeSheet";
 import type { SheetState } from "@/store";
 import { theme } from "@/theme";
 
-const printerSheetStates = ["collapsed", "default"] as const satisfies readonly SheetState[];
+const openSupportContact = (href: string) => {
+  void Linking.openURL(href);
+};
 
-const PrinterSupportText = ({ parts }: { parts: PrinterSupportPart[] }) => (
-  <Text className="font-sans text-[15px] text-muted">
-    {parts.map((part, index) =>
-      part.type === "link" ? (
-        <Text
-          key={`${part.href}:${index}`}
-          accessibilityRole="link"
-          className="font-sans text-[15px] text-brand"
-          onPress={() => {
-            void Linking.openURL(part.href);
-          }}
-        >
-          {part.label}
-        </Text>
-      ) : (
-        <Text key={`text:${index}`}>{part.value}</Text>
-      ),
-    )}
-  </Text>
-);
+type SupportSheetContent =
+  | { kind: "actions"; contacts: readonly PrinterSupportContact[] }
+  | { kind: "text"; label: string };
+
+/** Bottom-docked UIAlertController-style sheet for printer support. */
+const PrinterSupportSheet = ({
+  content,
+  onClose,
+}: {
+  content: SupportSheetContent | null;
+  onClose: () => void;
+}) => {
+  const insets = useSafeAreaInsets();
+  const open = content !== null;
+
+  return (
+    <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
+      <View className="flex-1 justify-end bg-black/35">
+        <Pressable className="absolute inset-0" accessibilityLabel="Dismiss" onPress={onClose} />
+        <View className="px-[8px]" style={{ paddingBottom: Math.max(8, insets.bottom) }}>
+          <View className="overflow-hidden rounded-[14px] bg-[#f2f2f7]">
+            <Text className="px-[16px] pb-[12px] pt-[14px] text-center text-[13px] font-inter-semibold text-black/60">
+              Printing Support
+            </Text>
+            {content?.kind === "actions" ? (
+              content.contacts.map((contact) => (
+                <Pressable
+                  key={contact.href}
+                  accessibilityRole="button"
+                  accessibilityLabel={contact.label}
+                  className="min-h-[57px] items-center justify-center border-t border-black/15 px-[12px]"
+                  onPress={() => {
+                    onClose();
+                    openSupportContact(contact.href);
+                  }}
+                >
+                  <Text className="text-center text-[20px] font-sans text-[#007AFF]">
+                    {contact.label}
+                  </Text>
+                </Pressable>
+              ))
+            ) : content?.kind === "text" ? (
+              <View className="min-h-[57px] items-center justify-center border-t border-black/15 px-[16px] py-[14px]">
+                <Text className="text-center text-[17px] font-sans text-ink">{content.label}</Text>
+              </View>
+            ) : null}
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Cancel"
+            className="mt-[8px] min-h-[57px] items-center justify-center rounded-[14px] bg-[#f2f2f7]"
+            onPress={onClose}
+          >
+            <Text className="text-center text-[20px] font-inter-semibold text-[#007AFF]">
+              Cancel
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+    </Modal>
+  );
+};
+
+const printerSheetStates = ["collapsed", "default"] as const satisfies readonly SheetState[];
 
 interface Props {
   target: CampusTarget;
@@ -82,6 +129,7 @@ export const PlaceSheet = ({
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
   const [measured, setMeasured] = useState({ collapsed: 160, default: 360 });
+  const [supportSheet, setSupportSheet] = useState<SupportSheetContent | null>(null);
   const isPrinter = target.kind === "printer";
   const snaps = isPrinter ? printerSheetStates : sheetStates;
   const measuredHeights = snapHeights(measured, windowHeight - top);
@@ -94,6 +142,7 @@ export const PlaceSheet = ({
   const height = useSharedValue(0);
   const printer = isPrinter ? target.details : undefined;
   const directionsDisabled = isPrinter && !printer;
+  const support = printer ? printerSupport(printer.support) : null;
   const photo = locationImage(targetBuildingCode(target), targetMappedRoom(target)?.roomName);
 
   useEffect(() => {
@@ -204,39 +253,53 @@ export const PlaceSheet = ({
             ) : null}
           </View>
 
-          {target.kind === "printer" ? (
+          {target.kind === "printer" && (!printer || (state !== "collapsed" && printer)) ? (
             <View className="mt-[6px] gap-[6px]">
-              <Text className="font-sans text-[15px] text-muted">
-                {printer
-                  ? subtitle
-                  : printerUnavailable
-                    ? "Printer details unavailable."
-                    : "Loading printer details…"}
-              </Text>
-              {printer && state !== "collapsed" ? (
+              {!printer ? (
+                <Text className="font-sans text-[15px] text-muted">
+                  {printerUnavailable ? "Printer details unavailable." : "Loading printer details…"}
+                </Text>
+              ) : (
                 <PrinterCapabilityTags capabilities={printer.capabilities} />
-              ) : null}
-              {printer && printer.support.length > 0 ? (
-                <PrinterSupportText parts={printer.support} />
-              ) : null}
+              )}
             </View>
           ) : null}
 
-          <View className="mt-[14px] flex-row items-center justify-between">
-            <Pressable
-              className={`flex-row items-center gap-[8px] rounded-[100px] bg-green px-[16px] py-[10px]${directionsDisabled ? " opacity-50" : ""}`}
-              accessibilityRole="button"
-              disabled={directionsDisabled}
-              accessibilityState={{ disabled: directionsDisabled }}
-              onPress={onDirections}
-            >
-              <ArrowRight strokeWidth={2.2} size={18} color="#ffffff" />
-              <Text className="text-[15px] font-inter-semibold text-white">Directions</Text>
-            </Pressable>
+          <View className="mt-[14px] flex-row items-center justify-between gap-[8px]">
+            <View className="min-w-0 flex-1 flex-row items-center gap-[8px]">
+              <Pressable
+                className={`flex-row items-center gap-[8px] rounded-[100px] bg-green px-[16px] py-[10px]${directionsDisabled ? " opacity-50" : ""}`}
+                accessibilityRole="button"
+                disabled={directionsDisabled}
+                accessibilityState={{ disabled: directionsDisabled }}
+                onPress={onDirections}
+              >
+                <ArrowRight strokeWidth={2.2} size={18} color="#ffffff" />
+                <Text className="text-[15px] font-inter-semibold text-white">Directions</Text>
+              </Pressable>
+              {support ? (
+                <Pressable
+                  className="flex-row items-center gap-[8px] rounded-[100px] bg-brand px-[16px] py-[10px]"
+                  accessibilityRole="button"
+                  accessibilityLabel="Support"
+                  accessibilityHint="Opens printing support at the bottom of the screen"
+                  onPress={() => {
+                    setSupportSheet(
+                      support.kind === "actions"
+                        ? { kind: "actions", contacts: support.contacts }
+                        : { kind: "text", label: support.label },
+                    );
+                  }}
+                >
+                  <Headset strokeWidth={2} size={18} color="#ffffff" />
+                  <Text className="text-[15px] font-inter-semibold text-white">Support</Text>
+                </Pressable>
+              ) : null}
+            </View>
             <Pressable
               accessibilityLabel="Share"
               onPress={onShare}
-              className="h-[38px] w-[38px] items-center justify-center rounded-[19px] bg-canvas"
+              className="h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[19px] bg-canvas"
             >
               <Share strokeWidth={1.9} size={19} color={theme.ink} />
             </Pressable>
@@ -248,6 +311,12 @@ export const PlaceSheet = ({
 
   return (
     <View className="flex-1" pointerEvents="box-none">
+      <PrinterSupportSheet
+        content={supportSheet}
+        onClose={() => {
+          setSupportSheet(null);
+        }}
+      />
       <BottomSheet
         mode="snap"
         className="absolute bottom-0 left-0 right-0 overflow-hidden rounded-t-[14px] bg-paper shadow-[0_-2px_10px_#000000] [-rn-shadow-opacity:0.14] [-rn-elevation:8]"

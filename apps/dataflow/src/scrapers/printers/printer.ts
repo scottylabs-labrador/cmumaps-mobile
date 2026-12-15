@@ -43,6 +43,97 @@ function splitDestinations(location: string): string[] {
 type HtmlContents = ReturnType<ReturnType<CheerioAPI["root"]>["contents"]>;
 type SupportPart = PrinterListing["support"][number];
 
+const PHONE_RE = /(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/u;
+const PHONE_WITH_NOTE_RE = /((?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4})(\s*\([^)]+\))?/u;
+
+/** Prefer scraped punctuation; otherwise group digits as 412-268-4357. */
+export function formatSupportPhone(raw: string): string {
+  const trimmed = raw.trim();
+  if (PHONE_RE.test(trimmed) && /[-().\s]/u.test(trimmed)) {
+    return trimmed.replace(/^\+?1[-.\s]/u, "").trim();
+  }
+  const digits = trimmed.replace(/\D/gu, "");
+  const local = digits.length === 11 && digits.startsWith("1") ? digits.slice(1) : digits;
+  if (local.length === 10) {
+    return `${local.slice(0, 3)}-${local.slice(3, 6)}-${local.slice(6)}`;
+  }
+  return trimmed;
+}
+
+/**
+ * Turn scraped support markup into action-ready parts for the place card:
+ * mailto → "Email {name}", phones → tel links labeled "Call {number} (NOTE)".
+ */
+export function normalizeSupportParts(parts: readonly SupportPart[]): SupportPart[] {
+  const normalized: SupportPart[] = [];
+
+  for (const part of parts) {
+    if (part.type === "link") {
+      const href = part.href;
+      const protocol = href.slice(0, href.indexOf(":") + 1).toLowerCase();
+      if (protocol === "mailto:") {
+        const name = part.label.trim();
+        normalized.push({
+          type: "link",
+          href,
+          label: name
+            ? name.toLowerCase().startsWith("email ")
+              ? name
+              : `Email ${name}`
+            : "Email",
+        });
+        continue;
+      }
+      if (protocol === "tel:") {
+        const name = part.label.trim();
+        const phone = formatSupportPhone(href.replace(/^tel:/iu, ""));
+        const label =
+          !name || /^call$/iu.test(name)
+            ? phone
+              ? `Call ${phone}`
+              : "Call"
+            : name.toLowerCase().startsWith("call ")
+              ? name
+              : `Call ${name}`;
+        normalized.push({ type: "link", href, label });
+        continue;
+      }
+      normalized.push(part);
+      continue;
+    }
+
+    let value = part.value;
+    let match = PHONE_WITH_NOTE_RE.exec(value);
+    while (match?.[1]) {
+      const before = value.slice(0, match.index).replace(/^[\s,]+|[\s,]+$/gu, "");
+      if (before) normalized.push({ type: "text", value: before });
+      const phone = match[1];
+      const note = match[2]?.trim() ?? "";
+      const display = formatSupportPhone(phone);
+      normalized.push({
+        type: "link",
+        href: `tel:${phone.replace(/\D/gu, "")}`,
+        label: note ? `Call ${display} ${note}` : `Call ${display}`,
+      });
+      value = value.slice(match.index + match[0].length);
+      match = PHONE_WITH_NOTE_RE.exec(value);
+    }
+    value = value.replace(/^[\s,]+|[\s,]+$/gu, "");
+    if (value) normalized.push({ type: "text", value });
+  }
+
+  // Text-only support (no Email/Call links) becomes "Contact …".
+  if (normalized.length > 0 && normalized.every((part) => part.type === "text")) {
+    return normalized.map((part) =>
+      part.type === "text" && !part.value.toLowerCase().startsWith("contact ")
+        ? { type: "text" as const, value: `Contact ${part.value}` }
+        : part,
+    );
+  }
+
+  return normalized;
+}
+
 function supportParts($: CheerioAPI, contents: HtmlContents): SupportPart[] {
   const parts: SupportPart[] = [];
   const pushText = (value: string) => {
@@ -78,7 +169,7 @@ function supportParts($: CheerioAPI, contents: HtmlContents): SupportPart[] {
   };
 
   walk(contents);
-  return parts
+  const cleaned = parts
     .map((part) =>
       part.type === "text"
         ? { type: "text" as const, value: part.value.replace(/\s+/g, " ") }
@@ -93,6 +184,7 @@ function supportParts($: CheerioAPI, contents: HtmlContents): SupportPart[] {
       return { type: "text" as const, value };
     })
     .filter((part) => part.type === "link" || part.value.length > 0);
+  return normalizeSupportParts(cleaned);
 }
 
 export function parsePrinterTable(html: string): PrinterListing[] {

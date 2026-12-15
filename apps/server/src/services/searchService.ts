@@ -11,8 +11,6 @@ async function getOrBuildSearchContext() {
 }
 
 async function scoreSearch(query: string, lat?: number, lon?: number) {
-  const startTime = Date.now();
-
   // Get or build search context
   const { index, documents, avgDl } = await getOrBuildSearchContext();
 
@@ -24,10 +22,6 @@ async function scoreSearch(query: string, lat?: number, lon?: number) {
   const numDocs = Object.keys(documents).length;
 
   const overallScores = new Map<string, number>();
-
-  console.log(
-    `Starting search for query: ${query} (${queryTerms.length} terms) at ${Date.now() - startTime}ms`,
-  );
 
   // For each term in the query
   for (const word of queryTerms) {
@@ -50,8 +44,6 @@ async function scoreSearch(query: string, lat?: number, lon?: number) {
       const currentScore = overallScores.get(docId) ?? 0;
       overallScores.set(docId, currentScore + score);
     }
-
-    console.log(`Processed word '${word}' at ${Date.now() - startTime}ms`);
   }
 
   // Apply distance weighting for rooms if position is provided
@@ -65,7 +57,6 @@ async function scoreSearch(query: string, lat?: number, lon?: number) {
     },
   );
 
-  console.log(`Overall scores calculated at ${Date.now() - startTime}ms`);
   return { documents, scoredDocs };
 }
 

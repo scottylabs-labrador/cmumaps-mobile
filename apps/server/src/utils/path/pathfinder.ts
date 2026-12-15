@@ -143,7 +143,6 @@ export const waypointToNodes = (waypoint: WayPoint, graph: GeoNodes, buildings: 
 
           nodes.push(dummyNode.id);
         } else {
-          console.error("Graph", JSON.stringify(graph));
           console.error(`No nodes found for building ${waypoint.buildingCode}`);
         }
       }

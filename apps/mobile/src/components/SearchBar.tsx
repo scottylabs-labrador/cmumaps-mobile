@@ -5,6 +5,8 @@ import { theme } from "@/theme";
 interface SearchBarProps {
   value: string;
   focused: boolean;
+  /** When true, show the back chevron even if the field is not focused (e.g. Printer Scope). */
+  showBack?: boolean;
   onFocus: () => void;
   onBlur: () => void;
   onChangeText: (value: string) => void;
@@ -17,6 +19,7 @@ interface SearchBarProps {
 export const SearchBar = ({
   value,
   focused,
+  showBack = false,
   onFocus,
   onBlur,
   onChangeText,
@@ -25,7 +28,7 @@ export const SearchBar = ({
   clearAccessibilityLabel = "Clear search",
 }: SearchBarProps) => (
   <View className="shadow-map-search h-[48px] flex-row items-center rounded-[100px] bg-paper pl-[16px] pr-[14px]">
-    {focused ? (
+    {focused || showBack ? (
       <Pressable
         accessibilityLabel="Back"
         // onPressIn so Back runs before TextInput blur unmounts this control.

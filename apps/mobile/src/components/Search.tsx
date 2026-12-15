@@ -76,6 +76,7 @@ export const Search = ({
           <SearchBar
             value={barValue}
             focused={focused}
+            showBack={browsingPrinters}
             onFocus={onFocus}
             onBlur={onBlur}
             onChangeText={onChangeQuery}

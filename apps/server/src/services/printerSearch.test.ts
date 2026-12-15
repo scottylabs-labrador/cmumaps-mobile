@@ -68,21 +68,27 @@ async function allIds(query: string, latitude?: number, filters?: SearchFilters)
   return ids;
 }
 
-test("checkboxes require all capabilities before distance sorting and pagination", async () => {
-  expect(await allIds("printer", 40.44, { printerOnly: true, capabilities: ["color"] })).toEqual([
-    "middle",
-    "far",
-  ]);
+test("Printer Scope filters by capabilities and keeps BM25 order", async () => {
+  const color = await allIds("printer", 40.44, { printerOnly: true, capabilities: ["color"] });
+  expect(color).toEqual(["middle", "far"]);
+  expect(
+    await allIds("printer", undefined, { printerOnly: true, capabilities: ["color"] }),
+  ).toEqual(color);
   expect(
     await allIds("printer", 40.44, { printerOnly: true, capabilities: ["color", "duplex"] }),
   ).toEqual(["far"]);
   expect(await allIds("printer", 40.44, { printerOnly: true, capabilities: ["tabloid"] })).toEqual(
     [],
   );
-  expect(await allIds("printer", 40.44, { printerOnly: true, capabilities: [] })).toEqual([
-    "near",
+  expect(await allIds("printer", 40.44, { printerOnly: true, capabilities: [] })).toEqual(
+    await allIds("printer", undefined, { printerOnly: true, capabilities: [] }),
+  );
+});
+
+test("Printer Scope ranks text matches ahead of nearer non-matches", async () => {
+  // Standing on "near" still returns only the BM25 hit for "middle".
+  expect(await allIds("middle", 40.44, { printerOnly: true, capabilities: [] })).toEqual([
     "middle",
-    "far",
   ]);
 });
 

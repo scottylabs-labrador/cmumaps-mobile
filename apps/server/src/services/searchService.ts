@@ -20,34 +20,32 @@ export interface SearchFilters {
   capabilities: readonly PrinterCapability[];
 }
 
+function matchesPrinterScope(doc: Document, filters?: SearchFilters) {
+  if (!filters?.printerOnly) return true;
+  const printer = doc.printer;
+  if (!printer) return false;
+  return filters.capabilities.every((key) => printer.capabilities[key]);
+}
+
 async function scoreSearch(query: string, lat?: number, lon?: number, filters?: SearchFilters) {
-  // Get or build search context
   const { index, documents, avgDl } = await getOrBuildSearchContext();
 
-  // Parse query into trigrams
   const queryTerms = parseQuery(query);
   const coordinates =
     lat !== undefined && lon !== undefined ? { latitude: lat, longitude: lon } : undefined;
   const pos = coordinates && isValidSearchPosition(coordinates) ? coordinates : undefined;
-  const printerOnly = filters?.printerOnly ?? false;
+  // Bare "printer" outside Printer Scope: seed every printer and sort by distance.
   const nearbyPrinters =
-    pos && (printerOnly || /^(printer|printers|printing)$/iu.test(query.trim()));
+    Boolean(pos) && !filters?.printerOnly && /^(printer|printers|printing)$/iu.test(query.trim());
 
   const numDocs = Object.keys(documents).length;
-
   const overallScores = new Map<string, number>();
-  if (printerOnly || nearbyPrinters) {
+  if (nearbyPrinters) {
     for (const [docId, { printer }] of Object.entries(documents)) {
-      if (
-        printer &&
-        (!printerOnly || filters?.capabilities.every((key) => printer.capabilities[key]))
-      ) {
-        overallScores.set(docId, 0);
-      }
+      if (printer) overallScores.set(docId, 0);
     }
   }
 
-  // For each term in the query
   for (const word of queryTerms) {
     const relDocs = index[word];
     if (!relDocs || relDocs.length === 0) {
@@ -55,22 +53,15 @@ async function scoreSearch(query: string, lat?: number, lon?: number, filters?: 
     }
 
     const docFreq = relDocs.length;
-
-    // Score each document containing this term
     for (const [docId, termFreq] of relDocs) {
       const doc = documents[docId];
-      if (!doc || (printerOnly && !overallScores.has(docId))) continue;
+      if (!doc || !matchesPrinterScope(doc, filters)) continue;
 
-      const docLen = doc.numTerms;
-      const score = BM25Term(termFreq, docLen, docFreq, numDocs, avgDl);
-
-      // Accumulate scores
-      const currentScore = overallScores.get(docId) ?? 0;
-      overallScores.set(docId, currentScore + score);
+      const score = BM25Term(termFreq, doc.numTerms, docFreq, numDocs, avgDl);
+      overallScores.set(docId, (overallScores.get(docId) ?? 0) + score);
     }
   }
 
-  // Apply distance weighting for rooms if position is provided
   const scoredDocs: [string, number][] = Array.from(overallScores.entries()).map(
     ([docId, score]) => {
       const doc = documents[docId];
@@ -82,7 +73,7 @@ async function scoreSearch(query: string, lat?: number, lon?: number, filters?: 
   );
 
   const printerDistances = new Map<string, number>();
-  if (nearbyPrinters) {
+  if (nearbyPrinters && pos) {
     for (const [id] of scoredDocs) {
       const printer = documents[id]?.printer;
       if (printer) printerDistances.set(id, dist(pos, printer.labelPosition));

@@ -159,7 +159,14 @@ export const SearchResults = ({
               <Text className="text-[15px] font-inter-medium text-ink" numberOfLines={1}>
                 {result.fullNameWithSpace}
               </Text>
-              <Text className="font-sans text-[12px] capitalize text-muted" numberOfLines={1}>
+              <Text
+                className={
+                  result.type === "building" && !(showingNearby && result.floor)
+                    ? "font-sans text-[12px] uppercase text-muted"
+                    : "font-sans text-[12px] capitalize text-muted"
+                }
+                numberOfLines={1}
+              >
                 {showingNearby && result.floor
                   ? `Floor ${result.floor.level}`
                   : result.type === "building"

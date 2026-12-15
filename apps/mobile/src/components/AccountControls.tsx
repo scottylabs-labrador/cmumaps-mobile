@@ -64,10 +64,7 @@ export const AccountDial = ({ state, onToggle, onSettings, onAbout }: AccountDia
           onPress={onAbout}
           className="h-[48px] w-[48px] items-center justify-center overflow-hidden rounded-[24px] bg-transparent"
         >
-          <Image
-            source={require("../../assets/icons/plus_button_menu/question-mark.png")}
-            className="h-[48px] w-[48px]"
-          />
+          <Image source={require("../../assets/question-mark.png")} className="h-[48px] w-[48px]" />
         </Pressable>
       </Animated.View>
       <Animated.View

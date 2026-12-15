@@ -678,7 +678,7 @@ export const MapScreen = () => {
             style={{ top: navOpen ? searchTop + 158 : searchTop + 56 }}
             pointerEvents="box-none"
           >
-            <PrinterTag onPress={startPrinterSearch} />
+            {!showSearchResults ? <PrinterTag onPress={startPrinterSearch} /> : null}
             {showSearchResults ? (
               <SearchResults
                 query={searchQuery}

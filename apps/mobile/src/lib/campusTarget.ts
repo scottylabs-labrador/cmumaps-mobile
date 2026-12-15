@@ -1,8 +1,9 @@
-import type { Buildings, GeoRooms } from "@cmumaps/common";
+import type { Buildings, GeoRooms, PrinterDetails } from "@cmumaps/common";
 import type { SearchDocument } from "@/api/client";
 
 const FLOOR_REGEX = /^[A-F0-9]|LL|M|EV|PH/u;
 const FLOOR_WAYPOINT_PREFIX = "floor:";
+const PRINTER_WAYPOINT_PREFIX = "printer:";
 const ROOM_WAYPOINT_PATTERN = /^room:([^:]+):([^:]+):(.+)$/u;
 
 export interface FloorRef {
@@ -17,7 +18,8 @@ export type CampusTarget =
   | { kind: "coordinate"; latitude: number; longitude: number }
   | { kind: "building"; buildingCode: string }
   | { kind: "floor"; buildingCode: string; floor: string }
-  | { kind: "room"; buildingCode: string; floor: string; roomName: string };
+  | { kind: "room"; buildingCode: string; floor: string; roomName: string }
+  | { kind: "printer"; id: string; details?: PrinterDetails };
 
 export type ParsedWaypoint =
   | { kind: "empty" }
@@ -26,6 +28,7 @@ export type ParsedWaypoint =
   | { kind: "building"; buildingCode: string }
   | { kind: "floor"; buildingCode: string; floor: string }
   | { kind: "room"; buildingCode: string; floor: string; roomName: string }
+  | { kind: "printer"; id: string }
   | { kind: "invalid"; label: string; buildingCode?: string; error?: string };
 
 export const floorLevelFromRoomName = (roomName: string | undefined): string => {
@@ -44,12 +47,49 @@ const suffixFromPathname = (pathname: string): string => {
   return pathname.replace(/^\//, "");
 };
 
+const isPrinterId = (id: string): boolean => Boolean(id.trim()) && !id.includes("/");
+
+const printerIdFromPath = (segment: string, decoded: boolean): string | null => {
+  try {
+    const id = decoded ? segment : decodeURIComponent(segment);
+    return isPrinterId(id) ? id : null;
+  } catch {
+    return null;
+  }
+};
+
+interface CampusNavigationState {
+  index?: number;
+  routes: readonly { params?: object; state?: CampusNavigationState }[];
+}
+
+/** Expo's public pathname and params decode catch-all IDs a second time. */
+export const focusedRouteParams = (state: CampusNavigationState | undefined) => {
+  let route = state?.routes[state.index ?? 0];
+  while (route?.state) {
+    route = route.state.routes[route.state.index ?? 0];
+  }
+  return route?.params as Record<string, unknown> | undefined;
+};
+
+export const printerTargetFromRouteParams = (path: unknown): CampusTarget | null => {
+  if (!Array.isArray(path) || path.length !== 2 || path[1] !== "printer") return null;
+  const id = path[0];
+  return typeof id === "string" && isPrinterId(id) ? { kind: "printer", id } : { kind: "unknown" };
+};
+
 export const parseCampusTarget = (
   pathname: string,
   buildings: Buildings | undefined,
   floorParam = "",
+  options?: { decodedPath?: boolean },
 ): CampusTarget => {
   const pathSuffix = suffixFromPathname(pathname);
+  const [printerSegment, placeType, ...extraSegments] = pathSuffix.split("/");
+  if (printerSegment && placeType === "printer" && extraSegments.length === 0) {
+    const id = printerIdFromPath(printerSegment, options?.decodedPath ?? false);
+    return id ? { kind: "printer", id } : { kind: "unknown" };
+  }
   const suffix = pathSuffix === "" && floorParam ? floorParam : pathSuffix;
 
   if (suffix === "" || suffix === "user") {
@@ -100,6 +140,12 @@ export const parseWaypointToken = (
   }
   if (token === "user") {
     return { kind: "user" };
+  }
+  if (token.startsWith(PRINTER_WAYPOINT_PREFIX)) {
+    const id = token.slice(PRINTER_WAYPOINT_PREFIX.length);
+    return isPrinterId(id)
+      ? { kind: "printer", id }
+      : { kind: "invalid", label: "Printer", error: "Unknown printer" };
   }
   const explicitRoom = ROOM_WAYPOINT_PATTERN.exec(token);
   if (explicitRoom) {
@@ -161,6 +207,9 @@ export const parseWaypointToken = (
 };
 
 export const targetFromSearchDocument = (doc: SearchDocument): CampusTarget | null => {
+  if (doc.type === "printer") {
+    return doc.printer ? { kind: "printer", id: doc.printer.id, details: doc.printer } : null;
+  }
   if (doc.type === "building") {
     return { kind: "building", buildingCode: doc.id };
   }
@@ -184,15 +233,31 @@ export const targetFromSearchDocument = (doc: SearchDocument): CampusTarget | nu
   };
 };
 
-export const targetBuildingCode = (target: CampusTarget): string | undefined =>
-  target.kind === "building" || target.kind === "floor" || target.kind === "room"
+export const targetBuildingCode = (target: CampusTarget): string | undefined => {
+  if (target.kind === "printer") return target.details?.buildingCode;
+  return target.kind === "building" || target.kind === "floor" || target.kind === "room"
     ? target.buildingCode
     : undefined;
+};
+
+export const targetMappedRoom = (
+  target: CampusTarget,
+): { buildingCode: string; roomName: string } | undefined => {
+  if (target.kind === "room") return target;
+  if (target.kind === "printer" && target.details?.roomName) {
+    return { buildingCode: target.details.buildingCode, roomName: target.details.roomName };
+  }
+  return undefined;
+};
 
 export const targetFocusedFloor = (
   target: CampusTarget,
   buildings: Buildings | undefined,
 ): FloorRef | null => {
+  if (target.kind === "printer" && target.details) {
+    const { buildingCode, floorLevel } = target.details;
+    return { buildingCode, floor: floorLevel };
+  }
   if (target.kind === "floor" || target.kind === "room") {
     return { buildingCode: target.buildingCode, floor: target.floor };
   }
@@ -214,6 +279,8 @@ export const targetPath = (target: CampusTarget): string => {
       return `/${target.buildingCode}-${target.floor}`;
     case "room":
       return `/${target.buildingCode}-${target.roomName}`;
+    case "printer":
+      return `/${encodeURIComponent(target.id)}/printer`;
     case "coordinate":
       return `/${target.latitude},${target.longitude}`;
     default:
@@ -239,6 +306,8 @@ export const targetWaypointToken = (target: CampusTarget): string => {
       return `${FLOOR_WAYPOINT_PREFIX}${target.buildingCode}-${target.floor}`;
     case "room":
       return `${target.buildingCode}-${target.roomName}`;
+    case "printer":
+      return `${PRINTER_WAYPOINT_PREFIX}${target.id}`;
     case "coordinate":
       return `${target.latitude},${target.longitude}`;
     default:
@@ -287,6 +356,9 @@ export const targetTitle = (
   if (target.kind === "unknown") {
     return "That link is not on the map";
   }
+  if (target.kind === "printer") {
+    return target.details?.displayText ?? "Printer";
+  }
   if (target.kind !== "building" && target.kind !== "floor" && target.kind !== "room") {
     return "";
   }
@@ -308,6 +380,11 @@ export const targetSubtitle = (
 ): string => {
   const code = targetBuildingCode(target);
   const building = code ? buildings?.[code] : undefined;
+  if (target.kind === "printer" && target.details) {
+    const { buildingCode, floorLevel, roomName } = target.details;
+    const parent = roomName ? `${buildingCode} ${roomName}` : `Floor ${floorLevel}`;
+    return `${building?.name ?? buildingCode} · ${parent}`;
+  }
   if (target.kind === "room") {
     return rooms?.[target.roomName]?.alias
       ? `${target.buildingCode} ${target.roomName}${building ? ` · ${building.name}` : ""}`

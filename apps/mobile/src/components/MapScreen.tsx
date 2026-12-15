@@ -1,11 +1,11 @@
 import { Search, X } from "lucide-react-native";
-import type { GeoCoordinate } from "@cmumaps/common";
-import { router, useGlobalSearchParams, usePathname } from "expo-router";
+import type { GeoCoordinate, PrinterCapability } from "@cmumaps/common";
+import { router, useGlobalSearchParams, usePathname, useRootNavigationState } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { BackHandler, Dimensions, Keyboard, Pressable, Share, TextInput, View } from "react-native";
 import type { Region } from "react-native-maps";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useBuildings, useFloorplan, useFloorplans } from "@/api/client";
+import { useBuildings, useFloorplan, useFloorplans, usePrinter } from "@/api/client";
 import { signOut } from "@/auth/client";
 import { AboutPanel } from "@/components/AboutPanel";
 import { AccountDial, SettingsCard } from "@/components/AccountControls";
@@ -25,11 +25,15 @@ import { requestUserLocation, useUserLocation } from "@/hooks/useUserLocation";
 import { useSignedInUser } from "@/hooks/useWaypoint";
 import {
   type FloorRef,
+  type CampusTarget,
+  focusedRouteParams,
   formatFloorCode,
   parseCampusTarget,
+  printerTargetFromRouteParams,
   targetBuildingCode,
   targetFocusedFloor,
   targetHref,
+  targetMappedRoom,
   targetPath,
   targetShareUrl,
   targetSubtitle,
@@ -56,6 +60,7 @@ const one = (value: string | string[] | undefined) => (Array.isArray(value) ? va
 export const MapScreen = () => {
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
+  const navigationState = useRootNavigationState();
   const params = useGlobalSearchParams<{ src?: string; dst?: string; floor?: string }>();
   const src = one(params.src) ?? "";
   const dst = one(params.dst) ?? "";
@@ -63,6 +68,7 @@ export const MapScreen = () => {
 
   const [navEdit, setNavEdit] = useState<"src" | "dst" | null>(null);
   const [searchFocused, setSearchFocused] = useState(false);
+  const [printerFilters, setPrinterFilters] = useState<PrinterCapability[] | null>(null);
   const [reportAboveAbout, setReportAboveAbout] = useState(false);
   const [exitingPanel, setExitingPanel] = useState<"about" | "place" | "nav" | null>(null);
   const [mapFloor, setMapFloor] = useState<FloorRef | null>(null);
@@ -104,7 +110,19 @@ export const MapScreen = () => {
   );
 
   const buildings = useBuildings();
-  const target = parseCampusTarget(pathname, buildings.data, floorParam);
+  const parsedTarget =
+    printerTargetFromRouteParams(focusedRouteParams(navigationState)?.path) ??
+    parseCampusTarget(pathname, buildings.data, floorParam, { decodedPath: true });
+  const printer = usePrinter(parsedTarget.kind === "printer" ? parsedTarget.id : null);
+  const target: CampusTarget =
+    parsedTarget.kind !== "printer"
+      ? parsedTarget
+      : printer.data
+        ? { ...parsedTarget, details: printer.data }
+        : printer.isError
+          ? { kind: "unknown" }
+          : { kind: "pending" };
+  const mappedRoom = targetMappedRoom(target);
   const sheetKey = placeSheetKey(target);
   const floor = targetFocusedFloor(target, buildings.data);
   const activeFloor = floor ?? mapFloor;
@@ -116,7 +134,7 @@ export const MapScreen = () => {
 
   const screenWidth = Dimensions.get("window").width;
   const switcherResolution =
-    target.kind !== "room" && viewRegion
+    !mappedRoom && viewRegion
       ? resolveViewportFloor(buildings.data, viewRegion, screenWidth, activeFloor)
       : null;
   const switcherFloor =
@@ -150,12 +168,7 @@ export const MapScreen = () => {
     }
     return Object.keys(merged).length > 0 ? merged : base;
   })();
-  const roomLabels = visibleRoomLabels(
-    mergedRooms,
-    viewRegion,
-    screenWidth,
-    target.kind === "room" ? target : undefined,
-  );
+  const roomLabels = visibleRoomLabels(mergedRooms, viewRegion, screenWidth, mappedRoom);
 
   const { start, end, plan } = useRoutes(src, dst, selectedRoute, distanceUnit);
   const navOpen = Boolean(src || dst);
@@ -207,6 +220,7 @@ export const MapScreen = () => {
       router.replace(targetHref(path, nextSrc || undefined, nextDst || undefined));
       setSearchOpen(false);
       setSearchQuery("");
+      setPrinterFilters(null);
     },
     [dst, setSearchOpen, setSearchQuery, src],
   );
@@ -257,7 +271,7 @@ export const MapScreen = () => {
     target.kind !== "home" && target.kind !== "pending"
       ? targetTitle(target, buildings.data, rooms.data)
       : "";
-  const showSearchResults = searchOpen && (searchQuery.trim().length > 0 || navEdit !== null);
+  const showSearchResults = searchOpen;
   const showFloorplansUnavailable =
     !showSearchResults && floorplansUnavailable(buildings.data, viewRegion, screenWidth);
   const chrome = deriveChromeVisibility({
@@ -270,6 +284,7 @@ export const MapScreen = () => {
 
   const clearSearch = useCallback(() => {
     setSearchQuery("");
+    setPrinterFilters(null);
     setSearchOpen(false);
     setSearchFocused(false);
     setNavEdit(null);
@@ -352,7 +367,7 @@ export const MapScreen = () => {
         completedLine={step.progressLines?.completed}
         remainingLine={step.progressLines?.remaining}
         selectedBuilding={buildingCode}
-        selectedRoom={target.kind === "room" ? target.roomName : undefined}
+        selectedRoom={mappedRoom?.roomName}
         userPosition={userPosition}
         camera={preserveViewport ? null : camera.region}
         cameraIntent={preserveViewport ? "" : camera.intent}
@@ -423,15 +438,18 @@ export const MapScreen = () => {
             onBack={exitNavigation}
             onFocusField={(field) => {
               setNavEdit(field);
+              setPrinterFilters(null);
               setSearchOpen(true);
               setSearchQuery("");
             }}
             onChangeQuery={(field, value) => {
               setNavEdit(field);
+              setPrinterFilters(null);
               setSearchQuery(value);
               setSearchOpen(true);
             }}
             onClearStart={() => {
+              setPrinterFilters(null);
               if (navEdit === "src" && searchQuery.length > 0) {
                 setSearchQuery("");
               } else {
@@ -465,6 +483,7 @@ export const MapScreen = () => {
               }}
               onBlur={() => setSearchFocused(false)}
               onChangeText={(value) => {
+                setPrinterFilters(null);
                 setSearchQuery(value);
                 setSearchOpen(true);
               }}
@@ -654,6 +673,21 @@ export const MapScreen = () => {
             <SearchResults
               query={searchQuery}
               userPosition={userPosition}
+              printerFilters={
+                searchQuery.trim().toLowerCase() === "printer" ? printerFilters : null
+              }
+              onPrinterTag={() => {
+                setSearchQuery("printer");
+                setPrinterFilters([]);
+                Keyboard.dismiss();
+              }}
+              onToggleCapability={(capability) => {
+                setPrinterFilters((current) =>
+                  current?.includes(capability)
+                    ? current.filter((item) => item !== capability)
+                    : [...(current ?? []), capability],
+                );
+              }}
               nearbyPosition={nearbyRoomSearchPosition(navEdit, searchQuery, userPosition)}
               showYourLocation={navEdit !== null}
               pickingWaypoint={navEdit !== null || (Boolean(src) && !dst)}

@@ -571,6 +571,47 @@ describe("mapSession", () => {
     expect(buildingCam.region!.latitudeDelta).toBeCloseTo(0.00125, 5);
     expect(buildingCam.region!.longitudeDelta).toBeCloseTo(0.0025, 5);
     expect(buildingCam.region!.latitudeDelta).toBeLessThan(0.004);
+
+    const labelPosition = { latitude: 40.4431, longitude: -79.94225 };
+    const printerInput = {
+      target: {
+        kind: "printer",
+        id: "CUC-2",
+        details: {
+          id: "CUC-2",
+          buildingCode: "CUC",
+          floorLevel: "2",
+          roomName: null,
+          displayText: "CUC Printer",
+          waypointLabel: "CUC Printer",
+          waypoint: "floor:CUC-2",
+          capabilities: {
+            blackAndWhite: true,
+            color: false,
+            letter: true,
+            tabloid: false,
+            duplex: false,
+            copyAndScan: false,
+          },
+          supportText: "",
+          labelPosition,
+        },
+      } as const,
+      buildings,
+      rooms: undefined,
+      navOpen: false,
+      navigating: false,
+      plan,
+      step: resolveNavigationStep(undefined, 0, false),
+      instructionIndex: 0,
+      src: "",
+      dst: "",
+    };
+    expect(deriveCamera(printerInput)).toEqual({
+      intent: "printer:CUC-2:0",
+      region: { ...labelPosition, latitudeDelta: 0.0005, longitudeDelta: 0.0005 },
+    });
+    expect(deriveCamera({ ...printerInput, navOpen: true }).intent).toBe("route:::Fastest");
   });
 
   test("keeps the focused floor when PlaceSheet is dismissed", () => {

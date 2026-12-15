@@ -1,4 +1,10 @@
-import type { Buildings, GeoCoordinate, GeoRooms, PreciseRoute } from "@cmumaps/common";
+import type {
+  Buildings,
+  GeoCoordinate,
+  GeoRooms,
+  PreciseRoute,
+  PrinterDetails,
+} from "@cmumaps/common";
 import type { CampusDataAdapter } from "../api/adapter";
 import { formatFloorCode, parseWaypointToken } from "./campusTarget";
 import {
@@ -69,6 +75,7 @@ export const resolveWaypointData = (
   buildings: Buildings | undefined,
   rooms: GeoRooms | undefined,
   userPosition: GeoCoordinate | null,
+  printer?: PrinterDetails | null,
 ): Waypoint => {
   const parsed = parseWaypointToken(token, buildings);
 
@@ -85,6 +92,15 @@ export const resolveWaypointData = (
       };
     case "coordinate":
       return { query: parsed.token, label: "Pinned place" };
+    case "printer":
+      if (printer?.id === parsed.id) {
+        return {
+          query: printer.waypoint,
+          label: printer.waypointLabel,
+          buildingCode: printer.buildingCode,
+        };
+      }
+      return { label: "Printer", error: printer === undefined ? undefined : "Printer unavailable" };
     case "building":
       return {
         query: parsed.buildingCode,
@@ -236,20 +252,34 @@ export const buildRoutePlan = (input: {
   };
 };
 
-const fetchRoomsForToken = async (
-  adapter: CampusDataAdapter,
+const fetchWaypoint = async (
+  adapter: RouteDataAdapter,
   token: string,
   buildings: Buildings,
-): Promise<GeoRooms | undefined> => {
+  userPosition: GeoCoordinate | null,
+): Promise<Waypoint> => {
   const parsed = parseWaypointToken(token, buildings);
-  if (parsed.kind !== "room" || parsed.buildingCode === "outside") {
-    return undefined;
+  const rooms =
+    parsed.kind === "room" && parsed.buildingCode !== "outside"
+      ? await adapter.getFloorplan(formatFloorCode(parsed))
+      : undefined;
+  let printer: PrinterDetails | null | undefined;
+  if (parsed.kind === "printer") {
+    try {
+      printer = (await adapter.getPrinter?.(parsed.id)) ?? null;
+    } catch {
+      printer = null;
+    }
   }
-  return adapter.getFloorplan(formatFloorCode(parsed));
+  return resolveWaypointData(token, buildings, rooms, userPosition, printer);
+};
+
+type RouteDataAdapter = CampusDataAdapter & {
+  getPrinter?: (id: string) => Promise<PrinterDetails | null>;
 };
 
 export const planRouteWithAdapter = async (
-  adapter: CampusDataAdapter,
+  adapter: RouteDataAdapter,
   options: {
     srcToken: string;
     dstToken: string;
@@ -259,12 +289,10 @@ export const planRouteWithAdapter = async (
   },
 ): Promise<{ start: Waypoint; end: Waypoint; plan: RoutePlan }> => {
   const buildings = await adapter.getBuildings();
-  const [startRooms, endRooms] = await Promise.all([
-    fetchRoomsForToken(adapter, options.srcToken, buildings),
-    fetchRoomsForToken(adapter, options.dstToken, buildings),
+  const [start, end] = await Promise.all([
+    fetchWaypoint(adapter, options.srcToken, buildings, options.userPosition),
+    fetchWaypoint(adapter, options.dstToken, buildings, options.userPosition),
   ]);
-  const start = resolveWaypointData(options.srcToken, buildings, startRooms, options.userPosition);
-  const end = resolveWaypointData(options.dstToken, buildings, endRooms, options.userPosition);
 
   let routes: Record<string, PreciseRoute> | undefined;
   let isError = false;

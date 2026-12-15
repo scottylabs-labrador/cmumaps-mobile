@@ -1,10 +1,11 @@
 import { describe, expect, test } from "vite-plus/test";
-import type { Buildings, GeoRooms, PreciseRoute } from "@cmumaps/common";
+import type { Buildings, GeoRooms, PreciseRoute, PrinterDetails } from "@cmumaps/common";
 import type { CampusDataAdapter } from "../api/adapter";
 import { formatTurnDistance } from "./distance";
 import {
   buildRoutePlan,
   planRouteWithAdapter,
+  resolveWaypointData,
   summarizeDistance,
   summarizeRoute,
 } from "./routePlan";
@@ -86,6 +87,71 @@ const createInMemoryAdapter = (
 });
 
 describe("routePlan", () => {
+  const printer: PrinterDetails = {
+    id: "CUC-2~Rangos, West",
+    displayText: "Rangos Printer",
+    buildingCode: "CUC",
+    floorLevel: "2",
+    roomName: "Rangos, West",
+    capabilities: {
+      blackAndWhite: true,
+      color: false,
+      letter: true,
+      tabloid: false,
+      duplex: false,
+      copyAndScan: false,
+    },
+    supportText: "",
+    labelPosition: { latitude: 40.4435, longitude: -79.9421 },
+    waypoint: "actual-server-room-id",
+    waypointLabel: "Rangos Printer",
+  };
+  const printerToken = `printer:${printer.id}`;
+
+  test("routes to and from a printer using its server waypoint and label", async () => {
+    const route = sampleRoute(300);
+    const adapter = {
+      ...createInMemoryAdapter({
+        [`GHC->${printer.waypoint}`]: { Fastest: route },
+        [`${printer.waypoint}->GHC`]: { Fastest: route },
+      }),
+      getPrinter: async (id: string) => (id === printer.id ? printer : null),
+    };
+    const options = { userPosition: null, selectedKind: "Fastest" } as const;
+    const to = await planRouteWithAdapter(adapter, {
+      ...options,
+      srcToken: "GHC",
+      dstToken: printerToken,
+    });
+    const from = await planRouteWithAdapter(adapter, {
+      ...options,
+      srcToken: printerToken,
+      dstToken: "GHC",
+    });
+    const endpoint = { query: printer.waypoint, label: printer.waypointLabel, buildingCode: "CUC" };
+    expect(to.end).toEqual(endpoint);
+    expect(from.start).toEqual(endpoint);
+    expect(to.plan.activeRoute).toBe(route);
+    expect(from.plan.activeRoute).toBe(route);
+  });
+
+  test("waits for the printer and never routes an unavailable printer to a guessed parent", async () => {
+    expect(resolveWaypointData(printerToken, undefined, undefined, null)).toEqual({
+      label: "Printer",
+    });
+    const adapter = createInMemoryAdapter({});
+    const { end, plan } = await planRouteWithAdapter(
+      {
+        ...adapter,
+        getPrinter: async () => null,
+        getRoutes: async () => ({ Fastest: sampleRoute(300) }),
+      },
+      { userPosition: null, selectedKind: "Fastest", srcToken: "GHC", dstToken: printerToken },
+    );
+    expect(end.query).toBeUndefined();
+    expect(plan).toMatchObject({ status: "unavailable", error: "Printer unavailable" });
+  });
+
   test("summarizes distance in feet below 1000 ft and miles at or above 1000 ft", () => {
     const short = summarizeRoute(sampleRoute(304.4952), Date.UTC(2026, 10, 26, 15, 0));
     expect(short?.distanceValue).toBe("999");

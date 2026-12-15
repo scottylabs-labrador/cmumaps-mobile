@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import type { PrinterCapability } from "@cmumaps/common";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import type { SearchDocument } from "@/api/adapter";
 
@@ -8,6 +9,8 @@ const mocks = vi.hoisted(() => ({
   fetchNextPage: vi.fn(),
 }));
 vi.mock("@/api/client", () => ({ useSearch: mocks.search, useNearbyRooms: mocks.nearby }));
+vi.mock("@/hooks/useSearchPosition", () => ({ useSearchPosition: () => null }));
+vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({ setQueryData: vi.fn() }) }));
 vi.mock("@/lib/campusTarget", () => ({
   nearbyRoomWaypointToken: vi.fn(),
   targetFromSearchDocument: vi.fn(),
@@ -16,6 +19,8 @@ vi.mock("@/lib/campusTarget", () => ({
 vi.mock("@/theme", () => ({ theme: {} }));
 vi.mock("lucide-react-native", () => ({
   Building: "Building",
+  Check: "Check",
+  Printer: "Printer",
   DoorClosed: "DoorClosed",
   Layers: "Layers",
   LocateFixed: "LocateFixed",
@@ -40,6 +45,8 @@ const document: SearchDocument = {
 };
 const otherDocument = { ...document, id: "B" };
 const pick = vi.fn();
+const tapTag = vi.fn();
+const toggleCapability = vi.fn();
 type Element = ReactElement<{
   children: (ReactElement<{ onPress: () => void }> | null)[];
 }>;
@@ -47,12 +54,19 @@ type List = ReactElement<{
   data?: SearchDocument[];
   onEndReached: () => void;
   ListFooterComponent?: Element;
-  ListHeaderComponent?: ReactElement<{ onPress: () => void }>;
+  ListHeaderComponent?: Element;
 }>;
 
-const render = (query = "building", showYourLocation = false) =>
+const render = (
+  query = "building",
+  showYourLocation = false,
+  printerFilters: PrinterCapability[] | null = null,
+) =>
   SearchResults({
     query,
+    printerFilters,
+    onPrinterTag: tapTag,
+    onToggleCapability: toggleCapability,
     showYourLocation,
     nearbyPosition: { latitude: 40, longitude: -79 },
     pickingWaypoint: showYourLocation,
@@ -105,17 +119,40 @@ test("a different query remounts the list at the top and uses its own results", 
   const first = render(" building ");
   mocks.search.mockReturnValue({ isLoading: true });
   const next = render("room");
-  expect(mocks.search.mock.calls).toEqual([["building"], ["room"]]);
-  expect(first.key).toBe("building");
-  expect(next.key).toBe("room");
+  expect(mocks.search.mock.calls).toEqual([
+    ["building", null, null],
+    ["room", null, null],
+  ]);
+  expect(first.key).not.toBe(next.key);
   expect(next.props.data).toBeUndefined();
 });
 
 test("blank waypoint search keeps nearby results and Your Location without paging", () => {
   const list = render(" ", true);
   expect(list.props.data).toEqual([otherDocument]);
-  list.props.ListHeaderComponent?.props.onPress();
+  list.props.ListHeaderComponent?.props.children[2]?.props.onPress();
   expect(pick).toHaveBeenCalledWith("user");
   list.props.onEndReached();
   expect(mocks.fetchNextPage).not.toHaveBeenCalled();
+});
+
+test("blank search exposes the Printer tag and browsing exposes capability checkboxes", () => {
+  const tag = render("").props.ListHeaderComponent?.props.children[0] as unknown as ReactElement<{
+    children: ReactElement<{ onPress: () => void }>;
+  }>;
+  tag.props.children.props.onPress();
+  expect(tapTag).toHaveBeenCalledOnce();
+
+  const initial = render("printer", false, []);
+  const filtered = render("printer", false, ["color"]);
+  expect(initial.key).not.toBe(filtered.key);
+  expect(mocks.search).toHaveBeenLastCalledWith("printer", null, ["color"]);
+  const filterList = filtered.props.ListHeaderComponent?.props
+    .children[1] as unknown as ReactElement<{
+    children: ReactElement<{ accessibilityState: { checked: boolean }; onPress: () => void }>[];
+  }>;
+  expect(filterList.props.children).toHaveLength(6);
+  const checked = filterList.props.children.find((child) => child.props.accessibilityState.checked);
+  checked?.props.onPress();
+  expect(toggleCapability).toHaveBeenCalledWith("color");
 });

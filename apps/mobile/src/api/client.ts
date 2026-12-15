@@ -1,4 +1,11 @@
-import type { Buildings, GeoCoordinate, GeoRooms, PreciseRoute } from "@cmumaps/common";
+import type {
+  Buildings,
+  GeoCoordinate,
+  GeoRooms,
+  PreciseRoute,
+  PrinterCapability,
+  PrinterDetails,
+} from "@cmumaps/common";
 import { useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
 import type { CampusDataAdapter, SearchDocument } from "@/api/adapter";
 import { authClient } from "@/auth/client";
@@ -46,9 +53,19 @@ interface SearchPage {
   nextOffset: number | null;
 }
 
-export const useSearch = (query: string, position: GeoCoordinate | null = null) =>
-  useInfiniteQuery({
-    queryKey: ["search", query, ...(position ? [position] : [])],
+export const useSearch = (
+  query: string,
+  position: GeoCoordinate | null = null,
+  printerFilters: readonly PrinterCapability[] | null = null,
+) => {
+  const capabilities = printerFilters?.slice().sort().join(",") ?? null;
+  return useInfiniteQuery({
+    queryKey: [
+      "search",
+      query,
+      ...(position ? [position] : []),
+      ...(capabilities !== null ? [{ capabilities }] : []),
+    ],
     initialPageParam: 0,
     queryFn: ({ signal, pageParam }) => {
       const params = new URLSearchParams({ query, offset: String(pageParam) });
@@ -56,12 +73,26 @@ export const useSearch = (query: string, position: GeoCoordinate | null = null) 
         params.set("lat", String(position.latitude));
         params.set("lon", String(position.longitude));
       }
+      if (capabilities !== null) {
+        params.set("scope", "printer");
+        if (capabilities) params.set("capabilities", capabilities);
+      }
       return apiGet<SearchPage>(`/search/page?${params}`, signal);
     },
     getNextPageParam: (page) => page.nextOffset ?? undefined,
     enabled: query.length > 0,
     // A new search starts at page one, even when returning to a previous query.
     gcTime: 0,
+  });
+};
+
+export const usePrinter = (id: string | null) =>
+  useQuery({
+    queryKey: ["printer", id],
+    queryFn: ({ signal }) =>
+      apiGet<PrinterDetails>(`/search/printer?${new URLSearchParams({ id: id ?? "" })}`, signal),
+    enabled: id !== null,
+    retry: false,
   });
 
 export const useNearbyRooms = (position: GeoCoordinate | null) =>

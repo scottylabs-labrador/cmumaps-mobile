@@ -1,5 +1,11 @@
-import type { GeoCoordinate } from "@cmumaps/common";
-import { Building, DoorClosed, Layers, LocateFixed } from "lucide-react-native";
+import {
+  type GeoCoordinate,
+  type PrinterCapability,
+  printerCapabilities,
+  printerCapabilityLabels,
+} from "@cmumaps/common";
+import { useQueryClient } from "@tanstack/react-query";
+import { Building, Check, DoorClosed, Layers, LocateFixed, Printer } from "lucide-react-native";
 import { Dimensions, FlatList, Pressable, Text, View } from "react-native";
 import { type SearchDocument, useNearbyRooms, useSearch } from "@/api/client";
 import { useSearchPosition } from "@/hooks/useSearchPosition";
@@ -20,6 +26,9 @@ const resultKey = ({ type, id, floor }: SearchDocument) =>
 interface Props {
   query: string;
   userPosition?: GeoCoordinate | null;
+  printerFilters: readonly PrinterCapability[] | null;
+  onPrinterTag: () => void;
+  onToggleCapability: (capability: PrinterCapability) => void;
   nearbyPosition?: GeoCoordinate | null;
   showYourLocation?: boolean;
   pickingWaypoint: boolean;
@@ -30,15 +39,19 @@ interface Props {
 export const SearchResults = ({
   query,
   userPosition = null,
+  printerFilters,
+  onPrinterTag,
+  onToggleCapability,
   nearbyPosition = null,
   showYourLocation = false,
   pickingWaypoint,
   onSelectTarget,
   onPickWaypoint,
 }: Props) => {
+  const queryClient = useQueryClient();
   const trimmed = query.trim();
   const position = useSearchPosition(trimmed, userPosition);
-  const results = useSearch(trimmed, position);
+  const results = useSearch(trimmed, position, printerFilters);
   const nearbyRooms = useNearbyRooms(nearbyPosition);
   const showingNearby = !trimmed && nearbyPosition !== null;
   const documents = trimmed
@@ -46,10 +59,6 @@ export const SearchResults = ({
     : showingNearby && nearbyRooms.isSuccess
       ? nearbyRooms.data
       : undefined;
-
-  if (!trimmed && !showYourLocation) {
-    return null;
-  }
 
   const loadNextPage = () => {
     if (trimmed && results.hasNextPage && !results.isFetching) {
@@ -64,7 +73,7 @@ export const SearchResults = ({
       style={{ maxHeight: MAX_DROPDOWN_HEIGHT }}
     >
       <FlatList
-        key={trimmed}
+        key={JSON.stringify([trimmed, printerFilters])}
         className="grow-0"
         keyboardShouldPersistTaps="handled"
         contentContainerClassName="py-[4px]"
@@ -75,19 +84,56 @@ export const SearchResults = ({
         }}
         onEndReachedThreshold={0.5}
         ListHeaderComponent={
-          showYourLocation ? (
-            <Pressable
-              className="flex-row items-center gap-[12px] border-b-hairline border-b-[#eeeeee] px-[16px] py-[13px]"
-              onPress={() => onPickWaypoint("user")}
-            >
-              <View className="h-[22px] w-[22px] items-center justify-center">
-                <LocateFixed strokeWidth={2} size={19} color={theme.brand} />
+          <>
+            {!trimmed ? (
+              <View className="flex-row px-[16px] py-[9px]">
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={onPrinterTag}
+                  className="flex-row items-center gap-[6px] rounded-full border border-line px-[12px] py-[7px]"
+                >
+                  <Printer size={16} color={theme.brandDark} />
+                  <Text className="font-inter-medium text-brandDark">Printer</Text>
+                </Pressable>
               </View>
-              <Text className="text-[15px] font-inter-semibold text-brand" numberOfLines={1}>
-                Your Location
-              </Text>
-            </Pressable>
-          ) : undefined
+            ) : null}
+            {printerFilters !== null ? (
+              <View className="flex-row flex-wrap gap-x-[14px] gap-y-[4px] border-b-hairline border-line px-[16px] py-[8px]">
+                {printerCapabilities.map((capability) => {
+                  const checked = printerFilters.includes(capability);
+                  return (
+                    <Pressable
+                      key={capability}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked }}
+                      onPress={() => onToggleCapability(capability)}
+                      className="min-h-[32px] flex-row items-center gap-[6px]"
+                    >
+                      <View className="h-[17px] w-[17px] items-center justify-center rounded-[3px] border border-line">
+                        {checked ? <Check size={14} color={theme.brandDark} /> : null}
+                      </View>
+                      <Text className="font-sans text-[13px] text-ink">
+                        {printerCapabilityLabels[capability]}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
+            {showYourLocation && printerFilters === null ? (
+              <Pressable
+                className="flex-row items-center gap-[12px] border-b-hairline border-b-[#eeeeee] px-[16px] py-[13px]"
+                onPress={() => onPickWaypoint("user")}
+              >
+                <View className="h-[22px] w-[22px] items-center justify-center">
+                  <LocateFixed strokeWidth={2} size={19} color={theme.brand} />
+                </View>
+                <Text className="text-[15px] font-inter-semibold text-brand" numberOfLines={1}>
+                  Your Location
+                </Text>
+              </Pressable>
+            ) : null}
+          </>
         }
         renderItem={({ item: result }) => (
           <Pressable
@@ -101,6 +147,9 @@ export const SearchResults = ({
               const target = targetFromSearchDocument(result);
               if (!target) {
                 return;
+              }
+              if (target.kind === "printer" && target.details) {
+                queryClient.setQueryData(["printer", target.id], target.details);
               }
               if (pickingWaypoint) {
                 const token = targetWaypointToken(target);
@@ -117,6 +166,8 @@ export const SearchResults = ({
                 <Building strokeWidth={1.8} size={18} color={theme.muted} />
               ) : result.type === "floor" ? (
                 <Layers strokeWidth={1.9} size={18} color={theme.muted} />
+              ) : result.type === "printer" ? (
+                <Printer strokeWidth={1.9} size={18} color={theme.muted} />
               ) : (
                 <DoorClosed strokeWidth={1.8} size={18} color={theme.muted} />
               )}

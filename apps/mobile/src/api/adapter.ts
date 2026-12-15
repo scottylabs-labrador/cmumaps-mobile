@@ -1,11 +1,12 @@
-import type { Buildings, GeoRooms, PreciseRoute } from "@cmumaps/common";
+import type { Buildings, GeoRooms, PreciseRoute, PrinterDetails } from "@cmumaps/common";
 
 export interface SearchDocument {
   id: string;
   nameWithSpace: string;
   fullNameWithSpace: string;
   labelPosition: { latitude: number; longitude: number } | null;
-  type: "room" | "building" | "floor";
+  type: "room" | "building" | "floor" | "printer";
+  printer?: PrinterDetails;
   roomType?: string;
   floor?: { buildingCode: string; level: string };
   alias: string;

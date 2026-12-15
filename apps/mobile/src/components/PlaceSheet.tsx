@@ -1,3 +1,4 @@
+import { printerCapabilities, printerCapabilityLabels } from "@cmumaps/common";
 import { ArrowRight, DoorClosed, Share } from "lucide-react-native";
 import { useState } from "react";
 import Animated, {
@@ -13,7 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomSheet } from "@/components/BottomSheet";
 import { sheetStates, snapHeights } from "@/lib/bottomSheetMotion";
 import { locationImage } from "@/lib/locationImage";
-import { type CampusTarget, targetBuildingCode } from "@/lib/campusTarget";
+import { type CampusTarget, targetBuildingCode, targetMappedRoom } from "@/lib/campusTarget";
 import type { SheetState } from "@/store";
 import { theme } from "@/theme";
 
@@ -22,6 +23,7 @@ interface Props {
   title: string;
   subtitle: string;
   roomType?: string;
+  printerUnavailable?: boolean;
   sheet: SheetState;
   top: number;
   closing?: boolean;
@@ -36,6 +38,7 @@ export const PlaceSheet = ({
   title,
   subtitle,
   roomType,
+  printerUnavailable = false,
   sheet,
   top,
   closing = false,
@@ -51,10 +54,9 @@ export const PlaceSheet = ({
   const index = sheetStates.indexOf(sheet);
   // Start at 0 so BottomSheet springs the card up on mount.
   const height = useSharedValue(0);
-  const photo = locationImage(
-    targetBuildingCode(target),
-    target.kind === "room" ? target.roomName : undefined,
-  );
+  const printer = target.kind === "printer" ? target.details : undefined;
+  const directionsDisabled = target.kind === "printer" && !printer;
+  const photo = locationImage(targetBuildingCode(target), targetMappedRoom(target)?.roomName);
   // UI-thread animation values and safe-area measurements remain runtime styles.
   const heroStyle = useAnimatedStyle(() => ({
     height: interpolate(
@@ -153,9 +155,37 @@ export const PlaceSheet = ({
             ) : null}
           </View>
 
+          {target.kind === "printer" ? (
+            <View className="mt-[6px] gap-[6px]">
+              <Text className="font-sans text-[15px] text-muted">
+                {printer
+                  ? subtitle
+                  : printerUnavailable
+                    ? "Printer details unavailable."
+                    : "Loading printer details…"}
+              </Text>
+              {printer && state !== "collapsed" ? (
+                <>
+                  <Text className="font-sans text-[15px] text-ink">
+                    {printerCapabilities
+                      .filter((key) => printer.capabilities[key])
+                      .map((key) => printerCapabilityLabels[key])
+                      .join(" · ") || "No capabilities listed"}
+                  </Text>
+                  {printer.supportText ? (
+                    <Text className="font-sans text-[15px] text-muted">{printer.supportText}</Text>
+                  ) : null}
+                </>
+              ) : null}
+            </View>
+          ) : null}
+
           <View className="mt-[14px] flex-row items-center justify-between">
             <Pressable
-              className="flex-row items-center gap-[8px] rounded-[100px] bg-green px-[16px] py-[10px]"
+              className={`flex-row items-center gap-[8px] rounded-[100px] bg-green px-[16px] py-[10px]${directionsDisabled ? " opacity-50" : ""}`}
+              accessibilityRole="button"
+              disabled={directionsDisabled}
+              accessibilityState={{ disabled: directionsDisabled }}
               onPress={onDirections}
             >
               <ArrowRight strokeWidth={2.2} size={18} color="#ffffff" />
@@ -189,7 +219,7 @@ export const PlaceSheet = ({
         {renderHandle()}
         <ScrollView bounces={false} scrollEnabled={sheet === "expanded"}>
           {content(sheet)}
-          {sheet === "expanded" ? (
+          {sheet === "expanded" && target.kind !== "printer" ? (
             <View className="min-h-[180px] items-center justify-center border-t border-line p-[28px]">
               <Text className="text-[16px] font-inter-italic text-muted">
                 More information coming after Winter Break 2026...

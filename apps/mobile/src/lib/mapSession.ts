@@ -353,6 +353,14 @@ export const deriveCamera = (input: {
     };
   }
 
+  if (target.kind === "printer") {
+    const position = target.details?.labelPosition;
+    return {
+      intent: `printer:${target.id}:${focusKey}`,
+      region: position ? { ...position, latitudeDelta: 0.0005, longitudeDelta: 0.0005 } : null,
+    };
+  }
+
   if (target.kind === "coordinate") {
     return {
       intent: `coord:${target.latitude},${target.longitude}:${focusKey}`,

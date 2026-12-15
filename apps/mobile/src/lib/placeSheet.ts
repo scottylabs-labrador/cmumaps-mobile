@@ -8,6 +8,8 @@ export const placeSheetKey = (target: CampusTarget): string => {
       return `building:${target.buildingCode}`;
     case "room":
       return `room:${target.buildingCode}:${target.roomName}`;
+    case "printer":
+      return `printer:${target.id}`;
     case "coordinate":
       return `coordinate:${target.latitude},${target.longitude}`;
     default:

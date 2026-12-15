@@ -1,4 +1,4 @@
-import { useBuildings, useFloorplan } from "@/api/client";
+import { useBuildings, useFloorplan, usePrinter } from "@/api/client";
 import { authClient } from "@/auth/client";
 import { formatFloorCode, parseWaypointToken } from "@/lib/campusTarget";
 import { resolveWaypointData, type Waypoint } from "@/lib/routePlan";
@@ -24,6 +24,13 @@ export const useWaypoint = (token: string): Waypoint => {
       ? formatFloorCode({ buildingCode: parsed.buildingCode, floor: parsed.floor })
       : null;
   const rooms = useFloorplan(floorCode);
+  const printer = usePrinter(parsed.kind === "printer" ? parsed.id : null);
 
-  return resolveWaypointData(token, buildings.data, rooms.data, userPosition);
+  return resolveWaypointData(
+    token,
+    buildings.data,
+    rooms.data,
+    userPosition,
+    printer.data ?? (printer.isError || printer.isSuccess ? null : undefined),
+  );
 };

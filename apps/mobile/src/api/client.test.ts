@@ -54,6 +54,20 @@ test("typed search sends the same position on every offset page", async () => {
   }
 });
 
+test("Printer browsing sends structured filters and starts a new query when they change", async () => {
+  mocks.fetch.mockImplementation(async () => new Response('{"items":[],"nextOffset":null}'));
+  useSearch("printer", null, []);
+  useSearch("printer", null, ["duplex", "color"]);
+  const [all, filtered] = mocks.useInfiniteQuery.mock.calls.map(([options]) => options);
+  expect(all.queryKey).not.toEqual(filtered.queryKey);
+  expect(filtered.initialPageParam).toBe(0);
+  await all.queryFn({ pageParam: 0 });
+  expect(mocks.fetch.mock.lastCall?.[0]).toContain("&scope=printer");
+  expect(mocks.fetch.mock.lastCall?.[0]).not.toContain("capabilities");
+  await filtered.queryFn({ pageParam: 0 });
+  expect(mocks.fetch.mock.lastCall?.[0]).toContain("&scope=printer&capabilities=color%2Cduplex");
+});
+
 afterEach(() => vi.unstubAllGlobals());
 
 describe("authenticated campus API adapter", () => {

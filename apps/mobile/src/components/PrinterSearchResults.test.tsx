@@ -114,10 +114,10 @@ test("Printer filters stay outside the remounting results list", () => {
       ? (filtersElement.type as (props: object) => ReactElement)(filtersElement.props as object)
       : filtersElement
   ) as ReactElement<{
-    children: ReactElement<{ accessibilityState: { selected: boolean }; onPress: () => void }>[];
+    children: ReactElement<{ selected: boolean; onPress: () => void }>[];
   }>;
   expect(filters.props.children).toHaveLength(5);
-  const selected = filters.props.children.find((child) => child.props.accessibilityState.selected);
+  const selected = filters.props.children.find((child) => child.props.selected);
   selected?.props.onPress();
   expect(toggleCapability).toHaveBeenCalledWith("color");
 });

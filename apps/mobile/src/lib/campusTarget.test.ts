@@ -103,9 +103,7 @@ describe("campusTarget", () => {
     expect(targetFocusedFloor(target, buildings)).toEqual({ buildingCode: "CUC", floor: "2" });
     expect(targetMappedRoom(target)).toEqual({ buildingCode: "CUC", roomName: "Rangos, West" });
     expect(targetTitle(target, buildings, rooms)).toBe("Rangos Printer");
-    expect(targetSubtitle(target, buildings, rooms)).toBe(
-      "Cohon University Center · CUC Rangos, West",
-    );
+    expect(targetSubtitle(target, buildings, rooms)).toBe("Cohon University Center");
     expect(token).toBe("printer:CUC-2~Rangos, West");
     expect(parseCampusTarget(path, undefined)).toEqual({ kind: "printer", id: printer.id });
     expect(

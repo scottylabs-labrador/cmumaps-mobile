@@ -1,8 +1,4 @@
-import {
-  printerCapabilities,
-  printerCapabilityLabels,
-  type PrinterSupportPart,
-} from "@cmumaps/common";
+import { type PrinterSupportPart } from "@cmumaps/common";
 import { ArrowRight, DoorClosed, Share } from "lucide-react-native";
 import { useState } from "react";
 import Animated, {
@@ -24,6 +20,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BottomSheet } from "@/components/BottomSheet";
+import { PrinterCapabilityTags } from "@/components/PrinterCapabilityChip";
 import { sheetStates, snapHeights } from "@/lib/bottomSheetMotion";
 import { locationImage } from "@/lib/locationImage";
 import { type CampusTarget, targetBuildingCode, targetMappedRoom } from "@/lib/campusTarget";
@@ -198,17 +195,10 @@ export const PlaceSheet = ({
                     : "Loading printer details…"}
               </Text>
               {printer && state !== "collapsed" ? (
-                <>
-                  <Text className="font-sans text-[15px] text-ink">
-                    {printerCapabilities
-                      .filter((key) => printer.capabilities[key])
-                      .map((key) => printerCapabilityLabels[key])
-                      .join(" · ") || "No capabilities listed"}
-                  </Text>
-                  {printer.support.length > 0 ? (
-                    <PrinterSupportText parts={printer.support} />
-                  ) : null}
-                </>
+                <PrinterCapabilityTags capabilities={printer.capabilities} />
+              ) : null}
+              {printer && printer.support.length > 0 ? (
+                <PrinterSupportText parts={printer.support} />
               ) : null}
             </View>
           ) : null}

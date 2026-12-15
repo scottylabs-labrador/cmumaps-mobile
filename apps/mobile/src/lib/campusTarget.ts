@@ -395,9 +395,7 @@ export const targetSubtitle = (
   const code = targetBuildingCode(target);
   const building = code ? buildings?.[code] : undefined;
   if (target.kind === "printer" && target.details) {
-    const { buildingCode, floorLevel, roomName } = target.details;
-    const parent = roomName ? `${buildingCode} ${roomName}` : `Floor ${floorLevel}`;
-    return `${building?.name ?? buildingCode} · ${parent}`;
+    return building?.name ?? target.details.buildingCode;
   }
   if (target.kind === "room") {
     return rooms?.[target.roomName]?.alias

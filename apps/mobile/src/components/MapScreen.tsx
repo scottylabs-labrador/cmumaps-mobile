@@ -1,6 +1,6 @@
 import type { GeoCoordinate, PrinterCapability } from "@cmumaps/common";
 import { router, useGlobalSearchParams, usePathname, useRootNavigationState } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { BackHandler, Dimensions, Keyboard, Pressable, Share, View } from "react-native";
 import type { Region } from "react-native-maps";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -215,10 +215,15 @@ export const MapScreen = () => {
       setPreserveFloorViewport(preserveViewport);
       router.replace(targetHref(path, nextSrc || undefined, nextDst || undefined));
       setSearchOpen(false);
-      setSearchQuery("");
       setPrinterFilters(null);
+      const nextTarget = parseCampusTarget(path, buildings.data);
+      const title =
+        nextTarget.kind !== "home" && nextTarget.kind !== "pending"
+          ? targetTitle(nextTarget, buildings.data, rooms.data)
+          : "";
+      setSearchQuery(title);
     },
-    [dst, setSearchOpen, setSearchQuery, src],
+    [buildings.data, dst, rooms.data, setSearchOpen, setSearchQuery, src],
   );
 
   const selectBuilding = (code: string) => {
@@ -267,6 +272,16 @@ export const MapScreen = () => {
     target.kind !== "home" && target.kind !== "pending"
       ? targetTitle(target, buildings.data, rooms.data)
       : "";
+  // Keep the bar query aligned with the selected place whenever the target
+  // changes (search hit, map tap, dial, pin, deep link, printer details).
+  // Read editing state from a ref so closing search does not sync the stale
+  // title before the route updates.
+  const searchEditingRef = useRef(false);
+  searchEditingRef.current = searchOpen || searchFocused || navEdit !== null;
+  useEffect(() => {
+    if (searchEditingRef.current) return;
+    setSearchQuery(selectedTargetTitle);
+  }, [selectedTargetTitle, setSearchQuery]);
   const showSearchResults = searchOpen;
   const startPrinterSearch = () => {
     setSearchQuery("printer");
@@ -290,13 +305,13 @@ export const MapScreen = () => {
   });
 
   const clearSearch = useCallback(() => {
-    setSearchQuery("");
     setPrinterFilters(null);
     setSearchOpen(false);
     setSearchFocused(false);
     setNavEdit(null);
+    setSearchQuery(selectedTargetTitle);
     Keyboard.dismiss();
-  }, [setSearchOpen, setSearchQuery]);
+  }, [selectedTargetTitle, setSearchOpen, setSearchQuery]);
 
   const onPickSearchWaypoint = (value: string) => {
     if (navEdit === "src") {
@@ -309,9 +324,14 @@ export const MapScreen = () => {
     clearSearch();
   };
   const onSelectSearchTarget = (nextTarget: CampusTarget) => {
-    clearSearch();
     setFocusKey((key) => key + 1);
     open(targetPath(nextTarget));
+    // Prefer the selected document's title (aliases / printer labels) over the
+    // path-derived title open() just wrote.
+    setSearchQuery(targetTitle(nextTarget, buildings.data, rooms.data));
+    setSearchFocused(false);
+    setNavEdit(null);
+    Keyboard.dismiss();
   };
   const togglePrinterCapability = (capability: PrinterCapability) => {
     setPrinterFilters((current) =>
@@ -524,7 +544,12 @@ export const MapScreen = () => {
             setSearchOpen(true);
           }}
           onClearBar={() => {
-            if (searchFocused || searchQuery.length > 0) {
+            // Query holds the selected title after pick, so length alone cannot
+            // mean "editing search". Clear selection when idle with a target.
+            if (!searchFocused && selectedTargetTitle) {
+              setMapFloor(null);
+              open("/", src, dst, true);
+            } else if (searchFocused || searchQuery.length > 0) {
               clearSearch();
             } else {
               setMapFloor(null);

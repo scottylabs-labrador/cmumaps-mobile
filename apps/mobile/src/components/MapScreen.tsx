@@ -25,10 +25,10 @@ import { requestUserLocation, useUserLocation } from "@/hooks/useUserLocation";
 import { useSignedInUser } from "@/hooks/useWaypoint";
 import {
   type FloorRef,
-  type CampusTarget,
   focusedRouteParams,
   formatFloorCode,
   parseCampusTarget,
+  preservePrinterWaypointParams,
   printerTargetFromRouteParams,
   targetBuildingCode,
   targetFocusedFloor,
@@ -60,8 +60,8 @@ const one = (value: string | string[] | undefined) => (Array.isArray(value) ? va
 export const MapScreen = () => {
   const insets = useSafeAreaInsets();
   const decodedPathname = usePathname();
-  const navigationState = useRootNavigationState();
-  const params = useGlobalSearchParams<{ src?: string; dst?: string; floor?: string }>();
+  const rawParams = focusedRouteParams(useRootNavigationState());
+  const params = preservePrinterWaypointParams(useGlobalSearchParams(), rawParams);
   const src = one(params.src) ?? "";
   const dst = one(params.dst) ?? "";
   const floorParam = one(params.floor) ?? "";
@@ -111,18 +111,14 @@ export const MapScreen = () => {
 
   const buildings = useBuildings();
   const parsedTarget =
-    printerTargetFromRouteParams(focusedRouteParams(navigationState)?.path) ??
+    printerTargetFromRouteParams(rawParams?.path) ??
     parseCampusTarget(decodedPathname, buildings.data, floorParam, { decodedPath: true });
   const pathname = parsedTarget.kind === "printer" ? targetPath(parsedTarget) : decodedPathname;
   const printer = usePrinter(parsedTarget.kind === "printer" ? parsedTarget.id : null);
-  const target: CampusTarget =
-    parsedTarget.kind !== "printer"
-      ? parsedTarget
-      : printer.data
-        ? { ...parsedTarget, details: printer.data }
-        : printer.isError
-          ? { kind: "unknown" }
-          : { kind: "pending" };
+  const target =
+    parsedTarget.kind === "printer" && printer.data
+      ? { ...parsedTarget, details: printer.data }
+      : parsedTarget;
   const mappedRoom = targetMappedRoom(target);
   const sheetKey = placeSheetKey(target);
   const floor = targetFocusedFloor(target, buildings.data);
@@ -628,6 +624,7 @@ export const MapScreen = () => {
           <PlaceSheet
             key={sheetKey}
             target={target}
+            printerUnavailable={printer.isError}
             title={targetTitle(target, buildings.data, rooms.data)}
             subtitle={targetSubtitle(target, buildings.data, rooms.data)}
             roomType={target.kind === "room" ? rooms.data?.[target.roomName]?.type : undefined}

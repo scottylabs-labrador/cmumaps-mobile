@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { router, useGlobalSearchParams, usePathname } from "expo-router";
+import { router, useGlobalSearchParams, usePathname, useRootNavigationState } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { authClient } from "@/auth/client";
@@ -7,6 +7,12 @@ import { subscribeSession } from "@/auth/sessionEvents";
 import { sessionScreen, signInReturnPath } from "@/auth/sessionPolicy";
 import { MapScreen } from "@/components/MapScreen";
 import { WelcomeScreen } from "@/components/WelcomeScreen";
+import {
+  focusedRouteParams,
+  preservePrinterWaypointParams,
+  printerTargetFromRouteParams,
+  targetPath,
+} from "@/lib/campusTarget";
 import { useMapStore } from "@/store";
 import { theme } from "@/theme";
 
@@ -14,12 +20,17 @@ export const SessionGate = () => {
   const session = authClient.useSession();
   const queryClient = useQueryClient();
   const pathname = usePathname();
-  const params = useGlobalSearchParams();
+  const rawParams = focusedRouteParams(useRootNavigationState());
+  const params = preservePrinterWaypointParams(useGlobalSearchParams(), rawParams);
+  const printerTarget = printerTargetFromRouteParams(rawParams?.path);
   const previouslyAuthenticated = useRef(false);
   const sessionGeneration = useRef(0);
   const [clearing, setClearing] = useState(false);
   const [forcedSignedOut, setForcedSignedOut] = useState(false);
-  const returnPath = signInReturnPath(pathname, params);
+  const returnPath = signInReturnPath(
+    printerTarget?.kind === "printer" ? targetPath(printerTarget) : pathname,
+    params,
+  );
   const clearPrivateState = useCallback(async () => {
     sessionGeneration.current++;
     setClearing(true);

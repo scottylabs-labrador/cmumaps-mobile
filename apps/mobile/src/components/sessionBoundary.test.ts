@@ -36,6 +36,8 @@ const harness = vi.hoisted(() => ({
   clear: vi.fn(),
   resetSession: vi.fn(),
   replace: vi.fn(),
+  pathname: "/GHC/3",
+  routeParams: undefined as Record<string, unknown> | undefined,
   subscriber: undefined as ((event: "signed-out" | "unauthorized") => void) | undefined,
 }));
 
@@ -80,8 +82,9 @@ vi.mock("@tanstack/react-query", () => ({
 }));
 vi.mock("expo-router", () => ({
   router: { replace: harness.replace },
-  usePathname: () => "/GHC/3",
+  usePathname: () => harness.pathname,
   useGlobalSearchParams: () => ({ path: ["GHC", "3"], dst: "GHC:3000" }),
+  useRootNavigationState: () => ({ routes: [{ params: harness.routeParams }] }),
 }));
 vi.mock("@/auth/client", () => ({
   signIn: harness.signIn,
@@ -97,6 +100,7 @@ vi.mock("@/auth/sessionEvents", () => ({
 vi.mock("@/auth/sessionPolicy", async () => import("../auth/sessionPolicy"));
 vi.mock("@/components/MapScreen", () => ({ MapScreen: () => null }));
 vi.mock("@/components/WelcomeScreen", async () => import("./WelcomeScreen"));
+vi.mock("@/lib/campusTarget", async () => import("../lib/campusTarget"));
 vi.mock("@/store", () => ({
   useMapStore: { getState: () => ({ resetSession: harness.resetSession }) },
 }));
@@ -116,6 +120,7 @@ type Element = {
     onPress?: () => void;
     onChangeText?: (value: string) => void;
     onAuthenticated?: () => Promise<void>;
+    returnPath?: string;
   };
 };
 
@@ -163,6 +168,8 @@ beforeEach(() => {
   harness.cursor = 0;
   harness.effects = [];
   harness.subscriber = undefined;
+  harness.pathname = "/GHC/3";
+  harness.routeParams = undefined;
   harness.query.data = undefined;
   harness.query.isError = false;
   harness.session.data = null;
@@ -171,6 +178,17 @@ beforeEach(() => {
   harness.signIn.mockResolvedValue({ error: null });
   harness.signInWithPassword.mockResolvedValue({ error: null });
   harness.getSession.mockResolvedValue({ data: { user: {} }, error: null });
+});
+
+test("sign-in preserves encoded Printer paths and waypoints", () => {
+  harness.pathname = "/GHC-3~A/B/printer";
+  harness.routeParams = {
+    path: ["GHC-3~A%2FB", "printer"],
+    dst: "printer:GHC-3~A%2FB",
+  };
+  expect(renderGate().tree.props.returnPath).toBe(
+    "/GHC-3~A%252FB/printer?dst=printer%3AGHC-3%7EA%252FB",
+  );
 });
 
 describe("WelcomeScreen capability and review form", () => {

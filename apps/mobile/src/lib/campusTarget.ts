@@ -72,6 +72,20 @@ export const focusedRouteParams = (state: CampusNavigationState | undefined) => 
   return route?.params as Record<string, unknown> | undefined;
 };
 
+export const preservePrinterWaypointParams = (
+  params: Record<string, string | string[] | undefined>,
+  raw: Record<string, unknown> | undefined,
+) => {
+  const resolved = { ...params };
+  for (const key of ["src", "dst"] as const) {
+    const value = raw?.[key];
+    if (typeof value === "string" && value.startsWith(PRINTER_WAYPOINT_PREFIX)) {
+      resolved[key] = value;
+    }
+  }
+  return resolved;
+};
+
 export const printerTargetFromRouteParams = (path: unknown): CampusTarget | null => {
   if (!Array.isArray(path) || path.length !== 2 || path[1] !== "printer") return null;
   const id = path[0];

@@ -6,7 +6,7 @@ import {
 } from "@cmumaps/common";
 import { useQueryClient } from "@tanstack/react-query";
 import { Building, Check, DoorClosed, Layers, LocateFixed, Printer } from "lucide-react-native";
-import { Dimensions, FlatList, Pressable, Text, View } from "react-native";
+import { FlatList, Pressable, Text, View } from "react-native";
 import { type SearchDocument, useNearbyRooms, useSearch } from "@/api/client";
 import { useSearchPosition } from "@/hooks/useSearchPosition";
 
@@ -17,8 +17,6 @@ import {
   targetWaypointToken,
 } from "@/lib/campusTarget";
 import { theme } from "@/theme";
-
-const MAX_DROPDOWN_HEIGHT = Math.round(Dimensions.get("window").height * 0.5);
 
 const resultKey = ({ type, id, floor }: SearchDocument) =>
   JSON.stringify([type, floor?.buildingCode, floor?.level, id]);
@@ -67,16 +65,13 @@ export const SearchResults = ({
   };
 
   return (
-    // The dropdown cap depends on the runtime window height.
-    <View
-      className="overflow-hidden rounded-[14px] bg-paper shadow-[0_4px_10px_#000000] [-rn-elevation:6] [-rn-shadow-opacity:0.14]"
-      style={{ maxHeight: MAX_DROPDOWN_HEIGHT }}
-    >
+    <View className="flex-1 overflow-hidden rounded-[14px] bg-paper shadow-[0_4px_10px_#000000] [-rn-elevation:6] [-rn-shadow-opacity:0.14]">
       <FlatList
         key={JSON.stringify([trimmed, printerFilters])}
-        className="grow-0"
+        className="flex-1"
+        keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
-        contentContainerClassName="py-[4px]"
+        contentContainerClassName="grow py-[4px]"
         data={documents}
         keyExtractor={resultKey}
         onEndReached={() => {

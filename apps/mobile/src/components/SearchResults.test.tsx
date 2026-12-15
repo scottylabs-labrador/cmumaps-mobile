@@ -26,7 +26,6 @@ vi.mock("lucide-react-native", () => ({
   LocateFixed: "LocateFixed",
 }));
 vi.mock("react-native", () => ({
-  Dimensions: { get: () => ({ height: 800 }) },
   FlatList: "FlatList",
   Pressable: "Pressable",
   Text: "Text",
@@ -51,6 +50,8 @@ type Element = ReactElement<{
 }>;
 type List = ReactElement<{
   data?: SearchDocument[];
+  keyboardDismissMode: string;
+  keyboardShouldPersistTaps: string;
   onEndReached: () => void;
   ListFooterComponent?: Element;
   ListHeaderComponent?: Element;
@@ -82,6 +83,12 @@ beforeEach(() => {
   vi.resetAllMocks();
   mocks.search.mockReturnValue(results);
   mocks.nearby.mockReturnValue({ isSuccess: true, data: [otherDocument] });
+});
+
+test("dragging the results dismisses the keyboard without swallowing result taps", () => {
+  const { keyboardDismissMode, keyboardShouldPersistTaps } = render().props;
+  expect(keyboardDismissMode).toBe("on-drag");
+  expect(keyboardShouldPersistTaps).toBe("handled");
 });
 
 test("loads at the end, appends the next page, and stops when exhausted", () => {

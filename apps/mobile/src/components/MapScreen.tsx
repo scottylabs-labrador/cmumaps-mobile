@@ -674,10 +674,12 @@ export const MapScreen = () => {
           {showSearchResults ? (
             <Pressable className="absolute inset-0" onPress={clearSearch} />
           ) : null}
-          {/* Runtime safe-area inset and navigation state determine dropdown placement. */}
           <View
             className="absolute left-[16px] right-[16px] gap-[8px]"
-            style={{ top: navOpen ? searchTop + 158 : searchTop + 56 }}
+            style={{
+              top: navOpen ? searchTop + 158 : searchTop + 56,
+              bottom: showSearchResults ? 8 : undefined,
+            }}
             pointerEvents="box-none"
           >
             <View className="absolute left-0 right-0 top-0" pointerEvents="box-none">

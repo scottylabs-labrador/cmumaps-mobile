@@ -214,15 +214,8 @@ export const MapScreen = () => {
       router.replace(targetHref(path, nextSrc || undefined, nextDst || undefined));
       setSearchOpen(false);
       setPrinterFilters(null);
-      // Path parse has no printer details; reuse the cached fetch when the id matches.
-      const nextTarget = withPrinterDetails(parseCampusTarget(path, buildings.data), printer.data);
-      const title =
-        nextTarget.kind !== "home" && nextTarget.kind !== "pending"
-          ? targetTitle(nextTarget, buildings.data, rooms.data)
-          : "";
-      setSearchQuery(title);
     },
-    [buildings.data, dst, printer.data, rooms.data, setSearchOpen, setSearchQuery, src],
+    [dst, setSearchOpen, src],
   );
 
   const selectBuilding = (code: string) => {
@@ -271,10 +264,11 @@ export const MapScreen = () => {
     target.kind !== "home" && target.kind !== "pending"
       ? targetTitle(target, buildings.data, rooms.data)
       : "";
-  // Keep the bar query aligned with the selected place whenever the target
-  // changes (search hit, map tap, dial, pin, deep link, printer details).
-  // Read editing state from a ref so closing search does not sync the stale
-  // title before the route updates.
+  // Sole idle owner of searchQuery: sync the bar to the selected place title
+  // whenever the target changes (search hit, map tap, dial, pin, deep link,
+  // printer details). Live typing / clear / Printer Scope write separately.
+  // Skip while editing so closing search does not sync a stale title before
+  // the route updates.
   const searchEditingRef = useRef(false);
   searchEditingRef.current = searchOpen || searchFocused || navEdit !== null;
   useEffect(() => {
@@ -307,6 +301,8 @@ export const MapScreen = () => {
     setSearchOpen(false);
     setSearchFocused(false);
     setNavEdit(null);
+    // Leaving edit does not change selectedTargetTitle, so the idle effect
+    // would not run; snap the draft query back to the place title.
     setSearchQuery(selectedTargetTitle);
     Keyboard.dismiss();
   }, [selectedTargetTitle, setSearchOpen, setSearchQuery]);
@@ -333,9 +329,6 @@ export const MapScreen = () => {
   const onSelectSearchTarget = (nextTarget: CampusTarget) => {
     setFocusKey((key) => key + 1);
     open(targetPath(nextTarget));
-    // Prefer the selected document's title (aliases / printer labels) over the
-    // path-derived title open() just wrote.
-    setSearchQuery(targetTitle(nextTarget, buildings.data, rooms.data));
     setSearchFocused(false);
     setNavEdit(null);
     Keyboard.dismiss();

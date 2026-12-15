@@ -675,7 +675,7 @@ export const MapScreen = () => {
             <Pressable className="absolute inset-0" onPress={clearSearch} />
           ) : null}
           <View
-            className="absolute left-[16px] right-[16px] gap-[8px]"
+            className="absolute left-[16px] right-[16px] flex-col gap-[8px]"
             style={{
               top: navOpen ? searchTop + 158 : searchTop + 56,
               bottom: showSearchResults ? 8 : undefined,

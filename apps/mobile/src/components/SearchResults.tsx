@@ -5,7 +5,19 @@ import {
   printerCapabilityLabels,
 } from "@cmumaps/common";
 import { useQueryClient } from "@tanstack/react-query";
-import { Building, DoorClosed, Layers, LocateFixed, Printer } from "lucide-react-native";
+import {
+  Building,
+  Copy,
+  DoorClosed,
+  Expand,
+  Layers,
+  LocateFixed,
+  PaintBucket,
+  Printer,
+  ScanText,
+  SquareKanban,
+  type LucideIcon,
+} from "lucide-react-native";
 import { FlatList, Pressable, ScrollView, Text, View } from "react-native";
 import { useDebounce } from "use-debounce";
 import { type SearchDocument, useNearbyRooms, useSearch } from "@/api/client";
@@ -20,13 +32,25 @@ import { theme } from "@/theme";
 
 /** Delay before a typed search query hits the network. */
 const SEARCH_DEBOUNCE_MS = 300;
+const capabilityInk = {
+  selected: "#0a6b94",
+  idle: theme.ink,
+} as const;
+
+const capabilityIcons = {
+  blackAndWhite: SquareKanban,
+  color: PaintBucket,
+  tabloid: Expand,
+  copyAndScan: ScanText,
+  duplex: Copy,
+} as const satisfies Record<PrinterCapability, LucideIcon>;
 
 const resultKey = ({ type, id, floor }: SearchDocument) =>
   JSON.stringify([type, floor?.buildingCode, floor?.level, id]);
 const capabilityChipClass = (selected: boolean) =>
   selected
-    ? "h-[32px] flex-row items-center rounded-[4px] bg-[#e7f5fa] px-[10px]"
-    : "h-[32px] flex-row items-center rounded-[4px] border border-line bg-paper px-[10px]";
+    ? "h-[32px] flex-row items-center gap-[6px] rounded-[4px] bg-[#e7f5fa] px-[10px]"
+    : "h-[32px] flex-row items-center gap-[6px] rounded-[4px] border border-line bg-paper px-[10px]";
 
 const capabilityChipLabelClass = (selected: boolean) =>
   selected
@@ -73,8 +97,11 @@ export const SearchResults = ({
 
   if (!trimmed && !showYourLocation) return null;
 
+  const browsingPrinters = printerFilters !== null;
   const hasRows = (documents?.length ?? 0) > 0;
-  const expand = hasRows || (!trimmed && (showYourLocation || showingNearby));
+  const showListChrome =
+    hasRows || browsingPrinters || (!trimmed && (showYourLocation || showingNearby));
+  const statusClassName = showListChrome ? "px-[16px] py-[14px]" : "px-[16px] py-[18px]";
 
   const loadNextPage = () => {
     if (debouncedQuery && results.hasNextPage && !results.isFetching) {
@@ -83,19 +110,45 @@ export const SearchResults = ({
   };
 
   return (
-    <View
-      className={
-        expand
-          ? "flex-1 overflow-hidden rounded-[14px] bg-paper shadow-[0_4px_10px_#000000] [-rn-elevation:6] [-rn-shadow-opacity:0.14]"
-          : "overflow-hidden rounded-[14px] bg-paper shadow-[0_4px_10px_#000000] [-rn-elevation:6] [-rn-shadow-opacity:0.14]"
-      }
-    >
+    <View className="max-h-full overflow-hidden rounded-[14px] bg-paper shadow-[0_4px_10px_#000000] [-rn-elevation:6] [-rn-shadow-opacity:0.14]">
+      {browsingPrinters ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          className="shrink-0 border-b-hairline border-line"
+          contentContainerClassName="flex-row gap-[8px] px-[16px] py-[8px]"
+        >
+          {printerCapabilities.map((capability) => {
+            const selected = printerFilters.includes(capability);
+            const Icon = capabilityIcons[capability];
+            return (
+              <Pressable
+                key={capability}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                onPress={() => onToggleCapability(capability)}
+                className={capabilityChipClass(selected)}
+              >
+                <Icon
+                  size={20}
+                  strokeWidth={1.9}
+                  color={selected ? capabilityInk.selected : capabilityInk.idle}
+                />
+                <Text className={capabilityChipLabelClass(selected)}>
+                  {printerCapabilityLabels[capability]}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      ) : null}
       <FlatList
-        key={JSON.stringify([debouncedQuery, printerFilters])}
-        className={expand ? "flex-1" : undefined}
+        key={debouncedQuery}
+        className="grow-0"
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
-        contentContainerClassName={expand ? "grow py-[4px]" : undefined}
+        contentContainerClassName={showListChrome ? "py-[4px]" : undefined}
         data={documents}
         keyExtractor={resultKey}
         onEndReached={() => {
@@ -103,50 +156,31 @@ export const SearchResults = ({
         }}
         onEndReachedThreshold={0.5}
         ListHeaderComponent={
-          <>
-            {printerFilters !== null ? (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                className="border-b-hairline border-line"
-                contentContainerClassName="flex-row gap-[8px] px-[16px] py-[8px]"
-              >
-                {printerCapabilities.map((capability) => {
-                  const selected = printerFilters.includes(capability);
-                  return (
-                    <Pressable
-                      key={capability}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected }}
-                      onPress={() => onToggleCapability(capability)}
-                      className={capabilityChipClass(selected)}
-                    >
-                      <Text className={capabilityChipLabelClass(selected)}>
-                        {printerCapabilityLabels[capability]}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-            ) : null}
-            {showYourLocation && printerFilters === null ? (
-              <Pressable
-                className="flex-row items-center gap-[12px] border-b-hairline border-b-[#eeeeee] px-[16px] py-[13px]"
-                onPress={() => onPickWaypoint("user")}
-              >
-                <View className="h-[22px] w-[22px] items-center justify-center">
-                  <LocateFixed strokeWidth={2} size={19} color={theme.brand} />
-                </View>
-                <Text className="text-[15px] font-inter-semibold text-brand" numberOfLines={1}>
-                  Your Location
-                </Text>
-              </Pressable>
-            ) : null}
-          </>
+          showYourLocation && !browsingPrinters ? (
+            <Pressable
+              className={
+                hasRows
+                  ? "flex-row items-center gap-[12px] border-b-hairline border-b-[#eeeeee] px-[16px] py-[13px]"
+                  : "flex-row items-center gap-[12px] px-[16px] py-[13px]"
+              }
+              onPress={() => onPickWaypoint("user")}
+            >
+              <View className="h-[22px] w-[22px] items-center justify-center">
+                <LocateFixed strokeWidth={2} size={19} color={theme.brand} />
+              </View>
+              <Text className="text-[15px] font-inter-semibold text-brand" numberOfLines={1}>
+                Your Location
+              </Text>
+            </Pressable>
+          ) : undefined
         }
-        renderItem={({ item: result }) => (
+        renderItem={({ item: result, index }) => (
           <Pressable
-            className="flex-row items-center gap-[12px] border-b-hairline border-b-[#eeeeee] px-[16px] py-[13px]"
+            className={
+              index === (documents?.length ?? 0) - 1
+                ? "flex-row items-center gap-[12px] px-[16px] py-[13px]"
+                : "flex-row items-center gap-[12px] border-b-hairline border-b-[#eeeeee] px-[16px] py-[13px]"
+            }
             onPress={() => {
               if (showingNearby) {
                 const token = nearbyRoomWaypointToken(result);
@@ -206,7 +240,7 @@ export const SearchResults = ({
           trimmed ? (
             <>
               {pendingSearch || results.isLoading ? (
-                <View className={expand ? "px-[16px] py-[14px]" : "px-[16px] py-[18px]"}>
+                <View className={statusClassName}>
                   <Text
                     accessibilityLiveRegion="polite"
                     className="font-sans text-[12px] text-muted"
@@ -216,12 +250,12 @@ export const SearchResults = ({
                 </View>
               ) : null}
               {!pendingSearch && results.isError && !results.data ? (
-                <View className={expand ? "px-[16px] py-[14px]" : "px-[16px] py-[18px]"}>
+                <View className={statusClassName}>
                   <Text className="font-sans text-[12px] text-muted">Search is unavailable.</Text>
                 </View>
               ) : null}
               {!pendingSearch && results.isSuccess && documents?.length === 0 ? (
-                <View className={expand ? "px-[16px] py-[14px]" : "px-[16px] py-[18px]"}>
+                <View className={statusClassName}>
                   <Text className="font-sans text-[12px] text-muted">
                     No places match that search.
                   </Text>

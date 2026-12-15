@@ -22,10 +22,15 @@ vi.mock("@/lib/campusTarget", () => ({
 vi.mock("@/theme", () => ({ theme: {} }));
 vi.mock("lucide-react-native", () => ({
   Building: "Building",
-  Printer: "Printer",
+  Copy: "Copy",
   DoorClosed: "DoorClosed",
+  Expand: "Expand",
   Layers: "Layers",
   LocateFixed: "LocateFixed",
+  PaintBucket: "PaintBucket",
+  Printer: "Printer",
+  ScanText: "ScanText",
+  SquareKanban: "SquareKanban",
 }));
 vi.mock("react-native", () => ({
   FlatList: "FlatList",
@@ -50,8 +55,10 @@ const pick = vi.fn();
 const toggleCapability = vi.fn();
 type Element = ReactElement<{
   children: (ReactElement<{ onPress: () => void }> | null)[];
+  onPress?: () => void;
 }>;
 type List = ReactElement<{
+  className?: string;
   data?: SearchDocument[];
   keyboardDismissMode: string;
   keyboardShouldPersistTaps: string;
@@ -59,8 +66,12 @@ type List = ReactElement<{
   ListFooterComponent?: Element;
   ListHeaderComponent?: Element;
 }>;
+type Root = ReactElement<{
+  className?: string;
+  children: ReactElement | ReactElement[];
+}>;
 
-const render = (
+const root = (
   query = "building",
   showYourLocation = false,
   printerFilters: PrinterCapability[] | null = null,
@@ -74,7 +85,21 @@ const render = (
     pickingWaypoint: showYourLocation,
     onPickWaypoint: pick,
     onSelectTarget: vi.fn(),
-  })?.props.children as List;
+  }) as Root | null;
+
+const listFrom = (node: Root | null) => {
+  const children = node?.props.children;
+  if (Array.isArray(children)) {
+    return children.find((child) => child?.type === "FlatList") as List;
+  }
+  return children as List;
+};
+
+const render = (
+  query = "building",
+  showYourLocation = false,
+  printerFilters: PrinterCapability[] | null = null,
+) => listFrom(root(query, showYourLocation, printerFilters));
 
 const results = {
   data: { pages: [{ items: [document] }] },
@@ -135,7 +160,7 @@ test("a different query remounts the list at the top and uses its own results", 
   expect(next.props.data).toBeUndefined();
 });
 
-test("Searching and empty states stay compact while results expand", () => {
+test("Results card hugs content up to the available height", () => {
   const withResults = SearchResults({
     query: "building",
     printerFilters: null,
@@ -146,7 +171,9 @@ test("Searching and empty states stay compact while results expand", () => {
     onPickWaypoint: pick,
     onSelectTarget: vi.fn(),
   });
-  expect(withResults?.props.className).toContain("flex-1");
+  expect(withResults?.props.className).toContain("max-h-full");
+  expect(withResults?.props.className).not.toContain("flex-1");
+  expect(listFrom(withResults as Root).props.className).toContain("grow-0");
 
   mocks.search.mockReturnValue({ isLoading: true });
   const searching = SearchResults({
@@ -159,6 +186,7 @@ test("Searching and empty states stay compact while results expand", () => {
     onPickWaypoint: pick,
     onSelectTarget: vi.fn(),
   });
+  expect(searching?.props.className).toContain("max-h-full");
   expect(searching?.props.className).not.toContain("flex-1");
 
   mocks.search.mockReturnValue({ isSuccess: true, data: { pages: [{ items: [] }] } });
@@ -172,13 +200,14 @@ test("Searching and empty states stay compact while results expand", () => {
     onPickWaypoint: pick,
     onSelectTarget: vi.fn(),
   });
+  expect(empty?.props.className).toContain("max-h-full");
   expect(empty?.props.className).not.toContain("flex-1");
 });
 
 test("blank waypoint search keeps nearby results and Your Location without paging", () => {
   const list = render(" ", true);
   expect(list.props.data).toEqual([otherDocument]);
-  list.props.ListHeaderComponent?.props.children[1]?.props.onPress();
+  list.props.ListHeaderComponent?.props.onPress?.();
   expect(pick).toHaveBeenCalledWith("user");
   list.props.onEndReached();
   expect(mocks.fetchNextPage).not.toHaveBeenCalled();
@@ -188,19 +217,23 @@ test("blank map search does not render a results card", () => {
   expect(render("")).toBeUndefined();
 });
 
-test("Printer browsing exposes capability filter chips", () => {
-  const initial = render("printer", false, []);
-  const filtered = render("printer", false, ["color"]);
-  expect(initial.key).not.toBe(filtered.key);
+test("Printer filters stay outside the remounting results list", () => {
+  const initialRoot = root("printer", false, []);
+  const filteredRoot = root("printer", false, ["color"]);
   expect(mocks.search).toHaveBeenLastCalledWith("printer", null, ["color"]);
-  const filterList = filtered.props.ListHeaderComponent?.props
-    .children[0] as unknown as ReactElement<{
+  expect(listFrom(initialRoot).key).toBe(listFrom(filteredRoot).key);
+  expect(filteredRoot?.props.className).toContain("max-h-full");
+  expect(filteredRoot?.props.className).not.toContain("flex-1");
+
+  mocks.search.mockReturnValue({ isLoading: true });
+  expect(root("printer", false, [])?.props.className).not.toContain("flex-1");
+
+  const children = filteredRoot?.props.children;
+  const filters = (Array.isArray(children) ? children[0] : children) as ReactElement<{
     children: ReactElement<{ accessibilityState: { selected: boolean }; onPress: () => void }>[];
   }>;
-  expect(filterList.props.children).toHaveLength(6);
-  const selected = filterList.props.children.find(
-    (child) => child.props.accessibilityState.selected,
-  );
+  expect(filters.props.children).toHaveLength(5);
+  const selected = filters.props.children.find((child) => child.props.accessibilityState.selected);
   selected?.props.onPress();
   expect(toggleCapability).toHaveBeenCalledWith("color");
 });

@@ -20,9 +20,10 @@ function printerDisplayText(
   roomName: string | null,
 ): string {
   const override = displayOverrides.get(`${sourceBuilding}, ${destination}`);
-  if (override !== undefined) return override;
-  if (roomName !== null) return `${buildingName} ${roomName}`;
-  return `${buildingName} Floor ${floorLevel}`;
+  const label =
+    override ??
+    (roomName !== null ? `${buildingName} ${roomName}` : `${buildingName} Floor ${floorLevel}`);
+  return `${label} Printer`;
 }
 
 export function buildPrinterRows(

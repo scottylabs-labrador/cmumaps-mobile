@@ -36,7 +36,7 @@ const map = {
 test("imports the display label and room ID from the exact building and floor", () => {
   expect(buildPrinterRows(snapshot, map)).toEqual([
     {
-      displayText: "Baker Hall 140",
+      displayText: "Baker Hall 140 Printer",
       buildingCode: "BH",
       floorLevel: "1",
       roomId: "corridor",
@@ -53,7 +53,7 @@ test("imports the display label and room ID from the exact building and floor", 
 
 test("uses building name and floor when the listing has no room", () => {
   const floorOnly = printersSchema.parse([{ ...listing, destination: "Floor 1", roomName: null }]);
-  expect(buildPrinterRows(floorOnly, map)[0]?.displayText).toBe("Baker Hall Floor 1");
+  expect(buildPrinterRows(floorOnly, map)[0]?.displayText).toBe("Baker Hall Floor 1 Printer");
 });
 
 test("applies named display overrides", () => {
@@ -107,10 +107,10 @@ test("applies named display overrides", () => {
     rooms: [{ buildingCode: "WEH", floorLevel: "4", name: "4400", roomId: "sorrells" }],
   };
   expect(buildPrinterRows(overridden, overrideMap).map(({ displayText }) => displayText)).toEqual([
-    "Intersection Lounge",
-    "Wean Hall Sorrells Library",
-    "Scaife Hall Floor 2 Common Area",
-    "Cyert Hall Floor 1 (Atrium)",
+    "Intersection Lounge Printer",
+    "Wean Hall Sorrells Library Printer",
+    "Scaife Hall Floor 2 Common Area Printer",
+    "Cyert Hall Floor 1 (Atrium) Printer",
   ]);
 });
 
@@ -119,7 +119,7 @@ test("falls back to a mapped floor when the current map lacks the room", () => {
     buildingCode: "BH",
     floorLevel: "1",
     roomId: null,
-    displayText: "Baker Hall 140",
+    displayText: "Baker Hall 140 Printer",
   });
 });
 
@@ -135,7 +135,9 @@ test("rejects building-only targets and floors that no longer exist", () => {
 
 test("rejects different labels resolving to the same Room or Floor, including fallback", () => {
   const sameRoom = printersSchema.parse([listing, { ...listing, destination: "Room 140" }]);
-  expect(() => buildPrinterRows(sameRoom, map)).toThrow("Duplicate printer label: Baker Hall 140");
+  expect(() => buildPrinterRows(sameRoom, map)).toThrow(
+    "Duplicate printer label: Baker Hall 140 Printer",
+  );
 
   const floorAndRoom = printersSchema.parse([
     listing,
@@ -146,7 +148,7 @@ test("rejects different labels resolving to the same Room or Floor, including fa
     null,
   ]);
   expect(() => buildPrinterRows(floorAndRoom, { ...map, rooms: [] })).toThrow(
-    "Duplicate printer map target (Floor BH 1): Baker Hall 140 and Baker Hall Floor 1",
+    "Duplicate printer map target (Floor BH 1): Baker Hall 140 Printer and Baker Hall Floor 1 Printer",
   );
 });
 

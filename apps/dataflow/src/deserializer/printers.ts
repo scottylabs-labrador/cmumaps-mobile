@@ -1,9 +1,29 @@
 import type { building, floor, printer, room } from "@cmumaps/db/schema";
 import type { PrinterSnapshot } from "../scrapers/printers/printerSnapshot.ts";
 
-type Building = Pick<typeof building.$inferSelect, "buildingCode">;
+type Building = Pick<typeof building.$inferSelect, "buildingCode" | "name">;
 type Floor = Pick<typeof floor.$inferSelect, "buildingCode" | "floorLevel">;
 type Room = Pick<typeof room.$inferInsert, "buildingCode" | "floorLevel" | "name" | "roomId">;
+
+const displayOverrides = new Map([
+  ["Margaret Morrison Plaza (MMP), Intersection Lounge", "Intersection Lounge"],
+  ["Wean Hall, Sorrells Library, Floor 4", "Wean Hall Sorrells Library"],
+  ["Scaife Hall, Floor 2 Common Area", "Scaife Hall Floor 2 Common Area"],
+  ["Cyert Hall, Floor 1 (Atrium)", "Cyert Hall Floor 1 (Atrium)"],
+]);
+
+function printerDisplayText(
+  sourceBuilding: string,
+  destination: string,
+  buildingName: string,
+  floorLevel: string,
+  roomName: string | null,
+): string {
+  const override = displayOverrides.get(`${sourceBuilding}, ${destination}`);
+  if (override !== undefined) return override;
+  if (roomName !== null) return `${buildingName} ${roomName}`;
+  return `${buildingName} Floor ${floorLevel}`;
+}
 
 export function buildPrinterRows(
   snapshot: PrinterSnapshot,
@@ -13,12 +33,11 @@ export function buildPrinterRows(
   const targets = new Map<string, string>();
   return snapshot.map(
     ({ sourceBuilding, destination, buildingCode, floorLevel, roomName, ...data }) => {
-      const displayText = `${sourceBuilding}, ${destination}`;
-      if (labels.has(displayText)) throw new Error(`Duplicate printer label: ${displayText}`);
-      labels.add(displayText);
-
-      if (!buildings.some((entry) => entry.buildingCode === buildingCode)) {
-        throw new Error(`Printer ${displayText} refers to unknown building ${buildingCode}`);
+      const buildingRow = buildings.find((entry) => entry.buildingCode === buildingCode);
+      if (!buildingRow) {
+        throw new Error(
+          `Printer ${sourceBuilding}, ${destination} refers to unknown building ${buildingCode}`,
+        );
       }
       if (
         floorLevel === null ||
@@ -27,9 +46,19 @@ export function buildPrinterRows(
         )
       ) {
         throw new Error(
-          `Printer ${displayText} has no mapped floor in ${buildingCode} (snapshot floor: ${floorLevel ?? "none"})`,
+          `Printer ${sourceBuilding}, ${destination} has no mapped floor in ${buildingCode} (snapshot floor: ${floorLevel ?? "none"})`,
         );
       }
+      const displayText = printerDisplayText(
+        sourceBuilding,
+        destination,
+        buildingRow.name,
+        floorLevel,
+        roomName,
+      );
+      if (labels.has(displayText)) throw new Error(`Duplicate printer label: ${displayText}`);
+      labels.add(displayText);
+
       const matches =
         roomName !== null
           ? rooms.filter(

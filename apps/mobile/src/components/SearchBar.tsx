@@ -1,4 +1,4 @@
-import { Search, X } from "lucide-react-native";
+import { ChevronLeft, Search, X } from "lucide-react-native";
 import { Pressable, TextInput, View } from "react-native";
 import { theme } from "@/theme";
 
@@ -9,6 +9,7 @@ interface SearchBarProps {
   onBlur: () => void;
   onChangeText: (value: string) => void;
   onClear: () => void;
+  onBack: () => void;
   clearAccessibilityLabel?: string;
 }
 
@@ -20,12 +21,25 @@ export const SearchBar = ({
   onBlur,
   onChangeText,
   onClear,
+  onBack,
   clearAccessibilityLabel = "Clear search",
 }: SearchBarProps) => (
   <View className="shadow-map-search h-[48px] flex-row items-center rounded-[100px] bg-paper pl-[16px] pr-[14px]">
-    <View className="mr-[10px]">
-      <Search strokeWidth={2} size={19} color={theme.muted} />
-    </View>
+    {focused ? (
+      <Pressable
+        accessibilityLabel="Back"
+        // onPressIn so Back runs before TextInput blur unmounts this control.
+        onPressIn={onBack}
+        hitSlop={8}
+        className="mr-[10px] h-[19px] w-[19px] items-center justify-center"
+      >
+        <ChevronLeft strokeWidth={2} size={19} color={theme.muted} />
+      </Pressable>
+    ) : (
+      <View className="mr-[10px] h-[19px] w-[19px] items-center justify-center">
+        <Search strokeWidth={2} size={19} color={theme.muted} />
+      </View>
+    )}
     <TextInput
       value={value}
       placeholder="Search..."
@@ -35,7 +49,7 @@ export const SearchBar = ({
       onBlur={onBlur}
       onChangeText={onChangeText}
     />
-    {focused || value.length > 0 ? (
+    {value.length > 0 ? (
       <Pressable
         accessibilityLabel={clearAccessibilityLabel}
         onPress={onClear}

@@ -26,6 +26,7 @@ interface SearchProps {
   onBlur: () => void;
   onChangeQuery: (value: string) => void;
   onClearBar: () => void;
+  onBack: () => void;
   clearAccessibilityLabel?: string;
   onDismissResults: () => void;
   onPressPrinterTag: () => void;
@@ -56,6 +57,7 @@ export const Search = ({
   onBlur,
   onChangeQuery,
   onClearBar,
+  onBack,
   clearAccessibilityLabel,
   onDismissResults,
   onPressPrinterTag,
@@ -77,6 +79,7 @@ export const Search = ({
             onBlur={onBlur}
             onChangeText={onChangeQuery}
             onClear={onClearBar}
+            onBack={onBack}
             clearAccessibilityLabel={clearAccessibilityLabel}
           />
         </View>

@@ -544,18 +544,25 @@ export const MapScreen = () => {
             setSearchOpen(true);
           }}
           onClearBar={() => {
+            // Focused X clears typed query only; Back / scrim leave search.
+            if (searchFocused) {
+              setPrinterFilters(null);
+              setSearchQuery("");
+              return;
+            }
             // Query holds the selected title after pick, so length alone cannot
             // mean "editing search". Clear selection when idle with a target.
-            if (!searchFocused && selectedTargetTitle) {
+            if (selectedTargetTitle) {
               setMapFloor(null);
               open("/", src, dst, true);
-            } else if (searchFocused || searchQuery.length > 0) {
+            } else if (searchQuery.length > 0) {
               clearSearch();
             } else {
               setMapFloor(null);
               open("/", src, dst, true);
             }
           }}
+          onBack={clearSearch}
           clearAccessibilityLabel={
             selectedTargetTitle && !searchFocused ? "Clear selection" : "Clear search"
           }

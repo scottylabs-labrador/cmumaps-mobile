@@ -58,6 +58,9 @@ export const SearchResults = ({
 
   if (!trimmed && !showYourLocation) return null;
 
+  const hasRows = (documents?.length ?? 0) > 0;
+  const expand = hasRows || (!trimmed && (showYourLocation || showingNearby));
+
   const loadNextPage = () => {
     if (trimmed && results.hasNextPage && !results.isFetching) {
       void results.fetchNextPage({ cancelRefetch: false });
@@ -65,13 +68,19 @@ export const SearchResults = ({
   };
 
   return (
-    <View className="flex-1 overflow-hidden rounded-[14px] bg-paper shadow-[0_4px_10px_#000000] [-rn-elevation:6] [-rn-shadow-opacity:0.14]">
+    <View
+      className={
+        expand
+          ? "flex-1 overflow-hidden rounded-[14px] bg-paper shadow-[0_4px_10px_#000000] [-rn-elevation:6] [-rn-shadow-opacity:0.14]"
+          : "overflow-hidden rounded-[14px] bg-paper shadow-[0_4px_10px_#000000] [-rn-elevation:6] [-rn-shadow-opacity:0.14]"
+      }
+    >
       <FlatList
         key={JSON.stringify([trimmed, printerFilters])}
-        className="flex-1"
+        className={expand ? "flex-1" : undefined}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
-        contentContainerClassName="grow py-[4px]"
+        contentContainerClassName={expand ? "grow py-[4px]" : undefined}
         data={documents}
         keyExtractor={resultKey}
         onEndReached={() => {
@@ -180,7 +189,7 @@ export const SearchResults = ({
           trimmed ? (
             <>
               {results.isLoading ? (
-                <View className="px-[16px] py-[14px]">
+                <View className={expand ? "px-[16px] py-[14px]" : "px-[16px] py-[18px]"}>
                   <Text
                     accessibilityLiveRegion="polite"
                     className="font-sans text-[12px] text-muted"
@@ -190,15 +199,13 @@ export const SearchResults = ({
                 </View>
               ) : null}
               {results.isError && !results.data ? (
-                <View className="px-[16px] py-[14px]">
-                  <Text className="font-sans text-[12px] capitalize text-muted">
-                    Search is unavailable.
-                  </Text>
+                <View className={expand ? "px-[16px] py-[14px]" : "px-[16px] py-[18px]"}>
+                  <Text className="font-sans text-[12px] text-muted">Search is unavailable.</Text>
                 </View>
               ) : null}
               {results.isSuccess && documents?.length === 0 ? (
-                <View className="px-[16px] py-[14px]">
-                  <Text className="font-sans text-[12px] capitalize text-muted">
+                <View className={expand ? "px-[16px] py-[14px]" : "px-[16px] py-[18px]"}>
+                  <Text className="font-sans text-[12px] text-muted">
                     No places match that search.
                   </Text>
                 </View>

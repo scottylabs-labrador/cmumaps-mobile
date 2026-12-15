@@ -132,6 +132,46 @@ test("a different query remounts the list at the top and uses its own results", 
   expect(next.props.data).toBeUndefined();
 });
 
+test("Searching and empty states stay compact while results expand", () => {
+  const withResults = SearchResults({
+    query: "building",
+    printerFilters: null,
+    onToggleCapability: toggleCapability,
+    showYourLocation: false,
+    nearbyPosition: null,
+    pickingWaypoint: false,
+    onPickWaypoint: pick,
+    onSelectTarget: vi.fn(),
+  });
+  expect(withResults?.props.className).toContain("flex-1");
+
+  mocks.search.mockReturnValue({ isLoading: true });
+  const searching = SearchResults({
+    query: "gates",
+    printerFilters: null,
+    onToggleCapability: toggleCapability,
+    showYourLocation: false,
+    nearbyPosition: null,
+    pickingWaypoint: false,
+    onPickWaypoint: pick,
+    onSelectTarget: vi.fn(),
+  });
+  expect(searching?.props.className).not.toContain("flex-1");
+
+  mocks.search.mockReturnValue({ isSuccess: true, data: { pages: [{ items: [] }] } });
+  const empty = SearchResults({
+    query: "gates north annex",
+    printerFilters: null,
+    onToggleCapability: toggleCapability,
+    showYourLocation: false,
+    nearbyPosition: null,
+    pickingWaypoint: false,
+    onPickWaypoint: pick,
+    onSelectTarget: vi.fn(),
+  });
+  expect(empty?.props.className).not.toContain("flex-1");
+});
+
 test("blank waypoint search keeps nearby results and Your Location without paging", () => {
   const list = render(" ", true);
   expect(list.props.data).toEqual([otherDocument]);

@@ -108,6 +108,11 @@ test.each([
   },
 );
 
+test("a standalone capability is searchable without a special query rule", async () => {
+  expect(await allIds("duplex")).toEqual(["far"]);
+  expect(await allIds("duplex", 40.44)).toEqual(["far"]);
+});
+
 test("Printer detail resolves by its canonical map target", async () => {
   expect(await searchService.printer("far")).toMatchObject({
     capabilities: { color: true, duplex: true },

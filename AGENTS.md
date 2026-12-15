@@ -16,6 +16,8 @@ For mobile UI changes, inspect the relevant frames in [CMU Maps Figma: Mobile In
 
 Replicate every UI change in the corresponding Figma frames or components as part of the same task. Verify that Figma reflects the implemented change and link the updated design in the handoff. If Figma cannot be updated, report what remains unsynced.
 
+On Mobile Interface Figma sections, place screen frames with **100** top margin, **50** left/right/bottom margins, and **50** between adjacent frames. Resize the section to match.
+
 When the CMU Maps frames leave a design choice unclear, consult the [ScottyLabs UI Kit](https://www.figma.com/design/TlYR1IqgGhRDXHyKJ1LHQs/ScottyLabs-UI-Kit?node-id=0-1&p=f&t=2LMVKvMr41XuLBJh-0) for colors, typography, and component states.
 
 Use Inter for mobile UI text in Figma and the app. For React Native `Text` and `TextInput`, use `font-sans` for regular text and `font-inter-medium`, `font-inter-semibold`, `font-inter-bold`, or `font-inter-italic` for other faces. Nested `Text` can inherit its parent's face.

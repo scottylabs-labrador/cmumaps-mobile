@@ -1,16 +1,19 @@
 import type { GeoCoordinate } from "./types/index.ts";
 
 export const printerCapabilityLabels = {
-  blackAndWhite: "Black and white",
+  blackAndWhite: "Black and White",
   color: "Color",
-  letter: "Letter",
   tabloid: "Tabloid",
-  duplex: "Duplex",
-  copyAndScan: "Copy and scan",
+  copyAndScan: "Copy and Scan",
+  duplex: "Double-Sided",
 } as const;
 
 export type PrinterCapability = keyof typeof printerCapabilityLabels;
 export const printerCapabilities = Object.keys(printerCapabilityLabels) as PrinterCapability[];
+
+export type PrinterSupportPart =
+  | { type: "text"; value: string }
+  | { type: "link"; label: string; href: string };
 
 export interface PrinterDetails {
   id: string;
@@ -19,7 +22,7 @@ export interface PrinterDetails {
   floorLevel: string;
   roomName: string | null;
   capabilities: Record<PrinterCapability, boolean>;
-  supportText: string;
+  support: PrinterSupportPart[];
   labelPosition: GeoCoordinate;
   waypoint: string;
   waypointLabel: string;

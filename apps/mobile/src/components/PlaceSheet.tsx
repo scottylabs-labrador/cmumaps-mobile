@@ -1,4 +1,8 @@
-import { printerCapabilities, printerCapabilityLabels } from "@cmumaps/common";
+import {
+  printerCapabilities,
+  printerCapabilityLabels,
+  type PrinterSupportPart,
+} from "@cmumaps/common";
 import { ArrowRight, DoorClosed, Share } from "lucide-react-native";
 import { useState } from "react";
 import Animated, {
@@ -8,7 +12,15 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
 } from "react-native-reanimated";
-import { Image, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
+import {
+  Image,
+  Linking,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+  useWindowDimensions,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BottomSheet } from "@/components/BottomSheet";
@@ -17,6 +29,27 @@ import { locationImage } from "@/lib/locationImage";
 import { type CampusTarget, targetBuildingCode, targetMappedRoom } from "@/lib/campusTarget";
 import type { SheetState } from "@/store";
 import { theme } from "@/theme";
+
+const PrinterSupportText = ({ parts }: { parts: PrinterSupportPart[] }) => (
+  <Text className="font-sans text-[15px] text-muted">
+    {parts.map((part, index) =>
+      part.type === "link" ? (
+        <Text
+          key={`${part.href}:${index}`}
+          accessibilityRole="link"
+          className="font-sans text-[15px] text-brand"
+          onPress={() => {
+            void Linking.openURL(part.href);
+          }}
+        >
+          {part.label}
+        </Text>
+      ) : (
+        <Text key={`text:${index}`}>{part.value}</Text>
+      ),
+    )}
+  </Text>
+);
 
 interface Props {
   target: CampusTarget;
@@ -172,8 +205,8 @@ export const PlaceSheet = ({
                       .map((key) => printerCapabilityLabels[key])
                       .join(" · ") || "No capabilities listed"}
                   </Text>
-                  {printer.supportText ? (
-                    <Text className="font-sans text-[15px] text-muted">{printer.supportText}</Text>
+                  {printer.support.length > 0 ? (
+                    <PrinterSupportText parts={printer.support} />
                   ) : null}
                 </>
               ) : null}

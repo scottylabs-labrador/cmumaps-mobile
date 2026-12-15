@@ -191,7 +191,9 @@ export const printer = pgTable(
     tabloid: boolean("tabloid").notNull(),
     duplex: boolean("duplex").notNull(),
     copyAndScan: boolean("copyAndScan").notNull(),
-    supportText: text("supportText").notNull(),
+    support: jsonb("support")
+      .$type<({ type: "text"; value: string } | { type: "link"; label: string; href: string })[]>()
+      .notNull(),
   },
   (table) => [
     foreignKey({

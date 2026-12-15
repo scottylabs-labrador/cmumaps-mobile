@@ -11,7 +11,6 @@ import type { Document, FloorPlans } from "./types.ts";
 const capabilityTerms = {
   blackAndWhite: ["black and white", "monochrome"],
   color: ["color"],
-  letter: ["letter", "letter size"],
   tabloid: ["tabloid", "11 x 17"],
   duplex: ["duplex", "double-sided"],
   copyAndScan: ["copy and scan", "copy", "scan"],
@@ -28,7 +27,7 @@ export function printerToDocument(
   routedRooms: ReadonlySet<string>,
   routedFloors: ReadonlySet<string>,
 ): { doc: Document; terms: string[] } | null {
-  const { buildingCode, floorLevel, roomId, displayText, supportText } = row;
+  const { buildingCode, floorLevel, roomId, displayText, support } = row;
   const building = buildings[buildingCode];
   if (!building || !floorLevel) return null;
   const floorId = `${buildingCode}-${floorLevel}`;
@@ -45,7 +44,6 @@ export function printerToDocument(
   const capabilities = {
     blackAndWhite: row.blackAndWhite,
     color: row.color,
-    letter: row.letter,
     tabloid: row.tabloid,
     duplex: row.duplex,
     copyAndScan: row.copyAndScan,
@@ -59,7 +57,7 @@ export function printerToDocument(
     floorLevel,
     roomName,
     capabilities,
-    supportText,
+    support,
     labelPosition,
     waypoint:
       endpoint === "room"

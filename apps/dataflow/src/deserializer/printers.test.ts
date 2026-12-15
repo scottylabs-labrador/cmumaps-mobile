@@ -17,7 +17,7 @@ const listing = {
   tabloid: false,
   duplex: true,
   copyAndScan: false,
-  supportText: "[Computing Services](mailto:it-help@cmu.edu)",
+  support: [{ type: "link", label: "Computing Services", href: "mailto:it-help@cmu.edu" }],
 };
 const snapshot = printersSchema.parse([listing]);
 const map = {
@@ -42,7 +42,7 @@ test("imports the display label and room ID from the exact building and floor", 
       tabloid: false,
       duplex: true,
       copyAndScan: false,
-      supportText: listing.supportText,
+      support: listing.support,
     },
   ]);
 });

@@ -588,12 +588,11 @@ describe("mapSession", () => {
           capabilities: {
             blackAndWhite: true,
             color: false,
-            letter: true,
             tabloid: false,
             duplex: false,
             copyAndScan: false,
           },
-          supportText: "",
+          support: [] as { type: "text"; value: string }[],
           labelPosition,
         },
       } as const,

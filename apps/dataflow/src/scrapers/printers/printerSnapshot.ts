@@ -2,6 +2,15 @@ import { z } from "zod";
 
 export const PRINTERS_KEY = "floorplans/printers.json";
 
+export const printerSupportPartSchema = z.discriminatedUnion("type", [
+  z.strictObject({ type: z.literal("text"), value: z.string().min(1) }),
+  z.strictObject({
+    type: z.literal("link"),
+    label: z.string().trim().min(1),
+    href: z.string().trim().min(1),
+  }),
+]);
+
 export const printerListingSchema = z.strictObject({
   sourceBuilding: z.string().trim().min(1),
   destination: z.string().trim().min(1),
@@ -11,7 +20,7 @@ export const printerListingSchema = z.strictObject({
   tabloid: z.boolean(),
   duplex: z.boolean(),
   copyAndScan: z.boolean(),
-  supportText: z.string().trim(),
+  support: z.array(printerSupportPartSchema),
 });
 
 export type PrinterListing = z.infer<typeof printerListingSchema>;

@@ -40,7 +40,7 @@ const listing = {
   floorLevel: "1",
   roomId: "room1",
   displayText: "Example Hall, Room 101",
-  supportText: "",
+  support: [],
   blackAndWhite: true,
   color: false,
   letter: true,

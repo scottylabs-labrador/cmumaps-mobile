@@ -16,7 +16,6 @@ vi.mock("./mapCache.ts", async () => {
       blackAndWhite: true,
       color,
       duplex,
-      letter: true,
       tabloid: false,
       copyAndScan: false,
     };
@@ -42,7 +41,7 @@ vi.mock("./mapCache.ts", async () => {
         labelPosition,
         displayText: id,
         capabilities,
-        supportText: "",
+        support: [],
         waypoint: id,
         waypointLabel: id,
       },

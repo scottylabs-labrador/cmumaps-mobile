@@ -96,12 +96,11 @@ describe("routePlan", () => {
     capabilities: {
       blackAndWhite: true,
       color: false,
-      letter: true,
       tabloid: false,
       duplex: false,
       copyAndScan: false,
     },
-    supportText: "",
+    support: [],
     labelPosition: { latitude: 40.4435, longitude: -79.9421 },
     waypoint: "actual-server-room-id",
     waypointLabel: "Rangos Printer",

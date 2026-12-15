@@ -71,11 +71,14 @@ test("preserves capability column positions, support links, and qualified locati
     tabloid: false,
     duplex: true,
     copyAndScan: false,
-    supportText: "[Computing Services](mailto:it-help@cmu.edu), 412-268-4357 (HELP)",
+    support: [
+      { type: "link", label: "Computing Services", href: "mailto:it-help@cmu.edu" },
+      { type: "text", value: ", 412-268-4357 (HELP)" },
+    ],
   });
   expect(printers.at(-1)).toMatchObject({
     destination: "Sorrells Library, Floor 4",
-    supportText: library,
+    support: [{ type: "text", value: library }],
   });
 });
 
@@ -140,10 +143,13 @@ test("maps Intersection Lounge to the verified Plaza floor without guessing a Ro
   ]);
 });
 
-test("converts support markup to inline Markdown without copying HTML", () => {
+test("converts support markup to structured parts without copying HTML", () => {
   const help = '<a href="tel:+14122684357"><strong>Call</strong></a><br>&lt;desk&gt;';
   const html = `<table>${header}${row("Baker Hall", "Floor 1", "101010", help)}</table>`;
-  expect(parsePrinterTable(html)[0]?.supportText).toBe("[Call](tel:+14122684357) \\<desk\\>");
+  expect(parsePrinterTable(html)[0]?.support).toEqual([
+    { type: "link", label: "Call", href: "tel:+14122684357" },
+    { type: "text", value: " <desk>" },
+  ]);
 });
 
 test("does not write an object when the HTTP response or source table is invalid", async () => {

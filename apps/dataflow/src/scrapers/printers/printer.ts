@@ -40,27 +40,59 @@ function splitDestinations(location: string): string[] {
   return [location];
 }
 
-const markdownText = (text: string) => text.replace(/[\\`*_[\]<>~]/g, "\\$&");
-
 type HtmlContents = ReturnType<ReturnType<CheerioAPI["root"]>["contents"]>;
+type SupportPart = PrinterListing["support"][number];
 
-function supportMarkdown($: CheerioAPI, contents: HtmlContents) {
-  const nodeText = (node: HtmlContents[number]): string => {
-    if (node.type === "text") return markdownText(node.data);
-    if (node.type === "comment" || node.type === "script" || node.type === "style") return "";
-    if (node.type === "tag" && node.name === "br") return " ";
-    const text = $(node).contents().toArray().map(nodeText).join("");
-    if (node.type !== "tag" || node.name !== "a") return text;
-
-    const href = $(node).attr("href");
-    if (!href) throw new Error("Printer support link has no href");
-    const url = new URL(href, SOURCE_URL);
-    if (!["http:", "https:", "mailto:", "tel:"].includes(url.protocol)) {
-      throw new Error(`Unsupported printer support link protocol: ${url.protocol}`);
-    }
-    return `[${normalize(text)}](${url.href.replace(/[()<>\s\\]/g, encodeURIComponent)})`;
+function supportParts($: CheerioAPI, contents: HtmlContents): SupportPart[] {
+  const parts: SupportPart[] = [];
+  const pushText = (value: string) => {
+    if (!value) return;
+    const last = parts.at(-1);
+    if (last?.type === "text") last.value += value;
+    else parts.push({ type: "text", value });
   };
-  return normalize(contents.toArray().map(nodeText).join(""));
+
+  const walk = (nodes: HtmlContents) => {
+    for (const node of nodes.toArray()) {
+      if (node.type === "text") {
+        pushText(node.data);
+        continue;
+      }
+      if (node.type === "comment" || node.type === "script" || node.type === "style") continue;
+      if (node.type === "tag" && node.name === "br") {
+        pushText(" ");
+        continue;
+      }
+      if (node.type === "tag" && node.name === "a") {
+        const href = $(node).attr("href");
+        if (!href) throw new Error("Printer support link has no href");
+        const url = new URL(href, SOURCE_URL);
+        if (!["http:", "https:", "mailto:", "tel:"].includes(url.protocol)) {
+          throw new Error(`Unsupported printer support link protocol: ${url.protocol}`);
+        }
+        parts.push({ type: "link", label: normalize($(node).text()), href: url.href });
+        continue;
+      }
+      walk($(node).contents());
+    }
+  };
+
+  walk(contents);
+  return parts
+    .map((part) =>
+      part.type === "text"
+        ? { type: "text" as const, value: part.value.replace(/\s+/g, " ") }
+        : part,
+    )
+    .filter((part) => part.type === "link" || part.value.length > 0)
+    .map((part, index, all) => {
+      if (part.type !== "text") return part;
+      let value = part.value;
+      if (index === 0) value = value.replace(/^\s+/, "");
+      if (index === all.length - 1) value = value.replace(/\s+$/, "");
+      return { type: "text" as const, value };
+    })
+    .filter((part) => part.type === "link" || part.value.length > 0);
 }
 
 export function parsePrinterTable(html: string): PrinterListing[] {
@@ -111,7 +143,7 @@ export function parsePrinterTable(html: string): PrinterListing[] {
       tabloid: capability("Tabloid (11 x 17)"),
       duplex: capability("Double-sided (Duplex)"),
       copyAndScan: capability("Copy and Scan"),
-      supportText: supportMarkdown($, $(cell("Printing Support")).contents()),
+      support: supportParts($, $(cell("Printing Support")).contents()),
     };
     return splitDestinations(location).map((destination) =>
       printerListingSchema.parse({ ...listing, destination }),

@@ -26,9 +26,9 @@ connect to Postgres. The separate
 `@cmumaps/dataflow-printer` Railway service runs once per deployment, with automatic GitHub
 deploys triggered only by changes to `src/scrapers/printers/printer.ts`.
 
-`supportText` is inline Markdown with text and links. To display it as HTML, use a Markdown
-renderer with raw HTML disabled and allow `https:`, `http:`, `mailto:`, and `tel:` links.
-Do not insert `supportText` directly as HTML.
+`support` is an array of `{ type: "text", value }` and `{ type: "link", label, href }` parts
+produced at scrape time. Link protocols are limited to `https:`, `http:`, `mailto:`, and
+`tel:`. Render those parts directly; do not treat them as HTML or Markdown.
 
 The deserializer revalidates the snapshot against the imported map before opening the
 refill transaction. If a Room is no longer mapped, its mapped Floor may be used as long
@@ -36,7 +36,8 @@ as no other Printer targets that Floor. A missing snapshot still allows a map-on
 and leaves `Printer` empty. A present but invalid snapshot aborts without replacing data.
 
 Apply the `Printer` database migration before deploying the deserializer. Republish
-snapshots that still contain building-only destinations before running the stricter refill.
+the printer snapshot after this support-parts change (and any older snapshots that still
+contain building-only destinations) before running the stricter refill.
 The older Intersection Lounge entry is one example. Its replacement targets MMC Floor A,
 the street level shown on the [CMU Housing plan](https://www.cmu.edu/housing/our-communities/residences/floor-plans/margaret-morrison-apartments/mma_101-105_street_level.pdf).
 

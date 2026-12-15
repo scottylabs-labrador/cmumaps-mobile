@@ -76,12 +76,11 @@ describe("campusTarget", () => {
       capabilities: {
         blackAndWhite: true,
         color: false,
-        letter: true,
         tabloid: false,
         duplex: true,
         copyAndScan: false,
       },
-      supportText: "Ask at the desk",
+      support: [{ type: "text", value: "Ask at the desk" }],
       labelPosition: { latitude: 40.4435, longitude: -79.9421 },
       waypoint: "mapped-room-id",
       waypointLabel: "Rangos Printer",

@@ -24,6 +24,13 @@ test("place sheets snap to the closest size after projecting release velocity", 
   expect(resolveSheetRelease("default", heights, 420, -700, false)).toBe("expanded");
 });
 
+test("printer sheets only snap between collapsed and default", () => {
+  const printerSnaps = ["collapsed", "default"] as const;
+  expect(resolveSheetRelease("default", heights, 420, -700, false, printerSnaps)).toBe("default");
+  expect(resolveSheetRelease("collapsed", heights, 500, -900, false, printerSnaps)).toBe("default");
+  expect(resolveSheetRelease("default", heights, 200, 400, false, printerSnaps)).toBe("collapsed");
+});
+
 test("place sheets dismiss below the collapsed threshold or on a fast collapsed swipe", () => {
   expect(resolveSheetRelease("default", heights, 119, 0, false)).toBe("dismiss");
   expect(resolveSheetRelease("default", heights, 120, 0, false)).toBe("collapsed");

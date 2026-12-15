@@ -35,6 +35,7 @@ export const resolveSheetRelease = (
   released: number,
   velocityY: number,
   canceled: boolean,
+  points: readonly SheetState[] = sheetStates,
 ): SheetState | "dismiss" => {
   "worklet";
   if (canceled) return sheet;
@@ -50,9 +51,9 @@ export const resolveSheetRelease = (
   }
 
   const projected = released - Math.max(-2500, Math.min(2500, velocityY)) * 0.18;
-  const points = ["collapsed", "default", "expanded"] as const;
-  let nearest: SheetState = "collapsed";
-  for (const point of points) {
+  const snaps = points.length > 0 ? points : sheetStates;
+  let nearest = snaps[0]!;
+  for (const point of snaps) {
     if (Math.abs(heights[point] - projected) < Math.abs(heights[nearest] - projected)) {
       nearest = point;
     }

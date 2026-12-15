@@ -1,6 +1,6 @@
 import { type PrinterSupportPart } from "@cmumaps/common";
 import { ArrowRight, DoorClosed, Share } from "lucide-react-native";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Animated, {
   Extrapolation,
   interpolate,
@@ -26,6 +26,8 @@ import { locationImage } from "@/lib/locationImage";
 import { type CampusTarget, targetBuildingCode, targetMappedRoom } from "@/lib/campusTarget";
 import type { SheetState } from "@/store";
 import { theme } from "@/theme";
+
+const printerSheetStates = ["collapsed", "default"] as const satisfies readonly SheetState[];
 
 const PrinterSupportText = ({ parts }: { parts: PrinterSupportPart[] }) => (
   <Text className="font-sans text-[15px] text-muted">
@@ -80,13 +82,25 @@ export const PlaceSheet = ({
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
   const [measured, setMeasured] = useState({ collapsed: 160, default: 360 });
-  const heights = snapHeights(measured, windowHeight - top);
-  const index = sheetStates.indexOf(sheet);
+  const isPrinter = target.kind === "printer";
+  const snaps = isPrinter ? printerSheetStates : sheetStates;
+  const measuredHeights = snapHeights(measured, windowHeight - top);
+  const heights = isPrinter
+    ? { ...measuredHeights, expanded: measuredHeights.default }
+    : measuredHeights;
+  const sheetForSnaps = isPrinter && sheet === "expanded" ? "default" : sheet;
+  const index = snaps.findIndex((point) => point === sheetForSnaps);
   // Start at 0 so BottomSheet springs the card up on mount.
   const height = useSharedValue(0);
-  const printer = target.kind === "printer" ? target.details : undefined;
-  const directionsDisabled = target.kind === "printer" && !printer;
+  const printer = isPrinter ? target.details : undefined;
+  const directionsDisabled = isPrinter && !printer;
   const photo = locationImage(targetBuildingCode(target), targetMappedRoom(target)?.roomName);
+
+  useEffect(() => {
+    if (isPrinter && sheet === "expanded") {
+      onChange("default");
+    }
+  }, [isPrinter, sheet, onChange]);
   // UI-thread animation values and safe-area measurements remain runtime styles.
   const heroStyle = useAnimatedStyle(() => ({
     height: interpolate(
@@ -120,12 +134,17 @@ export const PlaceSheet = ({
     <View className="z-[1] h-0">
       <Pressable
         onPress={() => {
-          onChange(sheetStates[(index + 1) % sheetStates.length]!);
+          const nextIndex = index < 0 ? 0 : (index + 1) % snaps.length;
+          onChange(snaps[nextIndex]!);
         }}
         className="absolute left-0 right-0 top-0 items-center pb-[18px] pt-[10px]"
         accessibilityRole="button"
         accessibilityLabel="Resize place card"
-        accessibilityHint="Tap to cycle card sizes, or drag up or down"
+        accessibilityHint={
+          isPrinter
+            ? "Tap to switch between compact and default card sizes, or drag up or down"
+            : "Tap to cycle card sizes, or drag up or down"
+        }
       >
         <Animated.View className="h-[5px] w-[50px] rounded-[3px]" style={grabberStyle} />
       </Pressable>
@@ -232,17 +251,18 @@ export const PlaceSheet = ({
       <BottomSheet
         mode="snap"
         className="absolute bottom-0 left-0 right-0 overflow-hidden rounded-t-[14px] bg-paper shadow-[0_-2px_10px_#000000] [-rn-shadow-opacity:0.14] [-rn-elevation:8]"
-        sheet={sheet}
+        sheet={sheetForSnaps}
         heights={heights}
         height={height}
         closing={closing}
+        snaps={snaps}
         onChange={onChange}
         onClose={onClose}
       >
         {renderHandle()}
-        <ScrollView bounces={false} scrollEnabled={sheet === "expanded"}>
-          {content(sheet)}
-          {sheet === "expanded" && target.kind !== "printer" ? (
+        <ScrollView bounces={false} scrollEnabled={sheetForSnaps === "expanded"}>
+          {content(sheetForSnaps)}
+          {sheetForSnaps === "expanded" ? (
             <View className="min-h-[180px] items-center justify-center border-t border-line p-[28px]">
               <Text className="text-[16px] font-inter-italic text-muted">
                 More information coming after Winter Break 2026...

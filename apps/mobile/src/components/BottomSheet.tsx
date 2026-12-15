@@ -67,6 +67,8 @@ interface SnapProps extends SurfaceProps {
   onClose: () => void;
   /** Collapse to height 0, then call onClose. Used when the map dismisses the card. */
   closing?: boolean;
+  /** Snap targets for drag release. Defaults to collapsed, default, and expanded. */
+  snaps?: readonly SheetState[];
   children: ReactNode;
 }
 
@@ -115,8 +117,11 @@ const DraggableSheet = (props: DismissProps | SnapProps) => {
   const dismiss = props.mode === "dismiss" ? props : undefined;
   const dismissLikeCollapsed = dismiss?.dismissLikeCollapsed ?? false;
   const activationDistance = isSnap || dismissLikeCollapsed ? 6 : 8;
-  const { heights, sheet, onChange } = snap ?? {};
+  const { heights, sheet, onChange, snaps } = snap ?? {};
   const settled = heights && sheet ? heights[sheet] : 0;
+  const maxSnapHeight = heights
+    ? Math.max(...(snaps?.map((point) => heights[point]) ?? [heights.expanded]))
+    : 0;
   const visible = dismiss?.visible ?? true;
   // Dismiss sheets start below the fold so the first paint can spring upward.
   const translation = useSharedValue(props.mode === "dismiss" ? windowHeight : 0);
@@ -191,7 +196,7 @@ const DraggableSheet = (props: DismissProps | SnapProps) => {
     onUpdate: ({ translationY }) => {
       "worklet";
       position.value = heights
-        ? Math.max(0, Math.min(heights.expanded, startPosition.value - translationY))
+        ? Math.max(0, Math.min(maxSnapHeight, startPosition.value - translationY))
         : Math.max(0, startPosition.value + translationY);
     },
     onDeactivate: ({ translationY, velocityY, canceled }) => {
@@ -204,6 +209,7 @@ const DraggableSheet = (props: DismissProps | SnapProps) => {
           startPosition.value - translationY,
           velocityY,
           canceled,
+          snaps,
         );
         if (next !== "dismiss") {
           position.value = withSpring(heights[next], {

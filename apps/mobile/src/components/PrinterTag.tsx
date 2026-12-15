@@ -1,16 +1,58 @@
 import { Printer } from "lucide-react-native";
-import { Pressable, Text } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Animated, Pressable, Text } from "react-native";
 
 const tagInk = "#0a6b94";
+const FADE_MS = 150;
 
-export const PrinterTag = ({ onPress }: { onPress: () => void }) => (
-  <Pressable
-    accessibilityRole="button"
-    onPress={onPress}
-    hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
-    className="h-[32px] flex-row items-center gap-[6px] self-start rounded-[4px] bg-[#e7f5fa] px-[10px] shadow-[0_2px_4px_#000000] [-rn-elevation:2] [-rn-shadow-opacity:0.14]"
-  >
-    <Printer size={20} color={tagInk} />
-    <Text className="font-inter-semibold text-[14px] leading-[20px] text-[#0a6b94]">Printers</Text>
-  </Pressable>
-);
+export const PrinterTag = ({ visible, onPress }: { visible: boolean; onPress: () => void }) => {
+  const opacity = useRef(new Animated.Value(0)).current;
+  const [mounted, setMounted] = useState(visible);
+
+  useEffect(() => {
+    if (visible) {
+      setMounted(true);
+    }
+
+    let cancelled = false;
+    Animated.timing(opacity, {
+      toValue: visible ? 1 : 0,
+      duration: FADE_MS,
+      useNativeDriver: true,
+    }).start(({ finished }) => {
+      if (!cancelled && finished && !visible) {
+        setMounted(false);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [visible, opacity]);
+
+  if (!mounted) {
+    return null;
+  }
+
+  // Keep live Animated values in style; classes describe only the static layout.
+  return (
+    <Animated.View
+      style={{ opacity }}
+      pointerEvents={visible ? "auto" : "none"}
+      importantForAccessibility={visible ? "auto" : "no-hide-descendants"}
+      accessibilityElementsHidden={!visible}
+    >
+      <Pressable
+        accessibilityRole="button"
+        onPress={onPress}
+        hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+        className="h-[32px] flex-row items-center gap-[6px] self-start rounded-[4px] bg-[#e7f5fa] px-[10px] shadow-[0_2px_4px_#000000] [-rn-elevation:2] [-rn-shadow-opacity:0.14]"
+      >
+        <Printer size={20} color={tagInk} />
+        <Text className="font-inter-semibold text-[14px] leading-[20px] text-[#0a6b94]">
+          Printers
+        </Text>
+      </Pressable>
+    </Animated.View>
+  );
+};

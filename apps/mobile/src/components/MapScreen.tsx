@@ -680,7 +680,9 @@ export const MapScreen = () => {
             style={{ top: navOpen ? searchTop + 158 : searchTop + 56 }}
             pointerEvents="box-none"
           >
-            {chrome.showSearchTags ? <PrinterTag onPress={startPrinterSearch} /> : null}
+            <View className="absolute left-0 right-0 top-0" pointerEvents="box-none">
+              <PrinterTag visible={chrome.showSearchTags} onPress={startPrinterSearch} />
+            </View>
             {showSearchResults ? (
               <SearchResults
                 query={searchQuery}

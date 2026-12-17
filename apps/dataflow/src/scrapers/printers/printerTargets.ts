@@ -1,4 +1,4 @@
-import type { PrinterListing } from "./printerSnapshot.ts";
+import type { PrinterListing } from "../../schemas/printers.ts";
 
 export interface PrinterMap {
   buildings: { buildingCode: string; name: string }[];

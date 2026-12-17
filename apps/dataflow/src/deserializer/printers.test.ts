@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vite-plus/test";
-import { printersSchema } from "../scrapers/printers/printerSnapshot.ts";
+import { printersSchema } from "../schemas/printers.ts";
 import { buildPrinterRows } from "./printers.ts";
 import { loadPrinterSnapshot } from "./s3.ts";
 

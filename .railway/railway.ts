@@ -37,11 +37,13 @@ export default defineRailway(() => {
     },
   });
 
+  // 08:00 UTC, which is 03:00 or 04:00 in Pittsburgh. Shared by every daily data job.
+  const dailyCron = "0 8 * * *";
+
   // Refill the map, rebuild the server caches, then scrape the eateries. The eatery step runs last
   // because the refill truncates the Eatery table along with the Rooms it points at.
   const populate = "bun run --cwd apps/dataflow populate:daily";
-  // Pre-deploy runs on watched pushes. Cron runs the start command at 08:00 UTC, which is 03:00
-  // or 04:00 in Pittsburgh.
+  // Pre-deploy runs on watched pushes. Cron runs the start command at the daily schedule.
   const dataflow = service("@cmumaps/dataflow", {
     source: repo,
     build: {
@@ -50,7 +52,7 @@ export default defineRailway(() => {
       watchPatterns: ["/apps/dataflow/**", "/packages/db/**"],
     },
     deploy: {
-      cronSchedule: "0 8 * * *",
+      cronSchedule: dailyCron,
       preDeployCommand: [populate],
       restartPolicyType: "NEVER",
       startCommand: populate,
@@ -62,6 +64,30 @@ export default defineRailway(() => {
       SERVER_URL:
         "http://${{@cmumaps/server.RAILWAY_PRIVATE_DOMAIN}}:${{@cmumaps/server.SERVER_PORT}}",
       DATABASE_URL: "${{Postgres.DATABASE_URL}}",
+      S3_ACCESS_KEY: "${{shared.S3_ACCESS_KEY}}",
+      S3_BUCKET: "${{shared.S3_BUCKET}}",
+      S3_ENDPOINT: "${{shared.S3_ENDPOINT}}",
+      S3_SECRET_KEY: "${{shared.S3_SECRET_KEY}}",
+    },
+  });
+
+  // Mirrors the bucket's floorplan files into the cmumaps-data repository at the same time
+  // as the populate job. It is separate so neither job can block the other, and it has no
+  // pre-deploy command because a deploy should not push a commit.
+  const dataSnapshot = service("@cmumaps/data-snapshot", {
+    source: repo,
+    build: {
+      builder: "DOCKERFILE",
+      dockerfilePath: "/apps/dataflow/Dockerfile",
+      watchPatterns: ["/apps/dataflow/src/snapshot/**"],
+    },
+    deploy: {
+      cronSchedule: dailyCron,
+      restartPolicyType: "NEVER",
+      startCommand: "bun apps/dataflow/src/snapshot/snapshot.ts",
+    },
+    env: {
+      GH_DATA_TOKEN: preserve(),
       S3_ACCESS_KEY: "${{shared.S3_ACCESS_KEY}}",
       S3_BUCKET: "${{shared.S3_BUCKET}}",
       S3_ENDPOINT: "${{shared.S3_ENDPOINT}}",
@@ -89,6 +115,6 @@ export default defineRailway(() => {
   });
 
   return project("CMU Maps", {
-    resources: [Postgres, server, dataflow, printer, postgresVolume],
+    resources: [Postgres, server, dataflow, dataSnapshot, printer, postgresVolume],
   });
 });

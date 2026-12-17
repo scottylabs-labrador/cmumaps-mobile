@@ -50,6 +50,34 @@ contain building-only destinations) before running the stricter refill.
 The older Intersection Lounge entry is one example. Its replacement targets MMC Floor A,
 the street level shown on the [CMU Housing plan](https://www.cmu.edu/housing/our-communities/residences/floor-plans/margaret-morrison-apartments/mma_101-105_street_level.pdf).
 
+## Data snapshot
+
+The `@cmumaps/data-snapshot` Railway job runs daily at 08:00 UTC, the same time as the
+deserializer. It reads `buildings.json`, `placements.json`, `floorplans.json`, `all-graph.json`,
+and `printers.json` from `floorplans/` in the S3 bucket and mirrors them, byte for byte, into the
+root of the `scottylabs-labrador/cmumaps-data` repository (the `data` submodule). Each file is
+validated with the deserializer's schemas first, so an invalid export is never committed. A
+missing `printers.json` leaves the repository copy as it is.
+
+It compares each file's git blob SHA with the branch head and, when any differ, makes a single
+commit through the GitHub Git Data API (`chore: sync floorplan data YYYY-MM-DD`, with the
+changed files listed in the body). When nothing differs it exits `0` without writing. The ref
+update is not forced, so a concurrent push fails the run instead of being overwritten. This
+repo's submodule pointer is not bumped automatically.
+
+| Variable         | Default                            | Purpose                               |
+| ---------------- | ---------------------------------- | ------------------------------------- |
+| `GH_DATA_TOKEN`  | required                           | GitHub token with Contents read/write |
+| `GH_DATA_REPO`   | `scottylabs-labrador/cmumaps-data` | Repository that stores the snapshot   |
+| `GH_DATA_BRANCH` | `main`                             | Branch that receives the commit       |
+
+`S3_ACCESS_KEY`, `S3_ENDPOINT`, and `S3_SECRET_KEY` are required, as for the deserializer. The
+token must be allowed to push directly to the branch. To run it locally with secrets from Bao:
+
+```zsh
+bun run --filter @cmumaps/dataflow snapshot:local
+```
+
 ## Campus eateries
 
 The daily Railway job refills the campus map, refreshes server caches, then scrapes CMU Dining

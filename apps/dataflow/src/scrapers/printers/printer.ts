@@ -1,13 +1,13 @@
 import { type CheerioAPI, load } from "cheerio";
 import { type Env, readEnv } from "../../deserializer/env.ts";
 import { buildPrinterRows } from "../../deserializer/printers.ts";
-import { buildingsSchema, floorplansSchema, placementsSchema } from "../../deserializer/schemas.ts";
+import { buildingsSchema, floorplansSchema, placementsSchema } from "../../schemas/map.ts";
 import {
   PRINTERS_KEY,
   type PrinterListing,
   printerListingSchema,
   printersSchema,
-} from "./printerSnapshot.ts";
+} from "../../schemas/printers.ts";
 import { type PrinterMap, resolvePrinterTargets } from "./printerTargets.ts";
 
 const SOURCE_URL = "https://www.cmu.edu/computing/services/endpoint/printing-kiosks/locations.html";

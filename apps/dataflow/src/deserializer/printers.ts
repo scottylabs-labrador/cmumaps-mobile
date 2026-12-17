@@ -1,5 +1,5 @@
 import type { building, floor, printer, room } from "@cmumaps/db/schema";
-import type { PrinterSnapshot } from "../scrapers/printers/printerSnapshot.ts";
+import type { PrinterSnapshot } from "../schemas/printers.ts";
 
 type Building = Pick<typeof building.$inferSelect, "buildingCode" | "name">;
 type Floor = Pick<typeof floor.$inferSelect, "buildingCode" | "floorLevel">;

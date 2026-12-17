@@ -1,11 +1,7 @@
 import { access, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { S3Client } from "bun";
-import {
-  PRINTERS_KEY,
-  type PrinterSnapshot,
-  printersSchema,
-} from "../scrapers/printers/printerSnapshot.ts";
+import { PRINTERS_KEY, type PrinterSnapshot, printersSchema } from "../schemas/printers.ts";
 import type { Env } from "./env.ts";
 import {
   type BuildingsFile,
@@ -16,7 +12,7 @@ import {
   graphSchema,
   type PlacementsFile,
   placementsSchema,
-} from "./schemas.ts";
+} from "../schemas/map.ts";
 
 /** Repo `data/floorplans` relative to this file (`apps/dataflow/src/deserializer`). */
 export const DEFAULT_LOCAL_FLOORPLANS_DIR = join(

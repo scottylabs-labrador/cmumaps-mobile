@@ -6,7 +6,7 @@ import { buildPrinterRows } from "./printers.ts";
 import { readRefreshConfig, refillThenRefresh, requestCacheRebuild } from "./refresh.ts";
 import type { FloorplanFiles } from "./s3.ts";
 import { loadFloorplans, loadFloorplansFromDir } from "./s3.ts";
-import type { RoomFile } from "./schemas.ts";
+import type { RoomFile } from "../schemas/map.ts";
 
 const CHUNK_SIZE = 5000;
 const OUTSIDE = "outside";

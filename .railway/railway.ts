@@ -74,7 +74,7 @@ export default defineRailway(() => {
   // Mirrors the bucket's floorplan files into the cmumaps-data repository at the same time
   // as the populate job. It is separate so neither job can block the other, and it has no
   // pre-deploy command because a deploy should not push a commit.
-  const dataSnapshot = service("@cmumaps/data-snapshot", {
+  const snapshot = service("@cmumaps/snapshot", {
     source: repo,
     build: {
       builder: "DOCKERFILE",
@@ -115,6 +115,6 @@ export default defineRailway(() => {
   });
 
   return project("CMU Maps", {
-    resources: [Postgres, server, dataflow, dataSnapshot, printer, postgresVolume],
+    resources: [Postgres, server, dataflow, snapshot, printer, postgresVolume],
   });
 });

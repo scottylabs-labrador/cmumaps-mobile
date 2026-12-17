@@ -18,13 +18,13 @@ bun run --filter @cmumaps/dataflow populate:local
 ```
 
 Required local files: `buildings.json`, `placements.json`, `floorplans.json`, and `graph.json`.
-If `graph.json` is absent, the local loader also accepts `all-graph.json`, the S3 filename.
 `printers.json` is optional (no printers if absent).
 
 Rooms in `floorplans.json` are keyed by building, floor, then room name. Graph nodes use
 `roomName` with their own building and floor. Import requires both files in the new format;
-UUID-based files are rejected before the database refill. Migrate both S3 objects before
-running the upgraded jobs. Apply `0005_room_keys` before the upgraded deserializer and
+UUID-based files are rejected before the database refill. Publish both migrated files to
+`floorplans/floorplans.json` and `floorplans/graph.json` in S3 before running the upgraded
+jobs. Apply `0005_room_keys` before the upgraded deserializer and
 repopulate from the matching exports so the database and graph use the same canonical map.
 The database migration backfills existing room targets and preserves map data where possible.
 It merges duplicate rooms, removes unnamed rooms, and leaves their nodes in place without
@@ -63,10 +63,10 @@ the street level shown on the [CMU Housing plan](https://www.cmu.edu/housing/our
 ## Data snapshot
 
 The `@cmumaps/snapshot` Railway job runs daily at 08:00 UTC, the same time as the
-deserializer. It reads `buildings.json`, `placements.json`, `floorplans.json`, `all-graph.json`,
+deserializer. It reads `buildings.json`, `placements.json`, `floorplans.json`, `graph.json`,
 and `printers.json` from `floorplans/` in the S3 bucket and mirrors them, byte for byte, into the
-root of the `scottylabs-labrador/cmumaps-data` repository (the `data` submodule). The graph is
-stored there as `graph.json`. Each file is validated with the deserializer's schemas first, so an
+root of the `scottylabs-labrador/cmumaps-data` repository (the `data` submodule). Each file is
+validated with the deserializer's schemas first, so an
 invalid export is never committed. A missing `printers.json` leaves the repository copy as it is.
 
 The job shallow-clones the branch, writes the files, and when `git` sees any difference makes a

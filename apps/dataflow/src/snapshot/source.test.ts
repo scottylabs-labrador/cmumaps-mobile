@@ -32,7 +32,7 @@ const objects: Record<string, unknown> = {
       },
     },
   },
-  "floorplans/all-graph.json": {
+  "floorplans/graph.json": {
     n1: {
       neighbors: {},
       coordinate: geo,
@@ -98,7 +98,7 @@ test("rejects graph entries that still use UUID room references", async () => {
   await expect(
     readSnapshotFiles(
       reader({
-        "floorplans/all-graph.json": encode({
+        "floorplans/graph.json": encode({
           n1: {
             neighbors: {},
             coordinate: geo,
@@ -109,7 +109,7 @@ test("rejects graph entries that still use UUID room references", async () => {
         }),
       }),
     ),
-  ).rejects.toThrow("Invalid floorplans/all-graph.json");
+  ).rejects.toThrow("Invalid floorplans/graph.json");
 });
 
 test("rejects text that is not JSON", async () => {
@@ -120,7 +120,7 @@ test("rejects text that is not JSON", async () => {
 
 test("fails when a required file is missing", async () => {
   const read = reader({
-    "floorplans/all-graph.json": Object.assign(new Error("missing"), { code: "NoSuchKey" }),
+    "floorplans/graph.json": Object.assign(new Error("missing"), { code: "NoSuchKey" }),
   });
   await expect(readSnapshotFiles(read)).rejects.toThrow("missing");
 });

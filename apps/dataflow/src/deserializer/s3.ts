@@ -94,15 +94,13 @@ export async function loadFloorplans(env: Env): Promise<FloorplanFiles> {
   const floorplans = await readJson(client, "floorplans/floorplans.json", (data) =>
     floorplansSchema.parse(data),
   );
-  const graph = await readJson(client, "floorplans/all-graph.json", (data) =>
-    graphSchema.parse(data),
-  );
+  const graph = await readJson(client, "floorplans/graph.json", (data) => graphSchema.parse(data));
   const printers = await loadPrinterSnapshot(() => client.file(PRINTERS_KEY).text());
 
   return { buildings, placements, floorplans, graph, printers };
 }
 
-/** Load the local snapshot. The graph has a different filename in S3. */
+/** Load the local snapshot. */
 export async function loadFloorplansFromDir(
   dir: string = DEFAULT_LOCAL_FLOORPLANS_DIR,
 ): Promise<FloorplanFiles> {
@@ -115,12 +113,7 @@ export async function loadFloorplansFromDir(
   const floorplans = await readLocalJson(dir, "floorplans.json", (data) =>
     floorplansSchema.parse(data),
   );
-  const graphFile =
-    (await localFileExists(join(dir, "graph.json"))) ||
-    !(await localFileExists(join(dir, "all-graph.json")))
-      ? "graph.json"
-      : "all-graph.json";
-  const graph = await readLocalJson(dir, graphFile, (data) => graphSchema.parse(data));
+  const graph = await readLocalJson(dir, "graph.json", (data) => graphSchema.parse(data));
   const printers = await loadLocalPrinterSnapshot(dir);
 
   return { buildings, placements, floorplans, graph, printers };

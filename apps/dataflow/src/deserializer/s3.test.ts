@@ -50,11 +50,11 @@ const graph = {
   },
 };
 
-async function writeRequired(dir: string, graphFile = "graph.json") {
+async function writeRequired(dir: string) {
   await writeFile(join(dir, "buildings.json"), JSON.stringify(buildings));
   await writeFile(join(dir, "placements.json"), JSON.stringify(placements));
   await writeFile(join(dir, "floorplans.json"), JSON.stringify(floorplans));
-  await writeFile(join(dir, graphFile), JSON.stringify(graph));
+  await writeFile(join(dir, "graph.json"), JSON.stringify(graph));
 }
 
 test("loadFloorplansFromDir reads required files and treats printers as optional", async () => {
@@ -71,13 +71,14 @@ test("loadFloorplansFromDir reads required files and treats printers as optional
   }
 });
 
-test("accepts the S3 graph filename locally only when graph.json is missing", async () => {
+test("requires a valid graph.json", async () => {
   const dir = await mkdtemp(join(tmpdir(), "floorplans-"));
   try {
-    await writeRequired(dir, "all-graph.json");
-    expect((await loadFloorplansFromDir(dir)).graph["n1"]?.roomName).toBe("100 ?");
-    await writeFile(join(dir, "graph.json"), "{}");
-    expect((await loadFloorplansFromDir(dir)).graph).toEqual({});
+    await writeRequired(dir);
+    await rm(join(dir, "graph.json"));
+    await expect(loadFloorplansFromDir(dir)).rejects.toThrow(
+      /Missing local floorplan file: .*graph\.json/,
+    );
     await writeFile(join(dir, "graph.json"), "{");
     await expect(loadFloorplansFromDir(dir)).rejects.toThrow();
   } finally {

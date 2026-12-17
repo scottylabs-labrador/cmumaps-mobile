@@ -50,6 +50,37 @@ contain building-only destinations) before running the stricter refill.
 The older Intersection Lounge entry is one example. Its replacement targets MMC Floor A,
 the street level shown on the [CMU Housing plan](https://www.cmu.edu/housing/our-communities/residences/floor-plans/margaret-morrison-apartments/mma_101-105_street_level.pdf).
 
+## Campus eateries
+
+The daily Railway job refills the campus map, refreshes server caches, then scrapes CMU Dining
+directly into PostgreSQL. Pushes to the watched dataflow and schema files also run this
+sequence. Eatery data is not stored in S3.
+
+To refresh just the eateries against a migrated, populated local database, run:
+
+```zsh
+bun run --filter @cmumaps/dataflow populate:eateries
+```
+
+Append `--dry-run` to print the proposed rows and omissions as JSON without changing the
+database. Both modes check the live dining list against the explicit mapping in
+`src/scrapers/eateries/targets.ts`. CMU Dining does not publish Rooms, so a person picks each
+one. Entries use the building code, floor, and room name instead of a room UUID, because UUIDs
+have changed between floorplan snapshots. When a new concept appears, find its Room in the
+floorplan and add a line with the evidence. More than one concept can share a Room. An eatery
+with no Room, such as a food truck, can instead point at the nearest outside node to a
+coordinate (within 30 m, or the eatery is omitted).
+
+A complete scrape replaces the Eatery table in one transaction. If a mapping is missing or its
+Room no longer exists, the job **commits the valid rows**, reports each omitted concept, and
+exits `1`. Fix the mappings and rerun the eatery command. An unreadable source is different:
+the scraper does not start a replacement. Because the map refill truncates Rooms with
+`CASCADE`, eateries are empty after a committed refill until the scraper writes them again. A
+failed standalone fetch leaves the previous rows intact.
+
+Apply the `0004_eatery` migration before the eatery job runs. The server's pre-deploy applies
+it, so deploy the server first.
+
 ## Cache refresh rollout and recovery
 
 Deploy the updated server before enabling the updated Railway dataflow service. An old

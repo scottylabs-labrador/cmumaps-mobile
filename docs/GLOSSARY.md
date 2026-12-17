@@ -19,6 +19,10 @@ _Avoid_: Story
 **Printer**:
 One advertised destination where campus printing is available, regardless of how many devices are there.
 
+**Eatery**:
+One dining venue run through CMU Dining, shown at a Room. A food truck with no Room is shown at an outside point instead. Several Eateries can share a Room.
+_Avoid_: Restaurant, food place
+
 **Printer Scope**:
 The search constraint that limits results to Printers.
 _Avoid_: Printer mode, browse mode

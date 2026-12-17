@@ -42,7 +42,7 @@ export default defineRailway(() => {
   const populate = "bun run --cwd apps/dataflow populate:daily";
   // Pre-deploy runs on watched pushes. Cron runs the start command at 08:00 UTC, which is 03:00
   // or 04:00 in Pittsburgh.
-  const deserializer = service("@cmumaps/deserializer", {
+  const dataflow = service("@cmumaps/dataflow", {
     source: repo,
     build: {
       builder: "DOCKERFILE",
@@ -89,6 +89,6 @@ export default defineRailway(() => {
   });
 
   return project("CMU Maps", {
-    resources: [Postgres, server, deserializer, printer, postgresVolume],
+    resources: [Postgres, server, dataflow, printer, postgresVolume],
   });
 });

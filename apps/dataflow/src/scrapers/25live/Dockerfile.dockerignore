@@ -1,0 +1,17 @@
+**
+!package.json
+!bun.lock
+!patches/
+!patches/**
+!apps/
+!apps/*/
+!apps/*/package.json
+!apps/dataflow/src/
+!apps/dataflow/src/scrapers/
+!apps/dataflow/src/scrapers/25live/
+!apps/dataflow/src/scrapers/25live/*.ts
+apps/dataflow/src/scrapers/25live/*.test.ts
+!apps/dataflow/src/scrapers/25live/railway-start.sh
+!packages/
+!packages/*/
+!packages/*/package.json

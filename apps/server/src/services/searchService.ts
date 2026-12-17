@@ -18,6 +18,17 @@ async function getOrBuildSearchContext() {
 export interface SearchFilters {
   printerOnly: boolean;
   capabilities: readonly PrinterCapability[];
+  /** Food Scope: only Eateries are eligible. */
+  foodOnly?: boolean;
+}
+
+// Eateries are indexed with everything else, so they score by the same BM25 corpus statistics.
+// They are returned only in Food Scope: Rooms already carry most Eatery names, and older apps
+// cannot render the Eatery document type.
+function matchesScope(doc: Document, filters?: SearchFilters) {
+  if (doc.type === "eatery") return filters?.foodOnly === true;
+  if (filters?.foodOnly) return false;
+  return matchesPrinterScope(doc, filters);
 }
 
 function matchesPrinterScope(doc: Document, filters?: SearchFilters) {
@@ -36,7 +47,10 @@ async function scoreSearch(query: string, lat?: number, lon?: number, filters?: 
   const pos = coordinates && isValidSearchPosition(coordinates) ? coordinates : undefined;
   // Bare "printer" outside Printer Scope: seed every printer and sort by distance.
   const nearbyPrinters =
-    Boolean(pos) && !filters?.printerOnly && /^(printer|printers|printing)$/iu.test(query.trim());
+    Boolean(pos) &&
+    !filters?.printerOnly &&
+    !filters?.foodOnly &&
+    /^(printer|printers|printing)$/iu.test(query.trim());
 
   const numDocs = Object.keys(documents).length;
   const overallScores = new Map<string, number>();
@@ -55,7 +69,7 @@ async function scoreSearch(query: string, lat?: number, lon?: number, filters?: 
     const docFreq = relDocs.length;
     for (const [docId, termFreq] of relDocs) {
       const doc = documents[docId];
-      if (!doc || !matchesPrinterScope(doc, filters)) continue;
+      if (!doc || !matchesScope(doc, filters)) continue;
 
       const score = BM25Term(termFreq, doc.numTerms, docFreq, numDocs, avgDl);
       overallScores.set(docId, (overallScores.get(docId) ?? 0) + score);

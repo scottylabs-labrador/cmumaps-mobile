@@ -2,6 +2,7 @@ import type { Buildings, Floor, GeoCoordinate, GeoNodes, RoomType } from "@cmuma
 import { db } from "@cmumaps/db/client";
 import { buildingService } from "../../services/buildingService.ts";
 import { formatRoomId } from "../roomId.ts";
+import { eateryToDocument } from "./eateries.ts";
 import { parseQuery } from "./parse.ts";
 import { printerRoutingTargets, printerToDocument } from "./printers.ts";
 import type { Document, FloorPlans, SearchIndex } from "./types.ts";
@@ -284,10 +285,16 @@ export async function getSearchContext(
   database: Pick<typeof db, "query"> = db,
   graph: GeoNodes = {},
 ) {
-  const [buildings, floorplans, printerRows, floorRows] = await Promise.all([
+  const [buildings, floorplans, printerRows, eateryRows, floorRows] = await Promise.all([
     buildingService.getBuildings(database),
     getFloorplans(database),
     database.query.printer.findMany(),
+    database.query.eatery.findMany({
+      with: {
+        room: { columns: { floorLevel: true, labelLatitude: true, labelLongitude: true } },
+        node: { columns: { latitude: true, longitude: true } },
+      },
+    }),
     database.query.floor.findMany({
       columns: {
         buildingCode: true,
@@ -314,6 +321,13 @@ export async function getSearchContext(
     if (!result) continue; // Older imports can contain an unmapped Printer.
     const key = `printer:${result.doc.id}`;
     if (documents[key]) throw new Error(`Duplicate Printer map target: ${result.doc.id}`);
+    documents[key] = result.doc;
+    insertTerms(index, result.terms, key);
+  }
+  for (const row of eateryRows) {
+    const result = eateryToDocument(row);
+    if (!result) continue;
+    const key = `eatery:${result.doc.id}`;
     documents[key] = result.doc;
     insertTerms(index, result.terms, key);
   }

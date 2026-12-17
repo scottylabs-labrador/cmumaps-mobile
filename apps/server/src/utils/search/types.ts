@@ -1,14 +1,21 @@
 export type SearchIndex = Record<string, [string, number][]>;
 
-import type { Floor, GeoCoordinate, PrinterDetails, RoomType } from "@cmumaps/common";
+import type {
+  EateryDetails,
+  Floor,
+  GeoCoordinate,
+  PrinterDetails,
+  RoomType,
+} from "@cmumaps/common";
 
 export interface Document {
   id: string;
   nameWithSpace: string;
   fullNameWithSpace: string;
   labelPosition: GeoCoordinate | null;
-  type: "room" | "building" | "floor" | "printer";
+  type: "room" | "building" | "floor" | "printer" | "eatery";
   printer?: PrinterDetails;
+  eatery?: EateryDetails;
   roomType?: RoomType;
   floor?: Floor;
   alias: string;

@@ -34,6 +34,8 @@ const rooms = {
       "100 ?": {
         labelPosition: geo,
         type: "Room",
+        aliases: ["First alias", "Map label"],
+        displayAlias: "Map label",
       },
     },
   },
@@ -66,7 +68,11 @@ test("loadFloorplansFromDir reads required files and treats printers as optional
     const files = await loadFloorplansFromDir(dir);
     expect(Object.keys(files.buildings)).toEqual(["WEH"]);
     expect(files.graph["n1"]?.roomName).toBe("100 ?");
-    expect(files.floorplans["WEH"]?.["1"]?.["100 ?"]?.type).toBe("Room");
+    expect(files.floorplans["WEH"]?.["1"]?.["100 ?"]).toMatchObject({
+      type: "Room",
+      aliases: ["First alias", "Map label"],
+      displayAlias: "Map label",
+    });
     expect(files.printers).toBeNull();
   } finally {
     await rm(dir, { recursive: true, force: true });

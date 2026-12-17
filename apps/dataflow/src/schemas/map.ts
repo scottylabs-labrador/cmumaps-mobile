@@ -49,6 +49,7 @@ const roomMetadataSchema = z.strictObject({
   labelPosition: geoCoordinate,
   type: z.string(),
   aliases: z.array(z.string()).nullish(),
+  displayAlias: z.string().min(1).optional(),
 });
 
 const roomOutlineSchema = z.strictObject({

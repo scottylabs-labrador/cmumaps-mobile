@@ -24,12 +24,12 @@ interface Rows {
 
 function aliasesFor(buildingCode: string, roomName: string, roomFile: RoomFile): Rows["aliases"] {
   const names = roomFile.aliases ?? [];
-  const display = names[0];
+  const display = roomFile.displayAlias ?? names[0];
   if (display === undefined) {
     return [];
   }
 
-  return [...new Set(names)]
+  return [...new Set([...names, display])]
     .filter((name) => name.length > 0)
     .map((name) => ({
       alias: name,

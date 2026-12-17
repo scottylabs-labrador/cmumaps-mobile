@@ -75,7 +75,6 @@ const createInMemoryAdapter = (
   routesByPair: Record<string, Record<string, PreciseRoute>>,
 ): CampusDataAdapter => ({
   getBuildings: async () => buildings,
-  search: async () => [],
   getFloorplan: async (floorCode) => (floorCode === "CUC-2" ? cucFloor2 : {}),
   getRoutes: async (start, end) => {
     const hit = routesByPair[`${start}->${end}`];

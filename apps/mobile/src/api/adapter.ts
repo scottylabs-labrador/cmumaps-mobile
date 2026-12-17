@@ -14,7 +14,6 @@ export interface SearchDocument {
 
 export interface CampusDataAdapter {
   getBuildings: () => Promise<Buildings>;
-  search: (query: string) => Promise<SearchDocument[]>;
   getFloorplan: (floorCode: string) => Promise<GeoRooms>;
   getRoutes: (start: string, end: string) => Promise<Record<string, PreciseRoute>>;
 }

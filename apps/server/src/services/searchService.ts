@@ -103,14 +103,6 @@ export const searchService = {
     return documents[`printer:${id}`]?.printer;
   },
 
-  async search(query: string, n?: number, lat?: number, lon?: number): Promise<Document[]> {
-    const { documents, scoredDocs, compare } = await scoreSearch(query, lat, lon);
-    return scoredDocs
-      .sort(compare)
-      .slice(0, n ?? DEFAULT_NUM_RESULTS)
-      .map(([docId]) => documents[docId]);
-  },
-
   async searchPage(
     query: string,
     offset: number,

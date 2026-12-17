@@ -58,8 +58,3 @@ test.each([
 ])("rejects offset %s and limit %s when either is out of bounds", async (offset, limit) => {
   await expect(controller.searchPage("a", offset, limit)).rejects.toMatchObject({ status: 400 });
 });
-
-test("legacy search still returns a plain array with its original tie order and custom limit", async () => {
-  expect(await controller.search("a")).toHaveLength(20);
-  expect(await controller.search("a", 2)).toMatchObject([{ id: "room-21" }, { id: "room-20" }]);
-});

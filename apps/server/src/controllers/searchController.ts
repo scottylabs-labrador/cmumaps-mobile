@@ -12,16 +12,6 @@ const MAX_PAGE_SIZE = 100;
 @Security(BEARER_AUTH, [])
 @Route("search")
 export class SearchController {
-  @Get("/")
-  public async search(
-    @Query() query: string,
-    @Query() n?: number,
-    @Query() lat?: number,
-    @Query() lon?: number,
-  ): Promise<Document[]> {
-    return await searchService.search(query, n, lat, lon);
-  }
-
   @Get("page")
   public async searchPage(
     @Query() query: string,

@@ -30,10 +30,6 @@ const apiGet = async <T>(path: string, signal?: AbortSignal): Promise<T> => {
 
 export const httpCampusDataAdapter: CampusDataAdapter = {
   getBuildings: () => apiGet<Buildings>("/buildings"),
-  search: (query) => {
-    const params = new URLSearchParams({ query });
-    return apiGet<SearchDocument[]>(`/search?${params.toString()}`);
-  },
   getFloorplan: (floorCode) =>
     apiGet<GeoRooms>(`/floors/${encodeURIComponent(floorCode)}/floorplan`),
   getRoutes: (start, end) => {

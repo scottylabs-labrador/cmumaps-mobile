@@ -33,7 +33,7 @@ const room = (buildingCode: string, floorLevel: string, name: string): EateryTar
 });
 
 export const eateryTargets: ReadonlyMap<number, EateryTarget> = new Map([
-  [82, room("RES", "1", "121")], // TAHINI: alias
+  [82, room("RES", "1", "121.2")], // TAHINI: alias
   [84, room("CFA", "1", "134A")], // ZEBRA LOUNGE: alias
   [92, room("POS", "A", "A36")], // THE EXCHANGE: alias
   [94, room("WEH", "5", "5000A")], // LA PRIMA ESPRESSO: alias
@@ -49,18 +49,18 @@ export const eateryTargets: ReadonlyMap<number, EateryTarget> = new Map([
   [136, room("TEP", "2", "2007")], // MILLIE'S COFFEE 'N' CREAMERY: alias
   [138, room("CUC", "2", "233")], // OLA OLA: chosen (The Marketplace)
   [148, room("MI", "4", "401")], // MARKET C at STEPHANIE'S: alias
-  [154, room("TEP", "2", "2008")], // TEPPER EATERY at ROHR COMMONS: alias
-  [155, room("SC", "LL", "LL001")], // WILD BLUE SUSHI: alias, Scott Hall lower level
+  [154, room("TEP", "2", "2016")], // TEPPER EATERY at ROHR COMMONS: alias
+  [155, room("SC", "4", "4S101")], // WILD BLUE SUSHI: alias, Ruge Atrium (dining API says lower level)
   [173, room("TEP", "2", "2016")], // FORBES AVENUE SUBS: alias
   [174, room("CUC", "2", "231")], // REVOLUTION NOODLE: alias
-  [178, room("RES", "1", "121")], // THE EDGE CAFE & MARKET: alias
-  [179, room("TEP", "2", "2008")], // CAPITAL GRAINS: Rohr Commons Eatery, alias
+  [178, room("RES", "1", "121.1")], // THE EDGE CAFE & MARKET: alias
+  [179, room("TEP", "2", "2016")], // CAPITAL GRAINS: Rohr Commons Eatery, alias
   [180, room("FBA", "1", "SM130")], // SCOTTY'S MARKET BY SALEM'S: alias
   [186, room("SH", "1", "101A")], // REDHAWK COFFEE: inferred, only Dining room on the floor
   [188, room("MOR", "B", "B104")], // STACK'D UNDERGROUND: history
   [190, room("MOR", "B", "B104")], // STACK'D DESSERT BAR: history, same lower level space
   [191, room("HMC", "2", "201")], // SHAKE SMART: chosen
-  [194, room("RES", "1", "121")], // SWEET PLANTAIN: Tahini space, alias
+  [194, room("RES", "1", "116A")], // SWEET PLANTAIN: alias
   [201, room("FBA", "1", "SM131")], // SALEM'S HOT BAR: chosen
   [202, room("RES", "1", "111")], // FIRE AND STONE: chosen
   [204, room("HL", "1", "106")], // MAGGIE MURPH CAFE BY DE FER: alias (HL 110 is the De Fer counter)

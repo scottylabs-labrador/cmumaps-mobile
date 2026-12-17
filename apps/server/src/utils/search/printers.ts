@@ -61,7 +61,7 @@ export function printerToDocument(
     labelPosition,
     waypoint:
       endpoint === "room"
-        ? roomId!
+        ? `room:${roomId}`
         : endpoint === "floor"
           ? `floor:${floorId}`
           : `building:${buildingCode}`,

@@ -60,7 +60,7 @@ test("Printer documents index supported capabilities and use their mapped positi
   );
   expect(result?.doc.printer).toMatchObject({
     id: "HALL-101",
-    waypoint: "room1",
+    waypoint: "room:room1",
     labelPosition: roomPosition,
   });
   expect(result?.terms).toContain("upl");

@@ -192,7 +192,7 @@ describe("campusTarget", () => {
         },
         null,
       ).query,
-    ).toBe("room-rangos");
+    ).toBe("room:room-rangos");
   });
 
   test("parses URL paths and floor fallback into Building, Floor, Room, and coordinates", () => {

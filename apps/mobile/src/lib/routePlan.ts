@@ -87,11 +87,11 @@ export const resolveWaypointData = (
         return { label: "Your Location (unavailable)" };
       }
       return {
-        query: `${userPosition.latitude},${userPosition.longitude}`,
+        query: `coordinate:${userPosition.latitude},${userPosition.longitude}`,
         label: "Your Location",
       };
     case "coordinate":
-      return { query: parsed.token, label: "Pinned place" };
+      return { query: `coordinate:${parsed.token}`, label: "Pinned place" };
     case "printer":
       if (printer?.id === parsed.id) {
         return {
@@ -103,7 +103,7 @@ export const resolveWaypointData = (
       return { label: "Printer", error: printer === undefined ? undefined : "Printer unavailable" };
     case "building":
       return {
-        query: parsed.buildingCode,
+        query: `building:${parsed.buildingCode}`,
         label: buildings?.[parsed.buildingCode]?.name ?? parsed.buildingCode,
         buildingCode: parsed.buildingCode,
       };
@@ -124,7 +124,7 @@ export const resolveWaypointData = (
         };
       }
       return {
-        query: room.id,
+        query: `room:${room.id}`,
         label: room.alias || `${building?.name ?? parsed.buildingCode} ${parsed.roomName}`,
         buildingCode: parsed.buildingCode,
       };

@@ -1,6 +1,21 @@
 import type { GeoNodes } from "@cmumaps/common";
 import { expect, test } from "vite-plus/test";
-import { getPreciseRoute, waypointToNodes } from "./pathfinder.ts";
+import { getPreciseRoute, parseWaypoint, waypointToNodes } from "./pathfinder.ts";
+
+test("parses all explicit waypoint types and keeps legacy inputs working", () => {
+  const coordinate = { type: "Coordinate", coordinate: { latitude: 40, longitude: -79 } };
+  const building = { type: "Building", buildingCode: "BH" };
+  const roomId = "03b1ddb1-28cb-590d-9a9f-850200737bef";
+  expect(parseWaypoint("coordinate:40,-79")).toEqual(coordinate);
+  expect(parseWaypoint("40,-79")).toEqual(coordinate);
+  expect(parseWaypoint("building:BH")).toEqual(building);
+  expect(parseWaypoint("BH")).toEqual(building);
+  expect(parseWaypoint("floor:BH-A")).toEqual({ type: "Floor", floorCode: "BH-A" });
+  expect(parseWaypoint(`room:${roomId}`)).toEqual({ type: "Room", roomId });
+  expect(parseWaypoint(roomId)).toEqual({ type: "Room", roomId });
+  expect(parseWaypoint("room:DH-1")).toEqual({ type: "Room", roomId: "DH-1" });
+  expect(() => parseWaypoint("coordinate:40,")).toThrow("Invalid coordinate waypoint");
+});
 
 test("building fallback and route serialization leave the shared graph unchanged", () => {
   const node = {

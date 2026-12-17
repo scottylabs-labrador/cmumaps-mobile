@@ -30,6 +30,9 @@ const findClosestNeighbors = (
 };
 
 export const parseWaypoint = (s: string): WayPoint => {
+  if (s.startsWith("room:")) {
+    return { type: "Room", roomId: s.slice("room:".length) };
+  }
   const waypoint = s.trim();
 
   if (waypoint.startsWith("building:")) {
@@ -40,19 +43,25 @@ export const parseWaypoint = (s: string): WayPoint => {
     return { type: "Floor", floorCode: waypoint.slice("floor:".length) };
   }
 
-  if (waypoint.includes(",")) {
-    const [latStr, lonStr] = waypoint.split(",");
+  const explicitCoordinate = waypoint.startsWith("coordinate:");
+  const coordinate = explicitCoordinate ? waypoint.slice("coordinate:".length) : waypoint;
+  if (coordinate.includes(",")) {
+    const [latStr, lonStr, extra] = coordinate.split(",");
     const latitude = Number(latStr);
     const longitude = Number(lonStr);
-    if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
+    if (
+      latStr?.trim() &&
+      lonStr?.trim() &&
+      extra === undefined &&
+      Number.isFinite(latitude) &&
+      Number.isFinite(longitude)
+    ) {
       return { type: "Coordinate", coordinate: { latitude, longitude } };
     }
   }
+  if (explicitCoordinate) throw new Error("Invalid coordinate waypoint");
   if (waypoint.length < 5) {
     return { type: "Building", buildingCode: waypoint };
-  }
-  if (waypoint.length === 36 && !waypoint.includes(",")) {
-    return { type: "Room", roomId: waypoint };
   }
   // For now, treat unknown as room
   return { type: "Room", roomId: waypoint };

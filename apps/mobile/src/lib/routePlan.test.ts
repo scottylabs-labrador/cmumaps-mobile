@@ -102,17 +102,30 @@ describe("routePlan", () => {
     },
     support: [],
     labelPosition: { latitude: 40.4435, longitude: -79.9421 },
-    waypoint: "actual-server-room-id",
+    waypoint: "room:actual-server-room-id",
     waypointLabel: "Rangos Printer",
   };
   const printerToken = `printer:${printer.id}`;
+
+  test("uses explicit prefixes for current location, pins, and floors", () => {
+    const location = { latitude: 40.443, longitude: -79.944 };
+    expect(resolveWaypointData("user", buildings, undefined, location).query).toBe(
+      "coordinate:40.443,-79.944",
+    );
+    expect(resolveWaypointData("40.443,-79.944", buildings, undefined, null).query).toBe(
+      "coordinate:40.443,-79.944",
+    );
+    expect(resolveWaypointData("floor:CUC-2", buildings, undefined, null).query).toBe(
+      "floor:CUC-2",
+    );
+  });
 
   test("routes to and from a printer using its server waypoint and label", async () => {
     const route = sampleRoute(300);
     const adapter = {
       ...createInMemoryAdapter({
-        [`GHC->${printer.waypoint}`]: { Fastest: route },
-        [`${printer.waypoint}->GHC`]: { Fastest: route },
+        [`building:GHC->${printer.waypoint}`]: { Fastest: route },
+        [`${printer.waypoint}->building:GHC`]: { Fastest: route },
       }),
       getPrinter: async (id: string) => (id === printer.id ? printer : null),
     };
@@ -238,7 +251,7 @@ describe("routePlan", () => {
 
   test("falls back from Fastest to Inside when only Inside exists via in-memory adapter", async () => {
     const adapter = createInMemoryAdapter({
-      "GHC->room-222b": { Inside: sampleRoute(520) },
+      "building:GHC->room:room-222b": { Inside: sampleRoute(520) },
     });
 
     const { start, end, plan } = await planRouteWithAdapter(adapter, {
@@ -290,7 +303,7 @@ describe("routePlan", () => {
     });
 
     expect(floorRequests).toEqual(["GHC-4"]);
-    expect(routeRequests).toEqual([["room-ghc-4401", "CUC"]]);
+    expect(routeRequests).toEqual([["room:room-ghc-4401", "building:CUC"]]);
     expect(start.label).toBe("GHC classroom");
     expect(plan.status).toBe("ready");
     expect(plan.canGo).toBe(true);

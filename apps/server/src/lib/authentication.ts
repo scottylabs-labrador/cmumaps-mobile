@@ -28,7 +28,6 @@ declare module "express" {
 
 // TSAO `resolve` will attach the user object to the request object
 declare global {
-  // biome-ignore lint/style/noNamespace: Express uses global namespace
   namespace Express {
     interface User {
       sub: string;
@@ -48,7 +47,6 @@ export function expressAuthentication(
   // so we can return the most relevant error to the client in errorHandler
   request.authErrors = request.authErrors ?? [];
 
-  // biome-ignore lint/nursery/noMisusedPromises: Weird TSOA quirks
   return new Promise((resolve, reject) => {
     if (securityName === OIDC_AUTH) {
       return validateOidc(request, reject, resolve, scopes);

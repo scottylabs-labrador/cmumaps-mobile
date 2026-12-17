@@ -1,4 +1,3 @@
-/** biome-ignore-all lint/style/useNamingConvention: TODO: use the right naming convention */
 import type { GeoNodes, PreciseRoute } from "@cmumaps/common";
 import { db } from "@cmumaps/db/client";
 import { building as buildingTable } from "@cmumaps/db/schema";

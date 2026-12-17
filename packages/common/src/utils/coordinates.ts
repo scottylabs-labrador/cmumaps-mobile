@@ -1,4 +1,3 @@
-/** biome-ignore-all lint/style/useNumericSeparators: Ratios looks better without separators */
 import type {
   GeoCoordinate,
   GeoNode,

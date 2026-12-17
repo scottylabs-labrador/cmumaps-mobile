@@ -18,7 +18,7 @@ bun run --filter @cmumaps/dataflow populate:local
 ```
 
 Required local files: `buildings.json`, `placements.json`, `floorplans.json`, `all-graph.json`.
-`osm-pois.json` and `printers.json` are optional (empty POIs / no printers if absent).
+`printers.json` is optional (no printers if absent).
 
 ## Printer snapshot
 

@@ -1,5 +1,5 @@
 import { db } from "@cmumaps/db/client";
-import { alias, building, edge, floor, node, poi, printer, room } from "@cmumaps/db/schema";
+import { alias, building, edge, floor, node, printer, room } from "@cmumaps/db/schema";
 import { sql } from "drizzle-orm";
 import { readEnv } from "./env.ts";
 import { buildPrinterRows } from "./printers.ts";
@@ -19,7 +19,6 @@ interface Rows {
   aliases: (typeof alias.$inferInsert)[];
   nodes: (typeof node.$inferInsert)[];
   edges: (typeof edge.$inferInsert)[];
-  pois: (typeof poi.$inferInsert)[];
   printers: (typeof printer.$inferInsert)[];
 }
 
@@ -123,18 +122,9 @@ function buildRows(files: FloorplanFiles): Rows {
     }
   }
 
-  const pois: Rows["pois"] = Object.values(files.pois).map((entry) => ({
-    poiId: entry.poiId,
-    type: entry.type,
-    latitude: entry.latitude,
-    longitude: entry.longitude,
-    buildingCode: entry.buildingCode ?? null,
-    floorLevel: entry.floorLevel ?? null,
-  }));
-
   const printers =
     files.printers === null ? [] : buildPrinterRows(files.printers, { buildings, floors, rooms });
-  return { buildings, floors, rooms, aliases, nodes, edges, pois, printers };
+  return { buildings, floors, rooms, aliases, nodes, edges, printers };
 }
 
 async function insertChunks<T>(rows: T[], insert: (chunk: T[]) => Promise<unknown>): Promise<void> {
@@ -156,7 +146,6 @@ async function refill(rows: Rows): Promise<void> {
     await insertChunks(rows.aliases, (chunk) => tx.insert(alias).values(chunk));
     await insertChunks(rows.nodes, (chunk) => tx.insert(node).values(chunk));
     await insertChunks(rows.edges, (chunk) => tx.insert(edge).values(chunk));
-    await insertChunks(rows.pois, (chunk) => tx.insert(poi).values(chunk));
     await insertChunks(rows.printers, (chunk) => tx.insert(printer).values(chunk));
   });
 }
@@ -173,7 +162,7 @@ try {
     async () => {
       await refill(rows);
       console.log(
-        `Populated ${rows.buildings.length} buildings, ${rows.floors.length} floors, ${rows.rooms.length} rooms, ${rows.aliases.length} aliases, ${rows.nodes.length} nodes, ${rows.edges.length} edges, ${rows.pois.length} pois, ${rows.printers.length} printers`,
+        `Populated ${rows.buildings.length} buildings, ${rows.floors.length} floors, ${rows.rooms.length} rooms, ${rows.aliases.length} aliases, ${rows.nodes.length} nodes, ${rows.edges.length} edges, ${rows.printers.length} printers`,
       );
     },
     refresh && (() => requestCacheRebuild(refresh)),

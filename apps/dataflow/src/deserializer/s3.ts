@@ -16,8 +16,6 @@ import {
   graphSchema,
   type PlacementsFile,
   placementsSchema,
-  type PoisFile,
-  poisSchema,
 } from "./schemas.ts";
 
 /** Repo `data/floorplans` relative to this file (`apps/dataflow/src/deserializer`). */
@@ -64,7 +62,6 @@ export interface FloorplanFiles {
   placements: PlacementsFile;
   floorplans: FloorplansFile;
   graph: GraphFile;
-  pois: PoisFile;
   printers: PrinterSnapshot | null;
 }
 
@@ -87,12 +84,6 @@ async function loadLocalPrinterSnapshot(dir: string): Promise<PrinterSnapshot | 
   return printersSchema.parse(JSON.parse(await readFile(path, "utf8")));
 }
 
-async function loadLocalPois(dir: string): Promise<PoisFile> {
-  const path = join(dir, "osm-pois.json");
-  if (!(await localFileExists(path))) return {};
-  return poisSchema.parse(JSON.parse(await readFile(path, "utf8")));
-}
-
 export async function loadFloorplans(env: Env): Promise<FloorplanFiles> {
   const client = new S3Client({
     accessKeyId: env.S3_ACCESS_KEY,
@@ -113,10 +104,9 @@ export async function loadFloorplans(env: Env): Promise<FloorplanFiles> {
   const graph = await readJson(client, "floorplans/all-graph.json", (data) =>
     graphSchema.parse(data),
   );
-  const pois = await readJson(client, "floorplans/osm-pois.json", (data) => poisSchema.parse(data));
   const printers = await loadPrinterSnapshot(() => client.file(PRINTERS_KEY).text());
 
-  return { buildings, placements, floorplans, graph, pois, printers };
+  return { buildings, placements, floorplans, graph, printers };
 }
 
 /** Load floorplan JSON from a local directory (same filenames as under `floorplans/` in S3). */
@@ -133,8 +123,7 @@ export async function loadFloorplansFromDir(
     floorplansSchema.parse(data),
   );
   const graph = await readLocalJson(dir, "all-graph.json", (data) => graphSchema.parse(data));
-  const pois = await loadLocalPois(dir);
   const printers = await loadLocalPrinterSnapshot(dir);
 
-  return { buildings, placements, floorplans, graph, pois, printers };
+  return { buildings, placements, floorplans, graph, printers };
 }

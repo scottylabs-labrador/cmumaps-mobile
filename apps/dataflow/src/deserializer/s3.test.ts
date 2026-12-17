@@ -60,14 +60,13 @@ async function writeRequired(dir: string) {
   await writeFile(join(dir, "all-graph.json"), JSON.stringify(graph));
 }
 
-test("loadFloorplansFromDir reads required files and treats pois/printers as optional", async () => {
+test("loadFloorplansFromDir reads required files and treats printers as optional", async () => {
   const dir = await mkdtemp(join(tmpdir(), "floorplans-"));
   try {
     await writeRequired(dir);
     const files = await loadFloorplansFromDir(dir);
     expect(Object.keys(files.buildings)).toEqual(["WEH"]);
     expect(Object.keys(files.graph)).toEqual(["n1"]);
-    expect(files.pois).toEqual({});
     expect(files.printers).toBeNull();
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -79,28 +78,6 @@ test("loadFloorplansFromDir throws when a required file is missing", async () =>
   try {
     await writeFile(join(dir, "buildings.json"), JSON.stringify(buildings));
     await expect(loadFloorplansFromDir(dir)).rejects.toThrow(/Missing local floorplan file/);
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
-test("loadFloorplansFromDir loads optional osm-pois when present", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "floorplans-"));
-  try {
-    await writeRequired(dir);
-    await writeFile(
-      join(dir, "osm-pois.json"),
-      JSON.stringify({
-        p1: {
-          poiId: "p1",
-          type: "Water Fountain",
-          latitude: geo.latitude,
-          longitude: geo.longitude,
-        },
-      }),
-    );
-    const files = await loadFloorplansFromDir(dir);
-    expect(files.pois["p1"]?.type).toBe("Water Fountain");
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

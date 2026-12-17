@@ -44,7 +44,7 @@ Use Inter for mobile UI text in Figma and the app. For React Native `Text` and `
 
 ### Populating the database
 
-`bun run --filter @cmumaps/dataflow populate` reads `floorplans/buildings.json`, `placements.json`, `floorplans.json`, `all-graph.json`, and `osm-pois.json` from the `cmumaps` S3 bucket and refills Building, Floor, Room, Alias, Node, Edge, and Poi. The server does not need to be running. `S3_ENDPOINT`, `S3_ACCESS_KEY`, and `S3_SECRET_KEY` are required. Use `bun run --filter @cmumaps/dataflow populate:local` (or `populate -- --local`) to load the same filenames from repo `data/floorplans` instead; S3 credentials are unused, `osm-pois.json` / `printers.json` are optional. Populate writes through the Drizzle client in `@cmumaps/db`, which reads `DATABASE_URL`. Restart the server afterward so the in-memory search index and graph cache rebuild.
+`bun run --filter @cmumaps/dataflow populate` reads `floorplans/buildings.json`, `placements.json`, `floorplans.json`, and `all-graph.json` from the `cmumaps` S3 bucket and refills Building, Floor, Room, Alias, Node, Edge, and Printer. The server does not need to be running. `S3_ENDPOINT`, `S3_ACCESS_KEY`, and `S3_SECRET_KEY` are required. Use `bun run --filter @cmumaps/dataflow populate:local` (or `populate -- --local`) to load the same filenames from repo `data/floorplans` instead; S3 credentials are unused, `printers.json` is optional. Populate writes through the Drizzle client in `@cmumaps/db`, which reads `DATABASE_URL`. Restart the server afterward so the in-memory search index and graph cache rebuild.
 
 ### Testing the mobile app on the iOS simulator (Device Hub)
 

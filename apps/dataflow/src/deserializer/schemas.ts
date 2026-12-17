@@ -15,17 +15,6 @@ const floorRef = z.strictObject({
   level: z.string(),
 });
 
-const poiTypes = [
-  "Vending Machine",
-  "Water Fountain",
-  "Printer",
-  "AED",
-  "Bike Rack",
-  "Restroom",
-  "Emergency Phone",
-  "",
-] as const;
-
 export const buildingsSchema = z.record(
   z.string(),
   z.strictObject({
@@ -89,21 +78,8 @@ export const graphSchema = z.record(
   }),
 );
 
-export const poisSchema = z.record(
-  z.string(),
-  z.strictObject({
-    poiId: z.string(),
-    type: z.enum(poiTypes),
-    latitude: z.number(),
-    longitude: z.number(),
-    buildingCode: z.string().nullish(),
-    floorLevel: z.string().nullish(),
-  }),
-);
-
 export type BuildingsFile = z.infer<typeof buildingsSchema>;
 export type PlacementsFile = z.infer<typeof placementsSchema>;
 export type FloorplansFile = z.infer<typeof floorplansSchema>;
 export type GraphFile = z.infer<typeof graphSchema>;
-export type PoisFile = z.infer<typeof poisSchema>;
 export type RoomFile = z.infer<typeof roomSchema>;

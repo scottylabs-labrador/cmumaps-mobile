@@ -65,16 +65,19 @@ export function s3Reader(env: Env): ReadObject {
   return (key) => client.file(key).bytes();
 }
 
-const decode = (bytes: Uint8Array): unknown => JSON.parse(new TextDecoder().decode(bytes));
+const decoder = new TextDecoder();
+const encoder = new TextEncoder();
+const decode = (bytes: Uint8Array): unknown => JSON.parse(decoder.decode(bytes));
+const format = (data: unknown) => encoder.encode(`${JSON.stringify(data, null, 2)}\n`);
 
 async function readRoomSnapshot(read: ReadObject): Promise<SnapshotFile[]> {
   try {
-    const rooms = await read(ROOMS_FILE);
-    const outlines = await read(OUTLINES_FILE);
-    joinFloorplans(decode(rooms), decode(outlines));
+    const rooms = decode(await read(ROOMS_FILE));
+    const outlines = decode(await read(OUTLINES_FILE));
+    joinFloorplans(rooms, outlines);
     return [
-      { path: ROOMS_FILE, bytes: rooms },
-      { path: OUTLINES_FILE, bytes: outlines },
+      { path: ROOMS_FILE, bytes: format(rooms) },
+      { path: OUTLINES_FILE, bytes: format(outlines) },
     ];
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
@@ -82,7 +85,7 @@ async function readRoomSnapshot(read: ReadObject): Promise<SnapshotFile[]> {
   }
 }
 
-/** Validates all files and preserves their published bytes. */
+/** Validates all files and formats their JSON for the data repository. */
 export async function readSnapshotFiles(read: ReadObject): Promise<SnapshotFile[]> {
   const files = await readRoomSnapshot(read);
   for (const { key, optional, validate } of SNAPSHOT_SOURCES) {
@@ -97,11 +100,12 @@ export async function readSnapshotFiles(read: ReadObject): Promise<SnapshotFile[
       throw error;
     }
     try {
-      validate(decode(bytes));
+      const data = decode(bytes);
+      validate(data);
+      files.push({ path: key, bytes: format(data) });
     } catch (error) {
       throw new Error(`Invalid ${key}`, { cause: error });
     }
-    files.push({ path: key, bytes });
   }
   return files;
 }

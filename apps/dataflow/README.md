@@ -37,8 +37,8 @@ a room target until the refill installs the pruned graph.
 bun run --filter @cmumaps/dataflow scrape:printers
 ```
 
-This fetches the CMU printer table and replaces `printers.json` at the root of the configured
-bucket. It reads the map exports in that bucket to resolve `buildingCode`, `floorLevel`, and
+This fetches the CMU printer table and replaces `printers.json` with minified JSON at the root
+of the configured bucket. It reads the map exports in that bucket to resolve `buildingCode`, `floorLevel`, and
 `roomName` before publishing. Every Printer must resolve to a mapped Room or Floor, and
 Printers may not share a map target. `roomName: null` represents a Floor target.
 It requires read access to the map exports and write access to the snapshot, and does not
@@ -67,8 +67,10 @@ The `@cmumaps/snapshot` Railway job runs daily at 08:00 UTC, the same time as th
 deserializer. It reads `buildings.json`, `placements.json`, `rooms.json`, `outlines.json`,
 `graph.json`, and `printers.json` from the S3 bucket root and mirrors them into the root of the
 `scottylabs-labrador/cmumaps-data` repository (the `data` submodule). It validates the
-files before committing and preserves their published bytes. It leaves the repository
-copy of `printers.json` untouched when that object is missing.
+files before committing and writes them with two-space indentation and a trailing newline,
+regardless of the input formatting. Upload minified JSON to the bucket; the snapshot job
+does not rewrite S3 objects. It leaves the repository copy of `printers.json` untouched
+when that object is missing.
 
 The job shallow-clones the branch, writes the files, and when `git` sees any difference makes a
 single commit (`chore: sync floorplan data YYYY-MM-DD`, with the changed files listed in the

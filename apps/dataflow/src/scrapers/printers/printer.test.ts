@@ -102,12 +102,15 @@ test("splits multiple floors and mixed room and floor stops", () => {
   ]);
 });
 
-test("publishes one validated JSON object at the agreed S3 key", async () => {
+test("publishes minified, validated JSON at the agreed S3 key", async () => {
   const write = vi.fn(async (_key: string, _body: string) => {});
   const fetchPage = vi.fn(async () => new Response(fixture));
   await expect(publishPrinters(map, write, fetchPage)).resolves.toBe(9);
   expect(write).toHaveBeenCalledExactlyOnceWith("printers.json", expect.any(String));
-  expect(JSON.parse(write.mock.calls[0]?.[1] ?? "")).toMatchObject([
+  const body = write.mock.calls[0]?.[1] ?? "";
+  const data: unknown = JSON.parse(body);
+  expect(body).toBe(JSON.stringify(data));
+  expect(data).toMatchObject([
     { buildingCode: "BH", floorLevel: "1", roomName: "140" },
     { buildingCode: "HBH", floorLevel: "A", roomName: null },
     { buildingCode: "HL", floorLevel: "1", roomName: null },

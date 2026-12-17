@@ -255,7 +255,7 @@ export async function publishPrinters(
     resolvePrinterTargets(parsePrinterTable(await response.text()), map),
   );
   buildPrinterRows(printers, map);
-  await write(PRINTERS_KEY, `${JSON.stringify(printers, null, 2)}\n`);
+  await write(PRINTERS_KEY, JSON.stringify(printers));
   return printers.length;
 }
 

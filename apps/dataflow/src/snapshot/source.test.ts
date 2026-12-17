@@ -56,7 +56,7 @@ function reader(overrides: Record<string, Uint8Array | Error> = {}) {
   });
 }
 
-test("preserves published bytes and allows a missing printer snapshot", async () => {
+test("formats required snapshots and allows a missing printer snapshot", async () => {
   const files = await readSnapshotFiles(reader());
   expect(files.map((file) => file.path)).toEqual([
     "rooms.json",
@@ -65,7 +65,17 @@ test("preserves published bytes and allows a missing printer snapshot", async ()
     "placements.json",
     "graph.json",
   ]);
-  for (const file of files) expect(file.bytes).toEqual(encode(objects[file.path]));
+  for (const { path, bytes } of files) {
+    expect(new TextDecoder().decode(bytes)).toBe(`${JSON.stringify(objects[path], null, 2)}\n`);
+  }
+});
+
+test("produces identical GitHub files for compact and formatted bucket JSON", async () => {
+  const formatted = new TextEncoder().encode(
+    `  ${JSON.stringify(objects["graph.json"], null, 4)}\n`,
+  );
+  const expected = await readSnapshotFiles(reader());
+  await expect(readSnapshotFiles(reader({ "graph.json": formatted }))).resolves.toEqual(expected);
 });
 
 test.each(["rooms.json", "outlines.json"])("requires %s", async (path) => {
@@ -79,7 +89,7 @@ test("rejects room files with unmatched outlines", async () => {
   );
 });
 
-test("includes a valid printer snapshot", async () => {
+test("formats a valid printer snapshot", async () => {
   const printers = [
     {
       sourceBuilding: "Wean Hall",
@@ -97,7 +107,10 @@ test("includes a valid printer snapshot", async () => {
     },
   ];
   const files = await readSnapshotFiles(reader({ "printers.json": encode(printers) }));
-  expect(files.at(-1)?.path).toBe("printers.json");
+  expect(files.at(-1)).toEqual({
+    path: "printers.json",
+    bytes: new TextEncoder().encode(`${JSON.stringify(printers, null, 2)}\n`),
+  });
 });
 
 test("rejects a file that does not match its schema", async () => {

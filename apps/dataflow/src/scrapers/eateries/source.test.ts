@@ -75,6 +75,7 @@ test("reads name, location, description, image, and menu from the official pages
       imageUrl: "https://img.example/pics/110.jpg",
       menuUrl: "https://menus.example/110.pdf",
       hours: [{ start: ny("2026-12-16T11:00"), end: ny("2026-12-16T19:00") }],
+      publishedScheduleDates: ["2026-12-16"],
     },
   ]);
 });
@@ -87,6 +88,7 @@ test("has no menu link when CMU Dining publishes none", async () => {
   const [eatery] = await fetchEateries();
   expect(eatery?.menuUrl).toBeNull();
   expect(eatery?.hours).toEqual([]);
+  expect(eatery?.publishedScheduleDates).toEqual(["2026-12-16"]);
 });
 
 test("handles closed days, overnight hours, and several ranges in one day", async () => {
@@ -109,6 +111,21 @@ test("handles closed days, overnight hours, and several ranges in one day", asyn
     { start: ny("2026-12-16T17:00"), end: ny("2026-12-17T02:00") },
     { start: ny("2026-12-18T11:30"), end: ny("2026-12-18T13:00") },
   ]);
+  expect(eatery?.publishedScheduleDates).toEqual(["2026-12-16", "2026-12-17", "2026-12-18"]);
+});
+
+test("does not infer published dates from gaps or overnight hours", async () => {
+  serve({
+    [LIST]: html(list([1])),
+    [concept(1)]: html(
+      detail({
+        schedule: ["Saturday December 19, CLOSED", "Wednesday December 16, 9:00 PM - 2:00 AM"],
+      }),
+    ),
+  });
+  const [eatery] = await fetchEateries();
+  expect(eatery?.hours).toEqual([{ start: ny("2026-12-16T21:00"), end: ny("2026-12-17T02:00") }]);
+  expect(eatery?.publishedScheduleDates).toEqual(["2026-12-16", "2026-12-19"]);
 });
 
 test("merges back-to-back 24 hour days into one interval", async () => {
@@ -166,6 +183,7 @@ test("reads the year from the page date when the week crosses New Year", async (
     ny("2026-12-31T09:00"),
     ny("2027-01-01T09:00"),
   ]);
+  expect(eatery?.publishedScheduleDates).toEqual(["2026-12-31", "2027-01-01"]);
 });
 
 test("fails rather than publishing a partial list", async () => {

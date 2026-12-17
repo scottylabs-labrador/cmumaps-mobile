@@ -236,6 +236,8 @@ export const eatery = pgTable(
     menuUrl: text("menuUrl"),
     // Both endpoints are Unix timestamps in milliseconds.
     hours: jsonb("hours").$type<{ start: number; end: number }[]>().notNull(),
+    // Pittsburgh calendar dates (YYYY-MM-DD), including days explicitly marked closed.
+    publishedScheduleDates: text("publishedScheduleDates").array().notNull().default([]),
     scrapedAt: timestamp("scrapedAt", { withTimezone: true }).notNull(),
   },
   (table) => [

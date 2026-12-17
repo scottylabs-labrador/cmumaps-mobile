@@ -118,8 +118,12 @@ the scraper does not start a replacement. The map refill clears eateries along w
 map tables, so they are empty after a committed refill until the scraper writes them again. A
 failed standalone fetch leaves the previous rows intact.
 
-Apply the room-key database migration before the eatery job runs. The server's pre-deploy
-applies it, so deploy the server first.
+Eatery schedules store opening intervals and all Pittsburgh calendar dates published by CMU
+Dining, including dates marked `CLOSED`. An unlisted date is not evidence of closure. Rows
+written before the schedule migration have no published dates until the next scrape.
+
+Apply database migrations before the eatery job runs. The server's pre-deploy applies them,
+so deploy the server first.
 
 ## Cache refresh rollout and recovery
 

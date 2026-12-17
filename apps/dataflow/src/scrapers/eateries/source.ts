@@ -8,6 +8,7 @@ export interface ScrapedEatery {
   imageUrl: string | null;
   menuUrl: string | null;
   hours: { start: number; end: number }[];
+  publishedScheduleDates: string[];
 }
 
 const base = "https://apps.studentaffairs.cmu.edu/dining/conceptinfo/";
@@ -50,9 +51,10 @@ function clock(text: string) {
   );
 }
 
-function parseHours(rows: string[], now: number) {
+function parseSchedule(rows: string[], now: number) {
   if (!rows.length) throw new Error("Missing dining schedule");
   const hours: ScrapedEatery["hours"] = [];
+  const dates = new Set<string>();
   for (const row of rows) {
     const match = /^\w+ (\w+) (\d{1,2}),\s*(.+)$/.exec(clean(row));
     const month = months.indexOf(match?.[1] ?? "");
@@ -64,6 +66,8 @@ function parseHours(rows: string[], now: number) {
       .map((y) => Date.UTC(y, month, date))
       .reduce((a, b) => (Math.abs(a - now) <= Math.abs(b - now) ? a : b));
     if (new Date(midnight).getUTCMonth() !== month) throw new Error(`Invalid dining date: ${row}`);
+    // The UTC fields here represent the published Pittsburgh calendar date.
+    dates.add(new Date(midnight).toISOString().slice(0, 10));
     for (const part of match[3].split(/[,;]/).map((s) => s.trim())) {
       if (/^closed$/i.test(part)) continue;
       let start = 0;
@@ -88,7 +92,7 @@ function parseHours(rows: string[], now: number) {
     if (last && interval.start <= last.end) last.end = Math.max(last.end, interval.end);
     else merged.push({ ...interval });
   }
-  return merged;
+  return { hours: merged, publishedScheduleDates: [...dates].sort() };
 }
 
 async function getPage(url: string) {
@@ -143,7 +147,7 @@ export async function fetchEateries(): Promise<ScrapedEatery[]> {
       description: clean(description.text()) || null,
       imageUrl: optionalUrl(root.find(".conceptImage img").attr("src"), pageBase),
       menuUrl: optionalUrl(root.find("a#getMenu").attr("href"), pageBase),
-      hours: parseHours(
+      ...parseSchedule(
         root
           .find(".nextSevenSchedule .schedule li")
           .map((_, e) => detail(e).text())

@@ -43,6 +43,13 @@
       "when": 1797478620000,
       "tag": "0005_room_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797482276239,
+      "tag": "0006_eatery_schedule_dates",
+      "breakpoints": true
     }
   ]
 }

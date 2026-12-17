@@ -90,7 +90,7 @@ test.skipIf(!admin)(
         "blackAndWhite", "color", "letter", "tabloid", "duplex", "copyAndScan", "support")
       VALUES ('Printer', 'GQ3', '3', 'less', true, false, true, false, false, false, '[]');
       INSERT INTO "Eatery" ("conceptId", "roomId", "name", "location", "hours", "scrapedAt")
-      VALUES (1, 'less', 'Dining', 'GQ3', '[]', now());
+      VALUES (1, 'less', 'Dining', 'GQ3', '[{"start":1000,"end":2000}]', now());
       INSERT INTO "auth_verification" ("id", "identifier", "value", "expires_at", "created_at", "updated_at")
       VALUES ('verification', 'identifier', 'value', now(), now(), now());
     `),
@@ -137,6 +137,12 @@ test.skipIf(!admin)(
       expect((await legacy.execute(sql`SELECT "id" FROM "auth_verification"`)).rows).toEqual([
         { id: "verification" },
       ]);
+      const scheduleMigration = migrations[6];
+      if (!scheduleMigration) throw new Error("Missing Eatery schedule migration");
+      for (const statement of scheduleMigration.sql) await legacy.execute(sql.raw(statement));
+      expect(
+        (await legacy.execute(sql`SELECT "hours", "publishedScheduleDates" FROM "Eatery"`)).rows,
+      ).toEqual([{ hours: [{ start: 1_000, end: 2_000 }], publishedScheduleDates: [] }]);
     } finally {
       await legacy.$client.end();
       await admin.execute(sql.raw(`DROP DATABASE "${legacyName}" WITH (FORCE)`));
@@ -188,7 +194,8 @@ const listing = (conceptId: number, name = `Eatery ${conceptId}`): ScrapedEatery
   description: null,
   imageUrl: null,
   menuUrl: null,
-  hours: [{ start: 1_000, end: 2_000 }],
+  hours: [{ start: Date.parse("2026-12-16T16:00Z"), end: Date.parse("2026-12-16T18:00Z") }],
+  publishedScheduleDates: ["2026-12-16", "2026-12-17"],
 });
 
 const at = (buildingCode: string, floorLevel: string, name: string): EateryTarget => ({
@@ -233,7 +240,8 @@ describe.skipIf(!admin)("populateEateries", () => {
       { conceptId: 3, buildingCode: "CUC", roomName: "233", nodeId: null },
     ]);
     const [row] = await db.select().from(eatery).where(eq(eatery.conceptId, 1));
-    expect(row?.hours).toEqual([{ start: 1_000, end: 2_000 }]);
+    expect(row?.hours).toEqual(listing(1).hours);
+    expect(row?.publishedScheduleDates).toEqual(["2026-12-16", "2026-12-17"]);
     expect(row?.scrapedAt).toBeInstanceOf(Date);
   });
 

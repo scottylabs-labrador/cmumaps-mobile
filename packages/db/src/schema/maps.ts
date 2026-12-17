@@ -10,6 +10,7 @@ import {
   pgTable,
   primaryKey,
   text,
+  timestamp,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
@@ -210,6 +211,29 @@ export const printer = pgTable(
   ],
 );
 
+export const eatery = pgTable(
+  "Eatery",
+  {
+    conceptId: integer("conceptId").primaryKey(),
+    // Exactly one target is set: a Room, or an outside Node for an eatery that has no Room.
+    roomId: text("roomId").references(() => room.roomId),
+    nodeId: text("nodeId").references(() => node.nodeId),
+    name: text("name").notNull(),
+    location: text("location").notNull(),
+    description: text("description"),
+    imageUrl: text("imageUrl"),
+    menuUrl: text("menuUrl"),
+    // Both endpoints are Unix timestamps in milliseconds.
+    hours: jsonb("hours").$type<{ start: number; end: number }[]>().notNull(),
+    scrapedAt: timestamp("scrapedAt", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    check("Eatery_one_target", sql`num_nonnulls(${table.roomId}, ${table.nodeId}) = 1`),
+    index("Eatery_roomId_idx").on(table.roomId),
+    index("Eatery_nodeId_idx").on(table.nodeId),
+  ],
+);
+
 export const buildingRelations = relations(building, ({ many }) => ({
   floors: many(floor),
 }));
@@ -226,10 +250,22 @@ export const floorRelations = relations(floor, ({ one, many }) => ({
 
 export const roomRelations = relations(room, ({ one, many }) => ({
   aliases: many(alias),
+  eateries: many(eatery),
   nodes: many(node),
   floor: one(floor, {
     fields: [room.buildingCode, room.floorLevel],
     references: [floor.buildingCode, floor.floorLevel],
+  }),
+}));
+
+export const eateryRelations = relations(eatery, ({ one }) => ({
+  room: one(room, {
+    fields: [eatery.roomId],
+    references: [room.roomId],
+  }),
+  node: one(node, {
+    fields: [eatery.nodeId],
+    references: [node.nodeId],
   }),
 }));
 

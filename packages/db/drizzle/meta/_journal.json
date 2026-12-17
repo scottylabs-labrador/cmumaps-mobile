@@ -29,6 +29,13 @@
       "when": 1797340000000,
       "tag": "0003_printer_support",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797469612264,
+      "tag": "0004_eatery",
+      "breakpoints": true
     }
   ]
 }

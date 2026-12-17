@@ -1,6 +1,11 @@
 import type { Database } from "@cmumaps/db";
 import { eatery, node, room } from "@cmumaps/db/schema";
 import { and, eq, isNull, or, sql } from "drizzle-orm";
+import {
+  readRefreshConfig,
+  refillThenRefresh,
+  requestCacheRebuild,
+} from "../../deserializer/refresh.ts";
 import { type EateryTarget, eateryMenuUrls, eateryTargets } from "./targets.ts";
 import { fetchEateries, type ScrapedEatery } from "./source.ts";
 
@@ -137,15 +142,49 @@ export async function populateEateries(
   });
 }
 
+/**
+ * Run the Eatery write, report it, then rebuild the server caches. The rebuild happens only
+ * after the transaction commits, and also when valid rows committed but some were omitted.
+ * A dry run changes nothing, so it never rebuilds. A source failure throws before any rebuild.
+ */
+export async function runEateryJob(
+  populate: () => Promise<PopulateResult>,
+  {
+    dryRun = false,
+    refresh,
+    log = console.log,
+    warn = console.error,
+  }: {
+    dryRun?: boolean;
+    refresh?: (() => Promise<void>) | undefined;
+    log?: (message: string) => void;
+    warn?: (message: string) => void;
+  } = {},
+): Promise<0 | 1> {
+  let exitCode: 0 | 1 = 0;
+  await refillThenRefresh(
+    async () => {
+      const { rows, omitted, exitCode: code } = await populate();
+      if (dryRun) log(JSON.stringify({ rows, omitted }, null, 2));
+      else log(`Populated ${rows.length} eateries; omitted ${omitted.length}`);
+      for (const message of omitted) warn(`Omitted ${message}`);
+      exitCode = code;
+    },
+    dryRun ? undefined : refresh,
+  );
+  if (!dryRun && refresh) log("Server search and routing caches rebuilt");
+  return exitCode;
+}
+
 if (import.meta.main) {
   const { db } = await import("@cmumaps/db/client");
   try {
     const dryRun = process.argv.includes("--dry-run");
-    const { rows, omitted, exitCode } = await populateEateries(db, { dryRun });
-    if (dryRun) console.log(JSON.stringify({ rows, omitted }, null, 2));
-    else console.log(`Populated ${rows.length} eateries; omitted ${omitted.length}`);
-    for (const message of omitted) console.error(`Omitted ${message}`);
-    process.exitCode = exitCode;
+    const config = readRefreshConfig(process.argv.includes("--require-refresh"));
+    process.exitCode = await runEateryJob(() => populateEateries(db, { dryRun }), {
+      dryRun,
+      refresh: config && (() => requestCacheRebuild(config)),
+    });
   } finally {
     await db.$client.end();
   }

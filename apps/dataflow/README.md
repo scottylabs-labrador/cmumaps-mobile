@@ -92,8 +92,8 @@ bun run --filter @cmumaps/dataflow snapshot:local
 
 ## Campus eateries
 
-The daily Railway job refills the campus map, refreshes server caches, then scrapes CMU Dining
-directly into PostgreSQL. Pushes to the watched dataflow and schema files also run this
+The daily Railway job refills the campus map, scrapes CMU Dining directly into PostgreSQL, then
+rebuilds the server caches once. Pushes to the watched dataflow and schema files also run this
 sequence. Eatery data is not stored in S3.
 
 To refresh just the eateries against a migrated, populated local database, run:
@@ -118,6 +118,14 @@ the scraper does not start a replacement. The map refill clears eateries along w
 map tables, so they are empty after a committed refill until the scraper writes them again. A
 failed standalone fetch leaves the previous rows intact.
 
+The daily job (`populate:daily`) passes `--require-refresh` only to the eatery step, which runs
+last. The server's caches are rebuilt once, after the Eatery write commits, including when some
+concepts were omitted. The map refill alone does not rebuild. If the refill commits but the
+scrape cannot read CMU Dining, the job fails without a rebuild and the server keeps its previous
+caches until you retry the rebuild. If the rebuild fails, the rows are already committed: retry
+`POST /admin/caches/rebuild` as described below. Local `populate:eateries` runs do not rebuild,
+so restart the local server afterward.
+
 Eatery schedules store opening intervals and all Pittsburgh calendar dates published by CMU
 Dining, including dates marked `CLOSED`. An unlisted date is not evidence of closure. Rows
 written before the schedule migration have no published dates until the next scrape.
@@ -130,7 +138,7 @@ so deploy the server first.
 Deploy the updated server before enabling the updated Railway dataflow service. An old
 server locks `Printer` first, which can deadlock with the new refill if they overlap. Verify
 its private URL from both the pre-deploy and scheduled environments, including with the
-server asleep. Both Railway commands require a successful refresh. The endpoint refreshes
+server asleep. Both Railway commands require a successful refresh after the eatery step. The endpoint refreshes
 one server process; revisit how refreshes reach every process before adding replicas.
 
 If dataflow logs `Postgres committed, but server cache refresh failed`, the new map is

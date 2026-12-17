@@ -40,8 +40,8 @@ export default defineRailway(() => {
   // 08:00 UTC, which is 03:00 or 04:00 in Pittsburgh. Shared by every daily data job.
   const dailyCron = "0 8 * * *";
 
-  // Refill the map, rebuild the server caches, then scrape the eateries. The eatery step runs last
-  // because the refill truncates the Eatery table along with the Rooms it points at.
+  // Refill the map, scrape the eateries, then rebuild the server caches once. The eatery step runs
+  // last because the refill truncates the Eatery table along with the Rooms it points at.
   const populate = "bun run --cwd apps/dataflow populate:daily";
   // Pre-deploy runs on watched pushes. Cron runs the start command at the daily schedule.
   const dataflow = service("@cmumaps/dataflow", {

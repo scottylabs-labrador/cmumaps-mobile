@@ -24,12 +24,9 @@ const objects: Record<string, unknown> = {
   "floorplans/floorplans.json": {
     WEH: {
       "1": {
-        r1: {
-          name: "100",
+        "100": {
           labelPosition: geo,
           type: "Room",
-          id: "r1",
-          floor: { buildingCode: "WEH", level: "1" },
           coordinates: [[geo]],
         },
       },
@@ -41,7 +38,7 @@ const objects: Record<string, unknown> = {
       coordinate: geo,
       floor: { buildingCode: "WEH", level: "1" },
       id: "n1",
-      roomId: "r1",
+      roomName: "100",
     },
   },
 };
@@ -95,6 +92,24 @@ test("rejects a file that does not match its schema", async () => {
   await expect(
     readSnapshotFiles(reader({ "floorplans/buildings.json": encode({ WEH: { name: 1 } }) })),
   ).rejects.toThrow("Invalid floorplans/buildings.json");
+});
+
+test("rejects graph entries that still use UUID room references", async () => {
+  await expect(
+    readSnapshotFiles(
+      reader({
+        "floorplans/all-graph.json": encode({
+          n1: {
+            neighbors: {},
+            coordinate: geo,
+            floor: { buildingCode: "WEH", level: "1" },
+            id: "n1",
+            roomId: "r1",
+          },
+        }),
+      }),
+    ),
+  ).rejects.toThrow("Invalid floorplans/all-graph.json");
 });
 
 test("rejects text that is not JSON", async () => {

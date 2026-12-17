@@ -286,11 +286,10 @@ async function run(env: Env) {
     rooms: Object.entries(floorplansSchema.parse(rawFloorplans)).flatMap(([buildingCode, levels]) =>
       buildingCode === "outside"
         ? []
-        : Object.values(levels).flatMap((rooms) =>
-            Object.values(rooms).map(({ floor, id, name, aliases }) => ({
-              buildingCode: floor.buildingCode,
-              floorLevel: floor.level,
-              roomId: id,
+        : Object.entries(levels).flatMap(([floorLevel, rooms]) =>
+            Object.entries(rooms).map(([name, { aliases }]) => ({
+              buildingCode,
+              floorLevel,
               name,
               aliases: aliases ?? [],
             })),

@@ -3,6 +3,7 @@ import type { GeoNodes, PreciseRoute } from "@cmumaps/common";
 import { db } from "@cmumaps/db/client";
 import { building as buildingTable } from "@cmumaps/db/schema";
 import { getRoute, parseWaypoint, waypointToNodes } from "../utils/path/pathfinder.ts";
+import { formatRoomId } from "../utils/roomId.ts";
 import { mapCache } from "./mapCache.ts";
 
 export type Buildings = (typeof buildingTable.$inferSelect)[];
@@ -36,7 +37,8 @@ export async function buildGraph(database: Pick<typeof db, "query">): Promise<Ge
     graph[node.nodeId] = {
       id: node.nodeId,
       neighbors,
-      roomId: node.roomId ?? null,
+      roomId:
+        node.buildingCode && node.roomName ? formatRoomId(node.buildingCode, node.roomName) : null,
       pos: {
         latitude: node.latitude,
         longitude: node.longitude,

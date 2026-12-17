@@ -9,7 +9,7 @@ A campus structure with a code, a name, and one or more floors.
 _Avoid_: Location, place
 
 **Room**:
-A named space on one floor of a building.
+A named space on one floor of a building. A room name is unique within its building. A Room may have more than one mapped polygon.
 _Avoid_: Location, place
 
 **Floor**:

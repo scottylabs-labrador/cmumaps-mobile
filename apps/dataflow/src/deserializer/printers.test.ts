@@ -30,18 +30,18 @@ const map = {
   buildings: [{ buildingCode: "BH", name: "Baker Hall" }],
   floors: [{ buildingCode: "BH", floorLevel: "1" }],
   rooms: [
-    { buildingCode: "BH", floorLevel: "2", name: "140", roomId: "other-floor" },
-    { buildingCode: "BH", floorLevel: "1", name: "140", roomId: "corridor" },
+    { buildingCode: "OTHER", floorLevel: "1", name: "140" },
+    { buildingCode: "BH", floorLevel: "1", name: "140" },
   ],
 };
 
-test("imports the display label and room ID from the exact building and floor", () => {
+test("imports the display label and room name from the exact building and floor", () => {
   expect(buildPrinterRows(snapshot, map)).toEqual([
     {
       displayText: "Baker Hall 140 Printer",
       buildingCode: "BH",
       floorLevel: "1",
-      roomId: "corridor",
+      roomName: "140",
       blackAndWhite: true,
       color: false,
       letter: true,
@@ -106,7 +106,7 @@ test("applies named display overrides", () => {
       { buildingCode: "SH", floorLevel: "2" },
       { buildingCode: "CYH", floorLevel: "1" },
     ],
-    rooms: [{ buildingCode: "WEH", floorLevel: "4", name: "4400", roomId: "sorrells" }],
+    rooms: [{ buildingCode: "WEH", floorLevel: "4", name: "4400" }],
   };
   expect(buildPrinterRows(overridden, overrideMap).map(({ displayText }) => displayText)).toEqual([
     "Intersection Lounge Printer",
@@ -117,10 +117,11 @@ test("applies named display overrides", () => {
 });
 
 test("falls back to a mapped floor when the current map lacks the room", () => {
-  expect(buildPrinterRows(snapshot, { ...map, rooms: [] })[0]).toMatchObject({
+  const otherFloor = { buildingCode: "BH", floorLevel: "2", name: "140" };
+  expect(buildPrinterRows(snapshot, { ...map, rooms: [otherFloor] })[0]).toMatchObject({
     buildingCode: "BH",
     floorLevel: "1",
-    roomId: null,
+    roomName: null,
     displayText: "Baker Hall 140 Printer",
   });
 });
@@ -145,8 +146,8 @@ test("rejects different labels resolving to the same Room or Floor, including fa
     listing,
     { ...listing, destination: "Floor 1", roomName: null },
   ]);
-  expect(buildPrinterRows(floorAndRoom, map).map(({ roomId }) => roomId)).toEqual([
-    "corridor",
+  expect(buildPrinterRows(floorAndRoom, map).map(({ roomName }) => roomName)).toEqual([
+    "140",
     null,
   ]);
   expect(() => buildPrinterRows(floorAndRoom, { ...map, rooms: [] })).toThrow(
@@ -161,10 +162,7 @@ test("rejects unknown buildings, ambiguous rooms, and duplicate display labels",
   expect(() =>
     buildPrinterRows(snapshot, {
       ...map,
-      rooms: [
-        ...map.rooms,
-        { buildingCode: "BH", floorLevel: "1", name: "140", roomId: "duplicate" },
-      ],
+      rooms: [...map.rooms, { buildingCode: "BH", floorLevel: "1", name: "140" }],
     }),
   ).toThrow("Ambiguous room");
   const collision = printersSchema.parse([

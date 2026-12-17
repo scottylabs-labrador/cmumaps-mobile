@@ -1,6 +1,7 @@
 import { createDb, type Database } from "@cmumaps/db";
 import { building, eatery, floor, node, room } from "@cmumaps/db/schema";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
+import { readMigrationFiles } from "drizzle-orm/migrator";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import { populateEateries } from "./populate.ts";
@@ -14,6 +15,7 @@ const serverUrl =
   process.env["TEST_POSTGRES_URL"] ??
   "postgresql://postgres:donotuseinprod@localhost:5432/postgres";
 const testDatabase = `cmumaps_eateries_${process.pid}_${Date.now()}`;
+const migrationsFolder = new URL("../../../../../packages/db/drizzle", import.meta.url).pathname;
 
 async function connect() {
   const admin = createDb(serverUrl);
@@ -41,9 +43,7 @@ beforeAll(async () => {
   if (!admin) return;
   await admin.execute(sql.raw(`CREATE DATABASE "${testDatabase}"`));
   db = createDb(withDatabase(testDatabase));
-  await migrate(db, {
-    migrationsFolder: new URL("../../../../../packages/db/drizzle", import.meta.url).pathname,
-  });
+  await migrate(db, { migrationsFolder });
 });
 
 afterAll(async () => {
@@ -54,6 +54,95 @@ afterAll(async () => {
 });
 
 const point = { labelLatitude: 40.44, labelLongitude: -79.94 };
+
+test.skipIf(!admin)(
+  "backfills legacy room targets without resetting map or auth data",
+  async () => {
+    if (!admin) return;
+    const legacyName = `${testDatabase}_legacy`;
+    await admin.execute(sql.raw(`CREATE DATABASE "${legacyName}"`));
+    const legacy = createDb(withDatabase(legacyName));
+    try {
+      const migrations = readMigrationFiles({ migrationsFolder });
+      await legacy.transaction(async (tx) => {
+        for (const { sql: statements } of migrations.slice(0, 5)) {
+          for (const statement of statements) await tx.execute(sql.raw(statement));
+        }
+      });
+      await legacy.execute(
+        sql.raw(`
+      INSERT INTO "Building" ("buildingCode", "name", "labelLatitude", "labelLongitude", "shape")
+      VALUES ('GQ3', 'GQ3', 0, 0, '[]');
+      INSERT INTO "Floor" ("buildingCode", "floorLevel", "isDefault", "centerX", "centerY", "centerLatitude", "centerLongitude", "scale", "angle")
+      VALUES ('GQ3', '3', true, 0, 0, 0, 0, 1, 0), ('GQ3', 'A', false, 0, 0, 0, 0, 1, 0);
+      INSERT INTO "Room" ("roomId", "name", "type", "labelLatitude", "labelLongitude", "polygon", "buildingCode", "floorLevel")
+      VALUES ('less', 'CK01', 'Stairs', 0, 0, '[[{"latitude": 2, "longitude": 2}]]', 'GQ3', '3'),
+        ('more', 'CK01', 'Dining', 1, 1, '[[{"latitude": 1, "longitude": 1}]]', 'GQ3', '3'),
+        ('other-floor', 'CK01', 'Room', 0, 0, '[]', 'GQ3', 'A'),
+        ('unnamed', '', '', 0, 0, '[]', 'GQ3', '3');
+      INSERT INTO "Alias" ("alias", "isDisplayAlias", "roomId")
+      VALUES ('Losing alias', true, 'less'), ('Dining alias', true, 'more');
+      INSERT INTO "Node" ("nodeId", "latitude", "longitude", "buildingCode", "floorLevel", "roomId")
+      VALUES ('loser', 0, 0, 'GQ3', '3', 'less'), ('winner-1', 0, 0, 'GQ3', '3', 'more'),
+        ('winner-2', 0, 0, 'GQ3', '3', 'more'), ('unlinked', 0, 0, 'GQ3', '3', 'unnamed');
+      INSERT INTO "Edge" ("inNodeId", "outNodeId") VALUES ('unlinked', 'winner-1');
+      INSERT INTO "Printer" ("displayText", "buildingCode", "floorLevel", "roomId",
+        "blackAndWhite", "color", "letter", "tabloid", "duplex", "copyAndScan", "support")
+      VALUES ('Printer', 'GQ3', '3', 'less', true, false, true, false, false, false, '[]');
+      INSERT INTO "Eatery" ("conceptId", "roomId", "name", "location", "hours", "scrapedAt")
+      VALUES (1, 'less', 'Dining', 'GQ3', '[]', now());
+      INSERT INTO "auth_verification" ("id", "identifier", "value", "expires_at", "created_at", "updated_at")
+      VALUES ('verification', 'identifier', 'value', now(), now(), now());
+    `),
+      );
+      await legacy.transaction(async (tx) => {
+        const migration = migrations[5];
+        if (!migration) throw new Error("Missing room-key migration");
+        for (const statement of migration.sql) await tx.execute(sql.raw(statement));
+      });
+      expect(
+        (await legacy.execute(sql`SELECT "name", "type", "polygon" FROM "Room" ORDER BY "name"`))
+          .rows,
+      ).toEqual([
+        {
+          name: "3CK01",
+          type: "Dining",
+          polygon: [[{ latitude: 1, longitude: 1 }], [{ latitude: 2, longitude: 2 }]],
+        },
+        { name: "ACK01", type: "Room", polygon: [] },
+      ]);
+      expect(
+        (await legacy.execute(sql`SELECT "alias", "buildingCode", "roomName" FROM "Alias"`)).rows,
+      ).toEqual([{ alias: "Dining alias", buildingCode: "GQ3", roomName: "3CK01" }]);
+      expect(
+        (await legacy.execute(sql`SELECT "nodeId", "roomName" FROM "Node" ORDER BY "nodeId"`)).rows,
+      ).toEqual([
+        { nodeId: "loser", roomName: "3CK01" },
+        { nodeId: "unlinked", roomName: null },
+        { nodeId: "winner-1", roomName: "3CK01" },
+        { nodeId: "winner-2", roomName: "3CK01" },
+      ]);
+      for (const table of ["Printer", "Eatery"]) {
+        expect(
+          (
+            await legacy.execute(
+              sql`SELECT "buildingCode", "roomName" FROM ${sql.identifier(table)}`,
+            )
+          ).rows,
+        ).toEqual([{ buildingCode: "GQ3", roomName: "3CK01" }]);
+      }
+      expect((await legacy.execute(sql`SELECT "inNodeId" FROM "Edge"`)).rows).toEqual([
+        { inNodeId: "unlinked" },
+      ]);
+      expect((await legacy.execute(sql`SELECT "id" FROM "auth_verification"`)).rows).toEqual([
+        { id: "verification" },
+      ]);
+    } finally {
+      await legacy.$client.end();
+      await admin.execute(sql.raw(`DROP DATABASE "${legacyName}" WITH (FORCE)`));
+    }
+  },
+);
 
 async function seedMap(rooms: [buildingCode: string, floorLevel: string, name: string][]) {
   await db.execute(sql`TRUNCATE TABLE "Building", "Floor", "Room", "Node", "Eatery" CASCADE`);
@@ -81,8 +170,7 @@ async function seedMap(rooms: [buildingCode: string, floorLevel: string, name: s
     }),
   );
   await db.insert(room).values(
-    rooms.map(([buildingCode, floorLevel, name], index) => ({
-      roomId: `room-${index}`,
+    rooms.map(([buildingCode, floorLevel, name]) => ({
       name,
       type: "Dining",
       polygon: [],
@@ -111,7 +199,12 @@ const at = (buildingCode: string, floorLevel: string, name: string): EateryTarge
 
 const stored = async () =>
   (await db.select().from(eatery).orderBy(eatery.conceptId)).map(
-    ({ conceptId, roomId, nodeId }) => ({ conceptId, roomId, nodeId }),
+    ({ conceptId, buildingCode, roomName, nodeId }) => ({
+      conceptId,
+      buildingCode,
+      roomName,
+      nodeId,
+    }),
   );
 
 describe.skipIf(!admin)("populateEateries", () => {
@@ -135,9 +228,9 @@ describe.skipIf(!admin)("populateEateries", () => {
     });
     expect(result).toMatchObject({ omitted: [], exitCode: 0 });
     expect(await stored()).toEqual([
-      { conceptId: 1, roomId: "room-0", nodeId: null },
-      { conceptId: 2, roomId: "room-1", nodeId: null },
-      { conceptId: 3, roomId: "room-0", nodeId: null },
+      { conceptId: 1, buildingCode: "CUC", roomName: "233", nodeId: null },
+      { conceptId: 2, buildingCode: "TEP", roomName: "2016", nodeId: null },
+      { conceptId: 3, buildingCode: "CUC", roomName: "233", nodeId: null },
     ]);
     const [row] = await db.select().from(eatery).where(eq(eatery.conceptId, 1));
     expect(row?.hours).toEqual([{ start: 1_000, end: 2_000 }]);
@@ -173,14 +266,18 @@ describe.skipIf(!admin)("populateEateries", () => {
       "2 (Taqueria): no Room for TEP 2 / 2999",
       "3 (New Place): no map target",
     ]);
-    expect(await stored()).toEqual([{ conceptId: 1, roomId: "room-0", nodeId: null }]);
+    expect(await stored()).toEqual([
+      { conceptId: 1, buildingCode: "CUC", roomName: "233", nodeId: null },
+    ]);
   });
 
   test("replaces earlier rows, so retired and unplaceable eateries disappear", async () => {
     await populateEateries(db, { scrape: async () => [listing(1), listing(2)], targets });
     const result = await populateEateries(db, { scrape: async () => [listing(2)], targets });
     expect(result.exitCode).toBe(0);
-    expect(await stored()).toEqual([{ conceptId: 2, roomId: "room-1", nodeId: null }]);
+    expect(await stored()).toEqual([
+      { conceptId: 2, buildingCode: "TEP", roomName: "2016", nodeId: null },
+    ]);
 
     // Nothing placeable: the table empties and the run still fails.
     const none = await populateEateries(db, {
@@ -214,7 +311,9 @@ describe.skipIf(!admin)("populateEateries", () => {
     await expect(
       populateEateries(db, { scrape: async () => [listing(1), listing(1)], targets }),
     ).rejects.toThrow("distinct concept IDs");
-    expect(await stored()).toEqual([{ conceptId: 1, roomId: "room-0", nodeId: null }]);
+    expect(await stored()).toEqual([
+      { conceptId: 1, buildingCode: "CUC", roomName: "233", nodeId: null },
+    ]);
   });
 
   test("a dry run reports the result without writing", async () => {
@@ -228,13 +327,13 @@ describe.skipIf(!admin)("populateEateries", () => {
     expect(await stored()).toEqual([]);
   });
 
-  test("omits an eatery whose key names more than one Room", async () => {
+  test("requires the mapped building and floor even when a Room has the same name", async () => {
     await seedMap([
-      ["CUC", "2", "233"],
-      ["CUC", "2", "233"],
+      ["CUC", "1", "233"],
+      ["TEP", "2", "233"],
     ]);
     const result = await populateEateries(db, { scrape: async () => [listing(1)], targets });
-    expect(result.omitted).toEqual(["1 (Eatery 1): several Rooms for CUC 2 / 233"]);
+    expect(result.omitted).toEqual(["1 (Eatery 1): no Room for CUC 2 / 233"]);
     expect(await stored()).toEqual([]);
   });
 
@@ -261,7 +360,9 @@ describe.skipIf(!admin)("populateEateries", () => {
         targets: truck,
       });
       expect(result.exitCode).toBe(0);
-      expect(await stored()).toEqual([{ conceptId: 6, roomId: null, nodeId: "near" }]);
+      expect(await stored()).toEqual([
+        { conceptId: 6, buildingCode: null, roomName: null, nodeId: "near" },
+      ]);
     });
 
     test("omits the eatery when no outside node is close enough", async () => {
@@ -279,20 +380,32 @@ describe.skipIf(!admin)("populateEateries", () => {
   describe("integrity", () => {
     test("every eatery needs exactly one existing target", async () => {
       const base = { name: "X", location: "Y", hours: [], scrapedAt: new Date() };
+      await db.insert(node).values({ nodeId: "outside", latitude: 40.44, longitude: -79.94 });
       await expect(
-        db.insert(eatery).values({ ...base, conceptId: 1, roomId: "missing-room" }),
+        db.insert(eatery).values({ ...base, conceptId: 1, buildingCode: "TEP", roomName: "233" }),
       ).rejects.toThrow();
       await expect(db.insert(eatery).values({ ...base, conceptId: 2 })).rejects.toThrow();
       await expect(
-        db
-          .insert(eatery)
-          .values({ ...base, conceptId: 3, roomId: "room-0", nodeId: "missing-node" }),
+        db.insert(eatery).values({
+          ...base,
+          conceptId: 3,
+          buildingCode: "CUC",
+          roomName: "233",
+          nodeId: "outside",
+        }),
       ).rejects.toThrow();
+      for (const target of [{ buildingCode: "CUC" }, { roomName: "233" }]) {
+        await expect(
+          db.insert(eatery).values({ ...base, ...target, conceptId: 4, nodeId: "outside" }),
+        ).rejects.toThrow();
+      }
     });
 
     test("a Room that an eatery points at cannot be deleted on its own", async () => {
       await populateEateries(db, { scrape: async () => [listing(1)], targets });
-      await expect(db.delete(room).where(eq(room.roomId, "room-0"))).rejects.toThrow();
+      await expect(
+        db.delete(room).where(and(eq(room.buildingCode, "CUC"), eq(room.name, "233"))),
+      ).rejects.toThrow();
     });
 
     test("the map refill's truncate clears eateries, and the next populate restores them", async () => {
@@ -305,7 +418,9 @@ describe.skipIf(!admin)("populateEateries", () => {
       ]);
       const result = await populateEateries(db, { scrape: async () => [listing(1)], targets });
       expect(result.exitCode).toBe(0);
-      expect(await stored()).toEqual([{ conceptId: 1, roomId: "room-0", nodeId: null }]);
+      expect(await stored()).toEqual([
+        { conceptId: 1, buildingCode: "CUC", roomName: "233", nodeId: null },
+      ]);
     });
   });
 });

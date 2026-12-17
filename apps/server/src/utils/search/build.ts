@@ -1,6 +1,7 @@
 import type { Buildings, Floor, GeoCoordinate, GeoNodes, RoomType } from "@cmumaps/common";
 import { db } from "@cmumaps/db/client";
 import { buildingService } from "../../services/buildingService.ts";
+import { formatRoomId } from "../roomId.ts";
 import { parseQuery } from "./parse.ts";
 import { printerRoutingTargets, printerToDocument } from "./printers.ts";
 import type { Document, FloorPlans, SearchIndex } from "./types.ts";
@@ -146,14 +147,15 @@ export async function getFloorplans(database: Pick<typeof db, "query"> = db): Pr
     }
 
     // Map room data to the expected structure
-    floorplans[buildingCode][floorLevel][room.roomId] = {
+    const roomId = formatRoomId(buildingCode, room.name);
+    floorplans[buildingCode][floorLevel][roomId] = {
       name: room.name,
       labelPosition: {
         latitude: room.labelLatitude,
         longitude: room.labelLongitude,
       },
       type: room.type as RoomType,
-      id: room.roomId,
+      id: roomId,
       floor: {
         buildingCode,
         level: floorLevel,

@@ -11,14 +11,24 @@ bun run --filter @cmumaps/dataflow populate
 
 `S3_ENDPOINT`, `S3_ACCESS_KEY`, and `S3_SECRET_KEY` are required. The script writes through the Drizzle client in `@cmumaps/db`, which reads `DATABASE_URL`.
 
-To load from repo `data/floorplans` instead of S3 (no S3 credentials used):
+To load from the repo's `data/` submodule instead of S3 (no S3 credentials used):
 
 ```zsh
 bun run --filter @cmumaps/dataflow populate:local
 ```
 
-Required local files: `buildings.json`, `placements.json`, `floorplans.json`, `all-graph.json`.
+Required local files: `buildings.json`, `placements.json`, `floorplans.json`, and `graph.json`.
+If `graph.json` is absent, the local loader also accepts `all-graph.json`, the S3 filename.
 `printers.json` is optional (no printers if absent).
+
+Rooms in `floorplans.json` are keyed by building, floor, then room name. Graph nodes use
+`roomName` with their own building and floor. Import requires both files in the new format;
+UUID-based files are rejected before the database refill. Migrate both S3 objects before
+running the upgraded jobs. Apply `0005_room_keys` before the upgraded deserializer and
+repopulate from the matching exports so the database and graph use the same canonical map.
+The database migration backfills existing room targets and preserves map data where possible.
+It merges duplicate rooms, removes unnamed rooms, and leaves their nodes in place without
+a room target until the refill installs the pruned graph.
 
 ## Printer snapshot
 
@@ -94,8 +104,8 @@ bun run --filter @cmumaps/dataflow populate:eateries
 Append `--dry-run` to print the proposed rows and omissions as JSON without changing the
 database. Both modes check the live dining list against the explicit mapping in
 `src/scrapers/eateries/targets.ts`. CMU Dining does not publish Rooms, so a person picks each
-one. Entries use the building code, floor, and room name instead of a room UUID, because UUIDs
-have changed between floorplan snapshots. When a new concept appears, find its Room in the
+one. Entries use the building code, floor, and room name. The floor is checked before storing
+the Room's `(buildingCode, roomName)` target. When a new concept appears, find its Room in the
 floorplan and add a line with the evidence. More than one concept can share a Room. An eatery
 with no Room, such as a food truck, can instead point at the nearest outside node to a
 coordinate (within 30 m, or the eatery is omitted).
@@ -103,12 +113,12 @@ coordinate (within 30 m, or the eatery is omitted).
 A complete scrape replaces the Eatery table in one transaction. If a mapping is missing or its
 Room no longer exists, the job **commits the valid rows**, reports each omitted concept, and
 exits `1`. Fix the mappings and rerun the eatery command. An unreadable source is different:
-the scraper does not start a replacement. Because the map refill truncates Rooms with
-`CASCADE`, eateries are empty after a committed refill until the scraper writes them again. A
+the scraper does not start a replacement. The map refill clears eateries along with the other
+map tables, so they are empty after a committed refill until the scraper writes them again. A
 failed standalone fetch leaves the previous rows intact.
 
-Apply the `0004_eatery` migration before the eatery job runs. The server's pre-deploy applies
-it, so deploy the server first.
+Apply the room-key database migration before the eatery job runs. The server's pre-deploy
+applies it, so deploy the server first.
 
 ## Cache refresh rollout and recovery
 

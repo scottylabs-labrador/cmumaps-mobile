@@ -3,7 +3,7 @@ import type { PrinterSnapshot } from "../schemas/printers.ts";
 
 type Building = Pick<typeof building.$inferSelect, "buildingCode" | "name">;
 type Floor = Pick<typeof floor.$inferSelect, "buildingCode" | "floorLevel">;
-type Room = Pick<typeof room.$inferInsert, "buildingCode" | "floorLevel" | "name" | "roomId">;
+type Room = Pick<typeof room.$inferInsert, "buildingCode" | "floorLevel" | "name">;
 
 const displayOverrides = new Map([
   ["Margaret Morrison Plaza (MMP), Intersection Lounge", "Intersection Lounge"],
@@ -72,9 +72,12 @@ export function buildPrinterRows(
       if (matches.length > 1)
         throw new Error(`Ambiguous room ${roomName} for printer ${displayText}`);
 
-      const roomId = matches[0]?.roomId ?? null;
+      const matchedName = matches[0]?.name ?? null;
       // A Room and its containing Floor are different map targets.
-      const target = roomId === null ? ["Floor", buildingCode, floorLevel] : ["Room", roomId];
+      const target =
+        matchedName === null
+          ? ["Floor", buildingCode, floorLevel]
+          : ["Room", buildingCode, matchedName];
       const key = JSON.stringify(target);
       const existing = targets.get(key);
       if (existing !== undefined) {
@@ -89,7 +92,7 @@ export function buildPrinterRows(
         displayText,
         buildingCode,
         floorLevel,
-        roomId,
+        roomName: matchedName,
       };
     },
   );

@@ -14,11 +14,8 @@ import {
   placementsSchema,
 } from "../schemas/map.ts";
 
-/** Repo `data/floorplans` relative to this file (`apps/dataflow/src/deserializer`). */
-export const DEFAULT_LOCAL_FLOORPLANS_DIR = join(
-  import.meta.dirname,
-  "../../../../data/floorplans",
-);
+/** Repository data submodule, relative to `apps/dataflow/src/deserializer`. */
+export const DEFAULT_LOCAL_FLOORPLANS_DIR = join(import.meta.dirname, "../../../../data");
 
 function endpointUrl(endpoint: string): string {
   if (endpoint.startsWith("http://") || endpoint.startsWith("https://")) {
@@ -105,7 +102,7 @@ export async function loadFloorplans(env: Env): Promise<FloorplanFiles> {
   return { buildings, placements, floorplans, graph, printers };
 }
 
-/** Load floorplan JSON from a local directory (same filenames as under `floorplans/` in S3). */
+/** Load the local snapshot. The graph has a different filename in S3. */
 export async function loadFloorplansFromDir(
   dir: string = DEFAULT_LOCAL_FLOORPLANS_DIR,
 ): Promise<FloorplanFiles> {
@@ -118,7 +115,12 @@ export async function loadFloorplansFromDir(
   const floorplans = await readLocalJson(dir, "floorplans.json", (data) =>
     floorplansSchema.parse(data),
   );
-  const graph = await readLocalJson(dir, "all-graph.json", (data) => graphSchema.parse(data));
+  const graphFile =
+    (await localFileExists(join(dir, "graph.json"))) ||
+    !(await localFileExists(join(dir, "all-graph.json")))
+      ? "graph.json"
+      : "all-graph.json";
+  const graph = await readLocalJson(dir, graphFile, (data) => graphSchema.parse(data));
   const printers = await loadLocalPrinterSnapshot(dir);
 
   return { buildings, placements, floorplans, graph, printers };

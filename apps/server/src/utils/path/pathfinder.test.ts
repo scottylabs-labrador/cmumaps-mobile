@@ -14,6 +14,8 @@ test("parses all explicit waypoint types and keeps legacy inputs working", () =>
   expect(parseWaypoint(`room:${roomId}`)).toEqual({ type: "Room", roomId });
   expect(parseWaypoint(roomId)).toEqual({ type: "Room", roomId });
   expect(parseWaypoint("room:DH-1")).toEqual({ type: "Room", roomId: "DH-1" });
+  expect(parseWaypoint("DH-1")).toEqual({ type: "Room", roomId: "DH-1" });
+  expect(parseWaypoint("room:MI-450??")).toEqual({ type: "Room", roomId: "MI-450??" });
   expect(() => parseWaypoint("coordinate:40,")).toThrow("Invalid coordinate waypoint");
 });
 

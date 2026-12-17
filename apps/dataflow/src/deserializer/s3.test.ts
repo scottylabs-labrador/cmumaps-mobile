@@ -31,12 +31,9 @@ const placements = {
 const floorplans = {
   WEH: {
     "1": {
-      r1: {
-        name: "100",
+      "100 ?": {
         labelPosition: geo,
         type: "Room",
-        id: "r1",
-        floor: { buildingCode: "WEH", level: "1" },
         coordinates: [[geo]],
       },
     },
@@ -49,15 +46,15 @@ const graph = {
     coordinate: geo,
     floor: { buildingCode: "WEH", level: "1" },
     id: "n1",
-    roomId: "r1",
+    roomName: "100 ?",
   },
 };
 
-async function writeRequired(dir: string) {
+async function writeRequired(dir: string, graphFile = "graph.json") {
   await writeFile(join(dir, "buildings.json"), JSON.stringify(buildings));
   await writeFile(join(dir, "placements.json"), JSON.stringify(placements));
   await writeFile(join(dir, "floorplans.json"), JSON.stringify(floorplans));
-  await writeFile(join(dir, "all-graph.json"), JSON.stringify(graph));
+  await writeFile(join(dir, graphFile), JSON.stringify(graph));
 }
 
 test("loadFloorplansFromDir reads required files and treats printers as optional", async () => {
@@ -66,8 +63,23 @@ test("loadFloorplansFromDir reads required files and treats printers as optional
     await writeRequired(dir);
     const files = await loadFloorplansFromDir(dir);
     expect(Object.keys(files.buildings)).toEqual(["WEH"]);
-    expect(Object.keys(files.graph)).toEqual(["n1"]);
+    expect(files.graph["n1"]?.roomName).toBe("100 ?");
+    expect(files.floorplans["WEH"]?.["1"]?.["100 ?"]?.type).toBe("Room");
     expect(files.printers).toBeNull();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("accepts the S3 graph filename locally only when graph.json is missing", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "floorplans-"));
+  try {
+    await writeRequired(dir, "all-graph.json");
+    expect((await loadFloorplansFromDir(dir)).graph["n1"]?.roomName).toBe("100 ?");
+    await writeFile(join(dir, "graph.json"), "{}");
+    expect((await loadFloorplansFromDir(dir)).graph).toEqual({});
+    await writeFile(join(dir, "graph.json"), "{");
+    await expect(loadFloorplansFromDir(dir)).rejects.toThrow();
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

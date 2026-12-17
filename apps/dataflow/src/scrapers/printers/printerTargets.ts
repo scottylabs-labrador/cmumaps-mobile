@@ -6,7 +6,6 @@ export interface PrinterMap {
   rooms: {
     buildingCode: string;
     floorLevel: string;
-    roomId: string;
     name: string;
     aliases: string[];
   }[];

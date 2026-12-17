@@ -3,6 +3,7 @@ import { extractBuildingCode, extractFloorLevel } from "@cmumaps/common";
 import { db } from "@cmumaps/db/client";
 import { floor as floorTable, poi as poiTable, room as roomTable } from "@cmumaps/db/schema";
 import { and, eq } from "drizzle-orm";
+import { formatRoomId } from "../utils/roomId.ts";
 
 export const floorService = {
   getFloorPois: async (floorCode: string) => {
@@ -49,7 +50,7 @@ export const floorService = {
     });
 
     // Convert the rooms to the format expected by the frontend
-    const rooms: GeoRooms = {};
+    const rooms: GeoRooms = Object.create(null) as GeoRooms;
     for (const room of dbRooms) {
       rooms[room.name] = {
         labelPosition: {
@@ -61,7 +62,7 @@ export const floorService = {
           level: floorLevel,
         },
         type: room.type as RoomType,
-        id: room.roomId,
+        id: formatRoomId(buildingCode, room.name),
         alias: room.aliases.find((a) => a.isDisplayAlias)?.alias,
         points: room.polygon as unknown as GeoCoordinate[][],
       };

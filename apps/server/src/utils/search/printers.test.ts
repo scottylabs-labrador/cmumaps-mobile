@@ -24,9 +24,9 @@ const floors = new Map([["HALL-1", { centerLatitude: 40.45, centerLongitude: -79
 const floorplans: FloorPlans = {
   HALL: {
     "1": {
-      room1: {
+      "HALL-101": {
         name: "101",
-        id: "room1",
+        id: "HALL-101",
         floor,
         labelPosition: roomPosition,
         type: "Classroom",
@@ -38,7 +38,7 @@ const floorplans: FloorPlans = {
 const listing = {
   buildingCode: "HALL",
   floorLevel: "1",
-  roomId: "room1",
+  roomName: "101",
   displayText: "Example Hall, Room 101",
   support: [],
   blackAndWhite: true,
@@ -55,12 +55,12 @@ test("Printer documents index supported capabilities and use their mapped positi
     buildings,
     floorplans,
     floors,
-    new Set(["room1"]),
+    new Set(["HALL-101"]),
     new Set(),
   );
   expect(result?.doc.printer).toMatchObject({
     id: "HALL-101",
-    waypoint: "room:room1",
+    waypoint: "room:HALL-101",
     labelPosition: roomPosition,
   });
   expect(result?.terms).toContain("upl");
@@ -95,7 +95,7 @@ test("Printer Directions fall back to the floor, then the building, when graph n
 
 test("floor Printers use the floor center rather than the building marker", () => {
   const result = printerToDocument(
-    { ...listing, roomId: null },
+    { ...listing, roomName: null },
     buildings,
     floorplans,
     floors,

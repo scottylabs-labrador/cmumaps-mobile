@@ -5,6 +5,7 @@ import {
   printerTargetId,
 } from "@cmumaps/common";
 import type { floor, printer } from "@cmumaps/db/schema";
+import { formatRoomId } from "../roomId.ts";
 import { parseQuery } from "./parse.ts";
 import type { Document, FloorPlans } from "./types.ts";
 
@@ -27,14 +28,14 @@ export function printerToDocument(
   routedRooms: ReadonlySet<string>,
   routedFloors: ReadonlySet<string>,
 ): { doc: Document; terms: string[] } | null {
-  const { buildingCode, floorLevel, roomId, displayText, support } = row;
+  const { buildingCode, floorLevel, roomName, displayText, support } = row;
   const building = buildings[buildingCode];
   if (!building || !floorLevel) return null;
   const floorId = `${buildingCode}-${floorLevel}`;
   const floorData = floors.get(floorId);
+  const roomId = roomName === null ? null : formatRoomId(buildingCode, roomName);
   const room = roomId ? floorplans[buildingCode]?.[floorLevel]?.[roomId] : undefined;
   if (!floorData || (roomId && !room)) return null;
-  const roomName = room?.name ?? null;
   const id = printerTargetId(buildingCode, floorLevel, roomName, building.floors);
   const floorLabel = `${building.name} Floor ${floorLevel}`;
   const labelPosition = room?.labelPosition ?? {

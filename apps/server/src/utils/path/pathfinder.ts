@@ -60,7 +60,8 @@ export const parseWaypoint = (s: string): WayPoint => {
     }
   }
   if (explicitCoordinate) throw new Error("Invalid coordinate waypoint");
-  if (waypoint.length < 5) {
+  // Older clients send room IDs without a prefix. Short IDs such as DH-1 are rooms.
+  if (waypoint.length < 5 && !waypoint.includes("-")) {
     return { type: "Building", buildingCode: waypoint };
   }
   // For now, treat unknown as room

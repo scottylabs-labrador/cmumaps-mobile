@@ -46,18 +46,15 @@ export const placementsSchema = z.record(
 );
 
 const roomSchema = z.strictObject({
-  name: z.string(),
   labelPosition: geoCoordinate,
   type: z.string(),
-  id: z.string(),
-  floor: floorRef,
   coordinates: z.array(z.array(geoCoordinate)),
   aliases: z.array(z.string()).nullish(),
 });
 
 export const floorplansSchema = z.record(
   z.string(),
-  z.record(z.string(), z.record(z.string(), roomSchema)),
+  z.record(z.string(), z.record(z.string().min(1), roomSchema)),
 );
 
 export const graphSchema = z.record(
@@ -74,7 +71,7 @@ export const graphSchema = z.record(
     floor: floorRef,
     id: z.string(),
     pos: localPosition.nullish(),
-    roomId: z.string().nullish(),
+    roomName: z.string().min(1).nullish(),
   }),
 );
 

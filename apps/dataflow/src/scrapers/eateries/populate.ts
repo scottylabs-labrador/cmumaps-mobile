@@ -30,11 +30,9 @@ async function resolveRooms(tx: Tx, targets: Iterable<EateryTarget>) {
       name: target.room,
     });
   }
-  const found = new Map<string, string[]>();
-  if (!wanted.size) return found;
+  if (!wanted.size) return new Set<string>();
   const matches = await tx
     .select({
-      roomId: room.roomId,
       buildingCode: room.buildingCode,
       floorLevel: room.floorLevel,
       name: room.name,
@@ -51,11 +49,9 @@ async function resolveRooms(tx: Tx, targets: Iterable<EateryTarget>) {
         ),
       ),
     );
-  for (const match of matches) {
-    const id = key(match.buildingCode ?? "", match.floorLevel ?? "", match.name);
-    found.set(id, [...(found.get(id) ?? []), match.roomId]);
-  }
-  return found;
+  return new Set(
+    matches.map(({ buildingCode, floorLevel, name }) => key(buildingCode, floorLevel, name)),
+  );
 }
 
 async function nearestOutsideNode(tx: Tx, latitude: number, longitude: number) {
@@ -72,7 +68,7 @@ async function nearestOutsideNode(tx: Tx, latitude: number, longitude: number) {
 /**
  * Replace the Eatery table with every scraped eatery that has a valid map target.
  *
- * Eateries without a mapping, or whose Room no longer resolves to exactly one Room, are left
+ * Eateries without a mapping, or whose Room no longer exists on its mapped Floor, are left
  * out, listed in `omitted`, and make `exitCode` 1. Valid rows are still committed. A source
  * failure throws before the table is touched.
  */
@@ -109,7 +105,7 @@ export async function populateEateries(
     for (const listing of listings) {
       const label = `${listing.conceptId} (${listing.name})`;
       const target = targets.get(listing.conceptId);
-      let destination: Pick<Row, "roomId" | "nodeId"> | null = null;
+      let destination: Pick<Row, "buildingCode" | "roomName" | "nodeId"> | null = null;
       if (!target) {
         omitted.push(`${label}: no map target`);
       } else if ("outside" in target) {
@@ -118,15 +114,15 @@ export async function populateEateries(
           target.outside.latitude,
           target.outside.longitude,
         );
-        if (nodeId) destination = { roomId: null, nodeId };
+        if (nodeId) destination = { buildingCode: null, roomName: null, nodeId };
         else omitted.push(`${label}: no outside node within ${MAX_OUTSIDE_METERS} m`);
       } else {
         const name = `${target.buildingCode} ${target.floorLevel} / ${target.room}`;
-        const ids = rooms.get(key(target.buildingCode, target.floorLevel, target.room)) ?? [];
-        const [roomId] = ids;
-        if (ids.length === 1 && roomId) destination = { roomId, nodeId: null };
-        else
-          omitted.push(`${label}: ${ids.length === 0 ? "no Room" : "several Rooms"} for ${name}`);
+        if (rooms.has(key(target.buildingCode, target.floorLevel, target.room))) {
+          destination = { buildingCode: target.buildingCode, roomName: target.room, nodeId: null };
+        } else {
+          omitted.push(`${label}: no Room for ${name}`);
+        }
       }
       if (destination) {
         const menuUrl = listing.menuUrl ?? menuUrls.get(listing.conceptId) ?? null;

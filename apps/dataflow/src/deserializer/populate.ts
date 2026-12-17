@@ -10,7 +10,7 @@ import type { RoomFile } from "../schemas/map.ts";
 
 const CHUNK_SIZE = 5000;
 const OUTSIDE = "outside";
-const TRUNCATE = `TRUNCATE TABLE "Building", "Floor", "Room", "Alias", "Node", "Edge", "Poi", "Printer" RESTART IDENTITY CASCADE`;
+const TRUNCATE = `TRUNCATE TABLE "Building", "Floor", "Room", "Alias", "Node", "Edge", "Poi", "Printer", "Eatery" RESTART IDENTITY`;
 
 interface Rows {
   buildings: (typeof building.$inferInsert)[];
@@ -22,18 +22,19 @@ interface Rows {
   printers: (typeof printer.$inferInsert)[];
 }
 
-function aliasesFor(roomFile: RoomFile): Rows["aliases"] {
+function aliasesFor(buildingCode: string, roomName: string, roomFile: RoomFile): Rows["aliases"] {
   const names = roomFile.aliases ?? [];
   const display = names[0];
   if (display === undefined) {
     return [];
   }
 
-  return names
+  return [...new Set(names)]
     .filter((name) => name.length > 0)
     .map((name) => ({
       alias: name,
-      roomId: roomFile.id,
+      buildingCode,
+      roomName,
       isDisplayAlias: name === display,
     }));
 }
@@ -83,19 +84,21 @@ function buildRows(files: FloorplanFiles): Rows {
     if (buildingCode === OUTSIDE || Object.keys(levels).length === 0) {
       continue;
     }
-    for (const level of Object.values(levels)) {
-      for (const roomFile of Object.values(level)) {
+    const seen = new Set<string>();
+    for (const [floorLevel, level] of Object.entries(levels)) {
+      for (const [name, roomFile] of Object.entries(level)) {
+        if (seen.has(name)) throw new Error(`Duplicate Room ${buildingCode} / ${name}`);
+        seen.add(name);
         rooms.push({
-          roomId: roomFile.id,
-          name: roomFile.name,
+          name,
           type: roomFile.type,
           labelLatitude: roomFile.labelPosition.latitude,
           labelLongitude: roomFile.labelPosition.longitude,
           polygon: roomFile.coordinates,
-          buildingCode: roomFile.floor.buildingCode,
-          floorLevel: roomFile.floor.level,
+          buildingCode,
+          floorLevel,
         });
-        aliases.push(...aliasesFor(roomFile));
+        aliases.push(...aliasesFor(buildingCode, name, roomFile));
       }
     }
   }
@@ -103,15 +106,24 @@ function buildRows(files: FloorplanFiles): Rows {
   const nodes: Rows["nodes"] = [];
   const edges: Rows["edges"] = [];
   for (const [nodeId, entry] of Object.entries(files.graph)) {
-    const outside = entry.floor.buildingCode === OUTSIDE;
-    const roomId = entry.roomId ?? null;
+    const { buildingCode, level: floorLevel } = entry.floor;
+    const outside = buildingCode === OUTSIDE;
+    const roomName = entry.roomName ?? null;
+    if (
+      roomName !== null &&
+      (outside || !Object.hasOwn(files.floorplans[buildingCode]?.[floorLevel] ?? {}, roomName))
+    ) {
+      throw new Error(
+        `Node ${nodeId} refers to missing Room ${buildingCode} ${floorLevel} / ${roomName}`,
+      );
+    }
     nodes.push({
       nodeId,
       latitude: entry.coordinate.latitude,
       longitude: entry.coordinate.longitude,
-      buildingCode: outside ? null : entry.floor.buildingCode,
-      floorLevel: outside ? null : entry.floor.level,
-      roomId: outside || roomId === null || roomId.length === 0 ? null : roomId,
+      buildingCode: outside ? null : buildingCode,
+      floorLevel: outside ? null : floorLevel,
+      roomName,
     });
 
     for (const outNodeId of Object.keys(entry.neighbors)) {
@@ -154,7 +166,7 @@ const useLocal = process.argv.includes("--local");
 const refresh = readRefreshConfig(process.argv.includes("--require-refresh"));
 const files = useLocal ? await loadFloorplansFromDir() : await loadFloorplans(readEnv());
 if (useLocal) {
-  console.log("Loading floorplans from local data/floorplans");
+  console.log("Loading floorplans from local data/");
 }
 const rows = buildRows(files);
 try {

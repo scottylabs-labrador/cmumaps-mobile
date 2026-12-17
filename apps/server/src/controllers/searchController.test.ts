@@ -2,6 +2,9 @@ import { expect, test, vi } from "vite-plus/test";
 import type { Document, SearchIndex } from "../utils/search/types.ts";
 
 vi.mock("../lib/authentication.ts", () => ({ OIDC_AUTH: "oidc", BEARER_AUTH: "bearer" }));
+vi.mock("../services/eateryCache.ts", () => ({
+  eateryCache: { get: async () => ({ documents: {}, index: {}, avgDl: 0 }) },
+}));
 vi.mock("../services/mapCache.ts", () => {
   const keys = Array.from({ length: 22 }, (_, i) => `room-${String(i).padStart(2, "0")}`).reverse();
   const documents = Object.fromEntries(

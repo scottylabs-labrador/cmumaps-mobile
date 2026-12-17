@@ -12,6 +12,7 @@ import { env } from "./env.ts";
 import { auth, ensureAppReviewUser } from "./lib/auth.ts";
 import { errorHandler } from "./middleware/errorHandler.ts";
 import { notFoundHandler } from "./middleware/notFoundHandler.ts";
+import { eateryCache } from "./services/eateryCache.ts";
 import { mapCache } from "./services/mapCache.ts";
 
 const app = express();
@@ -50,6 +51,9 @@ await ensureAppReviewUser();
 void mapCache
   .get()
   .catch((error) => console.error("Failed to build map caches on startup:", error));
+void eateryCache
+  .get()
+  .catch((error) => console.error("Failed to build eatery cache on startup:", error));
 app.listen(port, () => {
   console.log(`Server listening on port ${port}`);
 });

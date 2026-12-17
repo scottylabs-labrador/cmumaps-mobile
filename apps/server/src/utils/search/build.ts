@@ -2,7 +2,7 @@ import type { Buildings, Floor, GeoCoordinate, GeoNodes, RoomType } from "@cmuma
 import { db } from "@cmumaps/db/client";
 import { buildingService } from "../../services/buildingService.ts";
 import { formatRoomId } from "../roomId.ts";
-import { eateryToDocument } from "./eateries.ts";
+import { type EateryRow, eateryToDocument } from "./eateries.ts";
 import { parseQuery } from "./parse.ts";
 import { printerRoutingTargets, printerToDocument } from "./printers.ts";
 import type { Document, FloorPlans, SearchIndex } from "./types.ts";
@@ -285,16 +285,10 @@ export async function getSearchContext(
   database: Pick<typeof db, "query"> = db,
   graph: GeoNodes = {},
 ) {
-  const [buildings, floorplans, printerRows, eateryRows, floorRows] = await Promise.all([
+  const [buildings, floorplans, printerRows, floorRows] = await Promise.all([
     buildingService.getBuildings(database),
     getFloorplans(database),
     database.query.printer.findMany(),
-    database.query.eatery.findMany({
-      with: {
-        room: { columns: { floorLevel: true, labelLatitude: true, labelLongitude: true } },
-        node: { columns: { latitude: true, longitude: true } },
-      },
-    }),
     database.query.floor.findMany({
       columns: {
         buildingCode: true,
@@ -324,12 +318,35 @@ export async function getSearchContext(
     documents[key] = result.doc;
     insertTerms(index, result.terms, key);
   }
-  for (const row of eateryRows) {
+  return { index, documents, buildings, floorplans };
+}
+
+/**
+ * The Food Scope corpus. Eateries have their own index, so their BM25 statistics come from
+ * Eateries alone and a map refill or an Eatery scrape never rebuilds the other's search data.
+ */
+export async function getEaterySearchContext(database: Pick<typeof db, "query"> = db) {
+  return buildEaterySearchContext(
+    await database.query.eatery.findMany({
+      with: {
+        room: { columns: { floorLevel: true, labelLatitude: true, labelLongitude: true } },
+        node: { columns: { latitude: true, longitude: true } },
+      },
+    }),
+  );
+}
+
+export function buildEaterySearchContext(rows: readonly EateryRow[]) {
+  const index: SearchIndex = {};
+  const documents: Record<string, Document> = {};
+  for (const row of rows) {
     const result = eateryToDocument(row);
     if (!result) continue;
     const key = `eatery:${result.doc.id}`;
     documents[key] = result.doc;
     insertTerms(index, result.terms, key);
   }
-  return { index, documents, buildings, floorplans };
+  const lengths = Object.values(documents).map((doc) => doc.numTerms);
+  const avgDl = lengths.reduce((sum, length) => sum + length, 0) / (lengths.length || 1);
+  return { index, documents, avgDl };
 }

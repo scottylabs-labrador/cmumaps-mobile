@@ -2,6 +2,9 @@ import { expect, test, vi } from "vite-plus/test";
 import { parseQuery } from "../utils/search/parse.ts";
 import type { Document, SearchIndex } from "../utils/search/types.ts";
 
+vi.mock("./eateryCache.ts", () => ({
+  eateryCache: { get: async () => ({ documents: {}, index: {}, avgDl: 0 }) },
+}));
 vi.mock("./mapCache.ts", async () => {
   const { parseQuery } = await import("../utils/search/parse.ts");
   const index: SearchIndex = {};

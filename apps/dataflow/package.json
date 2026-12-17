@@ -10,7 +10,7 @@
   "private": true,
   "scripts": {
     "populate": "secretspec run -P local -f src/deserializer/secretspec.toml -- bun src/deserializer/populate.ts",
-    "populate:daily": "bun src/deserializer/populate.ts && bun src/scrapers/eateries/populate.ts --require-refresh",
+    "populate:daily": "bun src/deserializer/populate.ts --require-refresh && bun src/scrapers/eateries/populate.ts --require-refresh",
     "populate:eateries": "secretspec run -P local -f ../../packages/db/secretspec.toml -- bun src/scrapers/eateries/populate.ts",
     "populate:local": "secretspec run -P local -f src/deserializer/secretspec.toml -- bun src/deserializer/populate.ts --local",
     "scrape:printers": "secretspec run -P local -- bun src/scrapers/printers/printer.ts",

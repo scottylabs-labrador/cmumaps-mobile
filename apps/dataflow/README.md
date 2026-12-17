@@ -92,8 +92,8 @@ bun run --filter @cmumaps/dataflow snapshot:local
 
 ## Campus eateries
 
-The daily Railway job refills the campus map, scrapes CMU Dining directly into PostgreSQL, then
-rebuilds the server caches once. Pushes to the watched dataflow and schema files also run this
+The daily Railway job refills the campus map and rebuilds the server's map caches, then scrapes
+CMU Dining directly into PostgreSQL and rebuilds the server's Eatery cache. Pushes to the watched dataflow and schema files also run this
 sequence. Eatery data is not stored in S3.
 
 To refresh just the eateries against a migrated, populated local database, run:
@@ -118,13 +118,14 @@ the scraper does not start a replacement. The map refill clears eateries along w
 map tables, so they are empty after a committed refill until the scraper writes them again. A
 failed standalone fetch leaves the previous rows intact.
 
-The daily job (`populate:daily`) passes `--require-refresh` only to the eatery step, which runs
-last. The server's caches are rebuilt once, after the Eatery write commits, including when some
-concepts were omitted. The map refill alone does not rebuild. If the refill commits but the
-scrape cannot read CMU Dining, the job fails without a rebuild and the server keeps its previous
-caches until you retry the rebuild. If the rebuild fails, the rows are already committed: retry
-`POST /admin/caches/rebuild` as described below. Local `populate:eateries` runs do not rebuild,
-so restart the local server afterward.
+The server keeps Eateries in their own search cache, separate from the map caches, so each job
+rebuilds only the data it changed. The daily job (`populate:daily`) passes `--require-refresh`
+to both steps. The Eatery step rebuilds the Eatery cache (`POST /admin/caches/eateries/rebuild`)
+after the Eatery write commits, including when some concepts were omitted. If the refill commits
+but the scrape cannot read CMU Dining, the job fails and the server keeps serving the previous
+Eateries until you rerun the scrape or restart it. If the Eatery rebuild fails, the rows are
+already committed: retry that endpoint as described below. Local `populate:eateries` runs do not
+rebuild, so restart the local server afterward.
 
 Eatery schedules store opening intervals and all Pittsburgh calendar dates published by CMU
 Dining, including dates marked `CLOSED`. An unlisted date is not evidence of closure. Rows
@@ -138,10 +139,12 @@ so deploy the server first.
 Deploy the updated server before enabling the updated Railway dataflow service. An old
 server locks `Printer` first, which can deadlock with the new refill if they overlap. Verify
 its private URL from both the pre-deploy and scheduled environments, including with the
-server asleep. Both Railway commands require a successful refresh after the eatery step. The endpoint refreshes
+server asleep. Both Railway commands require a successful refresh. Each endpoint refreshes
 one server process; revisit how refreshes reach every process before adding replicas.
 
 If dataflow logs `Postgres committed, but server cache refresh failed`, the new map is
 already in Postgres. After restoring connectivity or fixing authentication, retry
 `POST /admin/caches/rebuild` with a Keycloak admin access token or the existing service
-account token. A `204` confirms both caches were replaced. No database refill is needed.
+account token. A `204` confirms both caches were replaced. No database refill is needed. If the
+log names the Eatery cache, call `POST /admin/caches/eateries/rebuild` instead, which replaces
+only the Eatery cache.

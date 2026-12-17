@@ -143,7 +143,7 @@ export async function populateEateries(
 }
 
 /**
- * Run the Eatery write, report it, then rebuild the server caches. The rebuild happens only
+ * Run the Eatery write, report it, then rebuild the server's Eatery cache. The rebuild happens only
  * after the transaction commits, and also when valid rows committed but some were omitted.
  * A dry run changes nothing, so it never rebuilds. A source failure throws before any rebuild.
  */
@@ -172,7 +172,7 @@ export async function runEateryJob(
     },
     dryRun ? undefined : refresh,
   );
-  if (!dryRun && refresh) log("Server search and routing caches rebuilt");
+  if (!dryRun && refresh) log("Server Eatery cache rebuilt");
   return exitCode;
 }
 
@@ -183,7 +183,7 @@ if (import.meta.main) {
     const config = readRefreshConfig(process.argv.includes("--require-refresh"));
     process.exitCode = await runEateryJob(() => populateEateries(db, { dryRun }), {
       dryRun,
-      refresh: config && (() => requestCacheRebuild(config)),
+      refresh: config && (() => requestCacheRebuild(config, undefined, undefined, "eateries")),
     });
   } finally {
     await db.$client.end();

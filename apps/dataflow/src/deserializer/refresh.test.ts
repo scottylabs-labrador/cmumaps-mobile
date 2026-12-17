@@ -54,3 +54,18 @@ test("retries transient responses and requires confirmation from the endpoint", 
   await expect(requestCacheRebuild(config, fetchRequest, delay)).resolves.toBeUndefined();
   expect(delay).toHaveBeenCalledExactlyOnceWith(500);
 });
+
+test("the Eatery target rebuilds only the Eatery cache and names it in failures", async () => {
+  const fetchRequest = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ access_token: "test-token" }))
+    .mockResolvedValueOnce(new Response(null, { status: 403 }));
+  await expect(requestCacheRebuild(config, fetchRequest, vi.fn(), "eateries")).rejects.toThrow(
+    "Eatery cache rebuild returned HTTP 403",
+  );
+  expect(fetchRequest).toHaveBeenNthCalledWith(
+    2,
+    new URL("http://server.internal/admin/caches/eateries/rebuild"),
+    expect.objectContaining({ method: "POST" }),
+  );
+});

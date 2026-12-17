@@ -38,11 +38,19 @@ class HttpFailure extends Error {
   }
 }
 
+// The map refill and the Eatery scrape each rebuild only the server cache they changed.
+const rebuildTargets = {
+  map: { path: "/admin/caches/rebuild", label: "Map cache rebuild" },
+  eateries: { path: "/admin/caches/eateries/rebuild", label: "Eatery cache rebuild" },
+} as const;
+
 export async function requestCacheRebuild(
   config: RefreshConfig,
   fetchRequest: Fetch = fetch,
   delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
+  target: keyof typeof rebuildTargets = "map",
 ): Promise<void> {
+  const { path, label } = rebuildTargets[target];
   for (let attempt = 0; ; attempt++) {
     try {
       const tokenUrl = new URL(
@@ -62,13 +70,13 @@ export async function requestCacheRebuild(
       const { access_token: token } = z
         .object({ access_token: z.string().min(1) })
         .parse(await tokenResponse.json());
-      const response = await fetchRequest(new URL("/admin/caches/rebuild", config.SERVER_URL), {
+      const response = await fetchRequest(new URL(path, config.SERVER_URL), {
         method: "POST",
         redirect: "error",
         signal: AbortSignal.timeout(60_000),
         headers: { Authorization: `Bearer ${token}` },
       });
-      if (response.status !== 204) throw new HttpFailure("Map cache rebuild", response.status);
+      if (response.status !== 204) throw new HttpFailure(label, response.status);
       return;
     } catch (error) {
       const transient =

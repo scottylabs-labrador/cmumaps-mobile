@@ -5,9 +5,8 @@ import type { Document, SearchIndex } from "../utils/search/types.ts";
 const NOW = Date.parse("2026-12-16T12:00:00-05:00");
 const at = (time: string) => Date.parse(`2026-12-16T${time}:00-05:00`);
 
-vi.mock("./mapCache.ts", async () => {
+vi.mock("./eateryCache.ts", async () => {
   const { eateryToDocument } = await import("../utils/search/eateries.ts");
-  const { parseQuery } = await import("../utils/search/parse.ts");
   const index: SearchIndex = {};
   const documents: Record<string, Document> = {};
   const add = (key: string, doc: Document, terms: string[]) => {
@@ -50,6 +49,23 @@ vi.mock("./mapCache.ts", async () => {
     if (!result) throw new Error("fixture failed");
     add(`eatery:${conceptId}`, result.doc, result.terms);
   }
+  const avgDl =
+    Object.values(documents).reduce((sum, doc) => sum + doc.numTerms, 0) /
+    Object.keys(documents).length;
+  return { eateryCache: { get: async () => ({ documents, index, avgDl }) } };
+});
+
+// The map corpus holds Rooms and Printers whose names match the Eateries'.
+vi.mock("./mapCache.ts", async () => {
+  const { parseQuery } = await import("../utils/search/parse.ts");
+  const index: SearchIndex = {};
+  const documents: Record<string, Document> = {};
+  const add = (key: string, doc: Document, terms: string[]) => {
+    documents[key] = doc;
+    for (const term of new Set(terms)) {
+      (index[term] ??= []).push([key, terms.filter((value) => value === term).length]);
+    }
+  };
 
   const roomTerms = ["Hunan Hall", "HH 100"].flatMap(parseQuery);
   add(

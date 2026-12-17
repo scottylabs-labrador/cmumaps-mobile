@@ -13,12 +13,19 @@ import {
   rankNearbyRooms,
 } from "../utils/search/rank.ts";
 import type { Document } from "../utils/search/types.ts";
+import { eateryCache } from "./eateryCache.ts";
 import { mapCache } from "./mapCache.ts";
 
 export const DEFAULT_NUM_RESULTS = 20;
 
 async function getOrBuildSearchContext() {
   return (await mapCache.get()).search;
+}
+
+// Food Scope searches its own index. Every other search uses the map corpus, which holds no
+// Eateries: Rooms already carry most Eatery names, and older apps cannot render the type.
+async function getScopedSearchContext(filters?: SearchFilters) {
+  return filters?.foodOnly ? await eateryCache.get() : await getOrBuildSearchContext();
 }
 
 export interface SearchFilters {
@@ -30,15 +37,6 @@ export interface SearchFilters {
   now?: number;
 }
 
-// Eateries are indexed with everything else, so they score by the same BM25 corpus statistics.
-// They are returned only in Food Scope: Rooms already carry most Eatery names, and older apps
-// cannot render the Eatery document type.
-function matchesScope(doc: Document, filters?: SearchFilters) {
-  if (doc.type === "eatery") return filters?.foodOnly === true;
-  if (filters?.foodOnly) return false;
-  return matchesPrinterScope(doc, filters);
-}
-
 function matchesPrinterScope(doc: Document, filters?: SearchFilters) {
   if (!filters?.printerOnly) return true;
   const printer = doc.printer;
@@ -47,7 +45,7 @@ function matchesPrinterScope(doc: Document, filters?: SearchFilters) {
 }
 
 async function scoreSearch(query: string, lat?: number, lon?: number, filters?: SearchFilters) {
-  const { index, documents, avgDl } = await getOrBuildSearchContext();
+  const { index, documents, avgDl } = await getScopedSearchContext(filters);
 
   const queryTerms = parseQuery(query);
   const coordinates =
@@ -55,10 +53,7 @@ async function scoreSearch(query: string, lat?: number, lon?: number, filters?: 
   const pos = coordinates && isValidSearchPosition(coordinates) ? coordinates : undefined;
   // Bare "printer" outside Printer Scope: seed every printer and sort by distance.
   const nearbyPrinters =
-    Boolean(pos) &&
-    !filters?.printerOnly &&
-    !filters?.foodOnly &&
-    /^(printer|printers|printing)$/iu.test(query.trim());
+    Boolean(pos) && !filters?.printerOnly && /^(printer|printers|printing)$/iu.test(query.trim());
 
   const numDocs = Object.keys(documents).length;
   const overallScores = new Map<string, number>();
@@ -69,9 +64,7 @@ async function scoreSearch(query: string, lat?: number, lon?: number, filters?: 
   }
   // An empty Food Scope query browses every Eatery. Typed text only includes BM25 matches.
   if (filters?.foodOnly && query.trim() === "") {
-    for (const [docId, doc] of Object.entries(documents)) {
-      if (doc.type === "eatery") overallScores.set(docId, 0);
-    }
+    for (const docId of Object.keys(documents)) overallScores.set(docId, 0);
   }
 
   for (const word of queryTerms) {
@@ -83,7 +76,7 @@ async function scoreSearch(query: string, lat?: number, lon?: number, filters?: 
     const docFreq = relDocs.length;
     for (const [docId, termFreq] of relDocs) {
       const doc = documents[docId];
-      if (!doc || !matchesScope(doc, filters)) continue;
+      if (!doc || !matchesPrinterScope(doc, filters)) continue;
 
       const score = BM25Term(termFreq, doc.numTerms, docFreq, numDocs, avgDl);
       overallScores.set(docId, (overallScores.get(docId) ?? 0) + score);

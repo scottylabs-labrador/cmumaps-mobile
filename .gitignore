@@ -19,6 +19,7 @@ dist/
 build/
 
 # Misc
+/.cmumaps/25live-profile/
 .env*
 .expo/
 .DS_Store

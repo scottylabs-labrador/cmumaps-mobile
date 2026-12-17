@@ -12,6 +12,9 @@ _Avoid_: Location, place
 A named space on one floor of a building. A room name is unique within its building. A Room may have more than one mapped polygon.
 _Avoid_: Location, place
 
+**25Live Location**:
+A space listed in CMU's 25Live inventory. A 25Live Location does not necessarily correspond to a mapped Room.
+
 **Floor**:
 One level of a building.
 _Avoid_: Story

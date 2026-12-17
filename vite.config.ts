@@ -11,6 +11,7 @@ export default defineConfig({
       "**/*.gen.ts",
       ".agents/**",
       ".railway/**",
+      "data/**",
     ],
     options: {
       typeAware: true,
@@ -27,6 +28,7 @@ export default defineConfig({
       "**/*.gen.ts",
       ".agents/**",
       "**/package.json",
+      "data/**",
     ],
   },
 });

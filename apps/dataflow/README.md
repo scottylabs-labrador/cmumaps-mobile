@@ -52,18 +52,19 @@ the street level shown on the [CMU Housing plan](https://www.cmu.edu/housing/our
 
 ## Data snapshot
 
-The `@cmumaps/data-snapshot` Railway job runs daily at 08:00 UTC, the same time as the
+The `@cmumaps/snapshot` Railway job runs daily at 08:00 UTC, the same time as the
 deserializer. It reads `buildings.json`, `placements.json`, `floorplans.json`, `all-graph.json`,
 and `printers.json` from `floorplans/` in the S3 bucket and mirrors them, byte for byte, into the
-root of the `scottylabs-labrador/cmumaps-data` repository (the `data` submodule). Each file is
-validated with the deserializer's schemas first, so an invalid export is never committed. A
-missing `printers.json` leaves the repository copy as it is.
+root of the `scottylabs-labrador/cmumaps-data` repository (the `data` submodule). The graph is
+stored there as `graph.json`. Each file is validated with the deserializer's schemas first, so an
+invalid export is never committed. A missing `printers.json` leaves the repository copy as it is.
 
-It compares each file's git blob SHA with the branch head and, when any differ, makes a single
-commit through the GitHub Git Data API (`chore: sync floorplan data YYYY-MM-DD`, with the
-changed files listed in the body). When nothing differs it exits `0` without writing. The ref
-update is not forced, so a concurrent push fails the run instead of being overwritten. This
-repo's submodule pointer is not bumped automatically.
+The job shallow-clones the branch, writes the files, and when `git` sees any difference makes a
+single commit (`chore: sync floorplan data YYYY-MM-DD`, with the changed files listed in the
+body) and pushes it. When nothing differs it exits `0` without pushing. The push is not forced,
+so a concurrent push fails the run instead of being overwritten. It uses the `git` binary
+(installed in the Dockerfile) because the GitHub blob API rejects the roughly 56 MB exports as
+too large. This repo's submodule pointer is not bumped automatically.
 
 | Variable         | Default                            | Purpose                               |
 | ---------------- | ---------------------------------- | ------------------------------------- |

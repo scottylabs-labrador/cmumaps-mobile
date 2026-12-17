@@ -45,7 +45,7 @@ export const SNAPSHOT_SOURCES: readonly SnapshotSource[] = [
   },
   {
     key: "floorplans/all-graph.json",
-    path: "all-graph.json",
+    path: "graph.json",
     validate: (data) => graphSchema.parse(data),
     optional: false,
   },

@@ -65,7 +65,7 @@ test("returns raw bytes for each file and skips a missing printer snapshot", asy
     "buildings.json",
     "placements.json",
     "floorplans.json",
-    "all-graph.json",
+    "graph.json",
   ]);
   expect(files[0]?.bytes).toEqual(encode(objects["floorplans/buildings.json"]));
 });

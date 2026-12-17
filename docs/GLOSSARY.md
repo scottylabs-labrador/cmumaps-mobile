@@ -27,6 +27,18 @@ _Avoid_: Restaurant, food place
 The search constraint that limits results to Printers.
 _Avoid_: Printer mode, browse mode
 
+**Food Scope**:
+The search constraint that limits results to Eateries. Eateries are grouped by Availability: those open now first, then those opening later today, then those closed for today, then those with no published hours. Within the first two groups the sooner closing or opening comes first, and relevance breaks ties.
+_Avoid_: Food mode, dining mode
+
+**Availability**:
+Where an Eatery stands at one moment: Open now, Opens later today, Closed for today, or Hours unavailable. Today means the Pittsburgh calendar day.
+_Avoid_: Status, open state
+
+**Published Schedule**:
+The dates CMU Dining lists hours for, including dates it marks closed. A date that is not listed says nothing about whether the Eatery is open.
+_Avoid_: Hours, calendar
+
 **CUC**:
 The public building. Its floors can be seen without a signed-in person.
 _Avoid_: Public location

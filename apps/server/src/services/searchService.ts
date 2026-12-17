@@ -1,4 +1,10 @@
-import { dist, type GeoCoordinate, type PrinterCapability } from "@cmumaps/common";
+import {
+  dist,
+  type EateryAvailability,
+  type GeoCoordinate,
+  type PrinterCapability,
+} from "@cmumaps/common";
+import { compareEateryAvailability, eateryAvailability } from "../utils/search/eateries.ts";
 import { parseQuery } from "../utils/search/parse.ts";
 import {
   BM25Term,
@@ -18,8 +24,10 @@ async function getOrBuildSearchContext() {
 export interface SearchFilters {
   printerOnly: boolean;
   capabilities: readonly PrinterCapability[];
-  /** Food Scope: only Eateries are eligible. */
+  /** Food Scope: only Eateries are eligible, ordered by availability. */
   foodOnly?: boolean;
+  /** Food Scope evaluation time in Unix milliseconds. Defaults to the current time. */
+  now?: number;
 }
 
 // Eateries are indexed with everything else, so they score by the same BM25 corpus statistics.
@@ -59,6 +67,12 @@ async function scoreSearch(query: string, lat?: number, lon?: number, filters?: 
       if (printer) overallScores.set(docId, 0);
     }
   }
+  // An empty Food Scope query browses every Eatery. Typed text only includes BM25 matches.
+  if (filters?.foodOnly && query.trim() === "") {
+    for (const [docId, doc] of Object.entries(documents)) {
+      if (doc.type === "eatery") overallScores.set(docId, 0);
+    }
+  }
 
   for (const word of queryTerms) {
     const relDocs = index[word];
@@ -93,7 +107,22 @@ async function scoreSearch(query: string, lat?: number, lon?: number, filters?: 
       if (printer) printerDistances.set(id, dist(pos, printer.labelPosition));
     }
   }
+  // One evaluation time for the whole result list, so every Eatery is judged at the same instant.
+  const evaluatedAt = filters?.now ?? Date.now();
+  const availability = new Map<string, EateryAvailability>();
+  if (filters?.foodOnly) {
+    for (const [id] of scoredDocs) {
+      const eatery = documents[id]?.eatery;
+      if (eatery) availability.set(id, eateryAvailability(eatery, evaluatedAt));
+    }
+  }
   const compare = ([a, scoreA]: [string, number], [b, scoreB]: [string, number]) => {
+    const availabilityA = availability.get(a);
+    const availabilityB = availability.get(b);
+    if (availabilityA && availabilityB) {
+      const byAvailability = compareEateryAvailability(availabilityA, availabilityB);
+      if (byAvailability) return byAvailability;
+    }
     const distanceA = printerDistances.get(a);
     const distanceB = printerDistances.get(b);
     if (distanceA !== undefined || distanceB !== undefined) {
@@ -103,7 +132,12 @@ async function scoreSearch(query: string, lat?: number, lon?: number, filters?: 
     }
     return scoreB - scoreA;
   };
-  return { documents, scoredDocs, compare };
+  return { documents, scoredDocs, compare, availability, evaluatedAt };
+}
+
+function withAvailability(doc: Document, availability: EateryAvailability | undefined): Document {
+  // Documents are shared cache entries, so scoped results carry a copy.
+  return doc.eatery && availability ? { ...doc, eatery: { ...doc.eatery, availability } } : doc;
 }
 
 export const searchService = {
@@ -125,13 +159,22 @@ export const searchService = {
     lon?: number,
     filters?: SearchFilters,
   ) {
-    const { documents, scoredDocs, compare } = await scoreSearch(query, lat, lon, filters);
+    const { documents, scoredDocs, compare, availability, evaluatedAt } = await scoreSearch(
+      query,
+      lat,
+      lon,
+      filters,
+    );
     const end = offset + limit;
     // Break score ties by the unique index key so a tie cannot shift a page boundary.
     scoredDocs.sort((a, b) => compare(a, b) || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
     return {
-      items: scoredDocs.slice(offset, end).map(([docId]) => documents[docId]),
+      items: scoredDocs
+        .slice(offset, end)
+        .map(([docId]) => withAvailability(documents[docId], availability.get(docId))),
       nextOffset: end < scoredDocs.length ? end : null,
+      // Food Scope clients send this back as `at` so later pages use the same time.
+      ...(filters?.foodOnly ? { evaluatedAt } : {}),
     };
   },
 };

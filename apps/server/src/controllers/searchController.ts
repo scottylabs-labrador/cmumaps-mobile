@@ -19,9 +19,11 @@ export class SearchController {
     @Query() limit = DEFAULT_NUM_RESULTS,
     @Query() lat?: number,
     @Query() lon?: number,
-    @Query() scope?: "printer",
+    @Query() scope?: "printer" | "food",
     @Query() capabilities?: string,
-  ): Promise<{ items: Document[]; nextOffset: number | null }> {
+    /** Food Scope only. Pass the first page's `evaluatedAt` so later pages use the same time. */
+    @Query() at?: number,
+  ): Promise<{ items: Document[]; nextOffset: number | null; evaluatedAt?: number }> {
     if (!Number.isSafeInteger(offset) || offset < 0) {
       throw new HttpError(400, "Offset must be a nonnegative safe integer.");
     }
@@ -38,9 +40,17 @@ export class SearchController {
         "Printer capabilities require Printer scope and valid capability names.",
       );
     }
+    if (at !== undefined) {
+      if (scope !== "food") throw new HttpError(400, "A time requires Food scope.");
+      if (!Number.isSafeInteger(at) || at < 0 || !Number.isFinite(new Date(at).getTime())) {
+        throw new HttpError(400, "Time must be a valid Unix timestamp in milliseconds.");
+      }
+    }
     return await searchService.searchPage(query, offset, limit, lat, lon, {
       printerOnly: scope === "printer",
       capabilities: selected,
+      foodOnly: scope === "food",
+      ...(at === undefined ? {} : { now: at }),
     });
   }
 

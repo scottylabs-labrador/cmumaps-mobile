@@ -58,3 +58,33 @@ test.each([
 ])("rejects offset %s and limit %s when either is out of bounds", async (offset, limit) => {
   await expect(controller.searchPage("a", offset, limit)).rejects.toMatchObject({ status: 400 });
 });
+
+test("Food scope reports the evaluation time it was given", async () => {
+  expect(
+    await controller.searchPage("a", 0, 20, undefined, undefined, "food", undefined, 1_000),
+  ).toEqual({
+    items: [],
+    nextOffset: null,
+    evaluatedAt: 1_000,
+  });
+  const fresh = await controller.searchPage("a", 0, 20, undefined, undefined, "food");
+  expect(fresh.evaluatedAt).toEqual(expect.any(Number));
+});
+
+test.each([
+  ["a time outside Food scope", undefined, 1_000],
+  ["a time with Printer scope", "printer", 1_000],
+  ["a negative time", "food", -1],
+  ["a fractional time", "food", 1.5],
+  ["a time beyond the valid date range", "food", 8.64e15 + 1],
+] as const)("rejects %s", async (_name, scope, at) => {
+  await expect(
+    controller.searchPage("a", 0, 20, undefined, undefined, scope, undefined, at),
+  ).rejects.toMatchObject({ status: 400 });
+});
+
+test("capabilities are rejected outside Printer scope, including Food scope", async () => {
+  await expect(
+    controller.searchPage("a", 0, 20, undefined, undefined, "food", "color"),
+  ).rejects.toMatchObject({ status: 400 });
+});

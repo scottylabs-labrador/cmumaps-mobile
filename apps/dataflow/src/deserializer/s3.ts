@@ -1,13 +1,13 @@
 import { access, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { S3Client } from "bun";
+import { isMissingS3Object, readFloorplans } from "../schemas/floorplans.ts";
 import { PRINTERS_KEY, type PrinterSnapshot, printersSchema } from "../schemas/printers.ts";
 import type { Env } from "./env.ts";
 import {
   type BuildingsFile,
   buildingsSchema,
   type FloorplansFile,
-  floorplansSchema,
   type GraphFile,
   graphSchema,
   type PlacementsFile,
@@ -44,11 +44,20 @@ async function readLocalJson<T>(
   parse: (data: unknown) => T,
 ): Promise<T> {
   const path = join(dir, name);
-  if (!(await localFileExists(path))) {
-    throw new Error(`Missing local floorplan file: ${path}`);
+  let text: string;
+  try {
+    text = await readFile(path, "utf8");
+  } catch (error) {
+    if (isMissingLocalFile(error)) {
+      throw new Error(`Missing local floorplan file: ${path}`, { cause: error });
+    }
+    throw error;
   }
-  return parse(JSON.parse(await readFile(path, "utf8")));
+  return parse(JSON.parse(text));
 }
+
+const isMissingLocalFile = (error: unknown) =>
+  error instanceof Error && "code" in error && error.code === "ENOENT";
 
 export interface FloorplanFiles {
   buildings: BuildingsFile;
@@ -65,7 +74,7 @@ export async function loadPrinterSnapshot(
   try {
     text = await readText();
   } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "NoSuchKey") return null;
+    if (isMissingS3Object(error)) return null;
     throw error;
   }
   return printersSchema.parse(JSON.parse(text));
@@ -85,16 +94,12 @@ export async function loadFloorplans(env: Env): Promise<FloorplanFiles> {
     endpoint: endpointUrl(env.S3_ENDPOINT),
   });
 
-  const buildings = await readJson(client, "floorplans/buildings.json", (data) =>
-    buildingsSchema.parse(data),
-  );
-  const placements = await readJson(client, "floorplans/placements.json", (data) =>
+  const buildings = await readJson(client, "buildings.json", (data) => buildingsSchema.parse(data));
+  const placements = await readJson(client, "placements.json", (data) =>
     placementsSchema.parse(data),
   );
-  const floorplans = await readJson(client, "floorplans/floorplans.json", (data) =>
-    floorplansSchema.parse(data),
-  );
-  const graph = await readJson(client, "floorplans/graph.json", (data) => graphSchema.parse(data));
+  const floorplans = await readFloorplans((file) => client.file(file).json());
+  const graph = await readJson(client, "graph.json", (data) => graphSchema.parse(data));
   const printers = await loadPrinterSnapshot(() => client.file(PRINTERS_KEY).text());
 
   return { buildings, placements, floorplans, graph, printers };
@@ -110,9 +115,7 @@ export async function loadFloorplansFromDir(
   const placements = await readLocalJson(dir, "placements.json", (data) =>
     placementsSchema.parse(data),
   );
-  const floorplans = await readLocalJson(dir, "floorplans.json", (data) =>
-    floorplansSchema.parse(data),
-  );
+  const floorplans = await readFloorplans((file) => readLocalJson(dir, file, (data) => data));
   const graph = await readLocalJson(dir, "graph.json", (data) => graphSchema.parse(data));
   const printers = await loadLocalPrinterSnapshot(dir);
 

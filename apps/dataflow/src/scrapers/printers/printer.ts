@@ -1,7 +1,8 @@
 import { type CheerioAPI, load } from "cheerio";
 import { type Env, readEnv } from "../../deserializer/env.ts";
 import { buildPrinterRows } from "../../deserializer/printers.ts";
-import { buildingsSchema, floorplansSchema, placementsSchema } from "../../schemas/map.ts";
+import { readRoomMetadata } from "../../schemas/floorplans.ts";
+import { buildingsSchema, placementsSchema } from "../../schemas/map.ts";
 import {
   PRINTERS_KEY,
   type PrinterListing,
@@ -266,11 +267,11 @@ async function run(env: Env) {
     bucket: env.S3_BUCKET,
     endpoint: /^https?:\/\//.test(env.S3_ENDPOINT) ? env.S3_ENDPOINT : `https://${env.S3_ENDPOINT}`,
   });
-  const read = (name: string) => client.file(`floorplans/${name}.json`).json();
-  const [rawBuildings, rawPlacements, rawFloorplans] = await Promise.all([
-    read("buildings"),
-    read("placements"),
-    read("floorplans"),
+  const read = (file: string) => client.file(file).json();
+  const [rawBuildings, rawPlacements, floorplans] = await Promise.all([
+    read("buildings.json"),
+    read("placements.json"),
+    readRoomMetadata(read),
   ]);
   const map: PrinterMap = {
     buildings: Object.entries(buildingsSchema.parse(rawBuildings)).map(([buildingCode, entry]) => ({
@@ -283,7 +284,7 @@ async function run(env: Env) {
           ? []
           : Object.keys(levels).map((floorLevel) => ({ buildingCode, floorLevel })),
     ),
-    rooms: Object.entries(floorplansSchema.parse(rawFloorplans)).flatMap(([buildingCode, levels]) =>
+    rooms: Object.entries(floorplans).flatMap(([buildingCode, levels]) =>
       buildingCode === "outside"
         ? []
         : Object.entries(levels).flatMap(([floorLevel, rooms]) =>

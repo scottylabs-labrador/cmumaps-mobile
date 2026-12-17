@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const PRINTERS_KEY = "floorplans/printers.json";
+export const PRINTERS_KEY = "printers.json";
 
 export const printerSupportPartSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("text"), value: z.string().min(1) }),

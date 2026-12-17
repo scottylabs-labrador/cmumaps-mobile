@@ -106,7 +106,7 @@ test("publishes one validated JSON object at the agreed S3 key", async () => {
   const write = vi.fn(async (_key: string, _body: string) => {});
   const fetchPage = vi.fn(async () => new Response(fixture));
   await expect(publishPrinters(map, write, fetchPage)).resolves.toBe(9);
-  expect(write).toHaveBeenCalledExactlyOnceWith("floorplans/printers.json", expect.any(String));
+  expect(write).toHaveBeenCalledExactlyOnceWith("printers.json", expect.any(String));
   expect(JSON.parse(write.mock.calls[0]?.[1] ?? "")).toMatchObject([
     { buildingCode: "BH", floorLevel: "1", roomName: "140" },
     { buildingCode: "HBH", floorLevel: "A", roomName: null },

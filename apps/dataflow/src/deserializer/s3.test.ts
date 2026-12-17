@@ -28,17 +28,18 @@ const placements = {
   },
 };
 
-const floorplans = {
+const rooms = {
   WEH: {
     "1": {
       "100 ?": {
         labelPosition: geo,
         type: "Room",
-        coordinates: [[geo]],
       },
     },
   },
 };
+
+const outlines = { WEH: { "1": { "100 ?": { coordinates: [[geo]] } } } };
 
 const graph = {
   n1: {
@@ -53,7 +54,8 @@ const graph = {
 async function writeRequired(dir: string) {
   await writeFile(join(dir, "buildings.json"), JSON.stringify(buildings));
   await writeFile(join(dir, "placements.json"), JSON.stringify(placements));
-  await writeFile(join(dir, "floorplans.json"), JSON.stringify(floorplans));
+  await writeFile(join(dir, "rooms.json"), JSON.stringify(rooms));
+  await writeFile(join(dir, "outlines.json"), JSON.stringify(outlines));
   await writeFile(join(dir, "graph.json"), JSON.stringify(graph));
 }
 

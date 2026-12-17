@@ -45,16 +45,26 @@ export const placementsSchema = z.record(
   ),
 );
 
-const roomSchema = z.strictObject({
+const roomMetadataSchema = z.strictObject({
   labelPosition: geoCoordinate,
   type: z.string(),
-  coordinates: z.array(z.array(geoCoordinate)),
   aliases: z.array(z.string()).nullish(),
 });
 
-export const floorplansSchema = z.record(
+const roomOutlineSchema = z.strictObject({
+  coordinates: z.array(z.array(geoCoordinate)),
+});
+
+const roomSchema = roomMetadataSchema.extend(roomOutlineSchema.shape);
+
+export const floorplanMetadataSchema = z.record(
   z.string(),
-  z.record(z.string(), z.record(z.string().min(1), roomSchema)),
+  z.record(z.string(), z.record(z.string().min(1), roomMetadataSchema)),
+);
+
+export const floorplanOutlinesSchema = z.record(
+  z.string(),
+  z.record(z.string(), z.record(z.string().min(1), roomOutlineSchema)),
 );
 
 export const graphSchema = z.record(
@@ -77,6 +87,7 @@ export const graphSchema = z.record(
 
 export type BuildingsFile = z.infer<typeof buildingsSchema>;
 export type PlacementsFile = z.infer<typeof placementsSchema>;
-export type FloorplansFile = z.infer<typeof floorplansSchema>;
+export type FloorplansFile = Record<string, Record<string, Record<string, RoomFile>>>;
+export type FloorplanMetadataFile = z.infer<typeof floorplanMetadataSchema>;
 export type GraphFile = z.infer<typeof graphSchema>;
 export type RoomFile = z.infer<typeof roomSchema>;

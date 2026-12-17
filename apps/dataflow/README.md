@@ -17,14 +17,13 @@ To load from the repo's `data/` submodule instead of S3 (no S3 credentials used)
 bun run --filter @cmumaps/dataflow populate:local
 ```
 
-Required local files: `buildings.json`, `placements.json`, `floorplans.json`, and `graph.json`.
+Required local files: `buildings.json`, `placements.json`, `rooms.json`, `outlines.json`, and `graph.json`.
 `printers.json` is optional (no printers if absent).
 
-Rooms in `floorplans.json` are keyed by building, floor, then room name. Graph nodes use
-`roomName` with their own building and floor. Import requires both files in the new format;
-UUID-based files are rejected before the database refill. Publish both migrated files to
-`floorplans/floorplans.json` and `floorplans/graph.json` in S3 before running the upgraded
-jobs. Apply `0005_room_keys` before the upgraded deserializer and
+Both room files are keyed by building, floor, then room name. `rooms.json` holds `aliases`,
+`labelPosition`, and `type`; `outlines.json` holds `coordinates`. A room must appear in both.
+Graph nodes use `roomName` with their own building and floor. UUID-based files are rejected
+before the database refill. Apply `0005_room_keys` before the upgraded deserializer and
 repopulate from the matching exports so the database and graph use the same canonical map.
 The database migration backfills existing room targets and preserves map data where possible.
 It merges duplicate rooms, removes unnamed rooms, and leaves their nodes in place without
@@ -36,7 +35,7 @@ a room target until the refill installs the pruned graph.
 bun run --filter @cmumaps/dataflow scrape:printers
 ```
 
-This fetches the CMU printer table and replaces `floorplans/printers.json` in the configured
+This fetches the CMU printer table and replaces `printers.json` at the root of the configured
 bucket. It reads the map exports in that bucket to resolve `buildingCode`, `floorLevel`, and
 `roomName` before publishing. Every Printer must resolve to a mapped Room or Floor, and
 Printers may not share a map target. `roomName: null` represents a Floor target.
@@ -63,11 +62,11 @@ the street level shown on the [CMU Housing plan](https://www.cmu.edu/housing/our
 ## Data snapshot
 
 The `@cmumaps/snapshot` Railway job runs daily at 08:00 UTC, the same time as the
-deserializer. It reads `buildings.json`, `placements.json`, `floorplans.json`, `graph.json`,
-and `printers.json` from `floorplans/` in the S3 bucket and mirrors them, byte for byte, into the
-root of the `scottylabs-labrador/cmumaps-data` repository (the `data` submodule). Each file is
-validated with the deserializer's schemas first, so an
-invalid export is never committed. A missing `printers.json` leaves the repository copy as it is.
+deserializer. It reads `buildings.json`, `placements.json`, `rooms.json`, `outlines.json`,
+`graph.json`, and `printers.json` from the S3 bucket root and mirrors them into the root of the
+`scottylabs-labrador/cmumaps-data` repository (the `data` submodule). It validates the
+files before committing and preserves their published bytes. It leaves the repository
+copy of `printers.json` untouched when that object is missing.
 
 The job shallow-clones the branch, writes the files, and when `git` sees any difference makes a
 single commit (`chore: sync floorplan data YYYY-MM-DD`, with the changed files listed in the

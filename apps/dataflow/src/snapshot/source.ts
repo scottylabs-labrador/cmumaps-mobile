@@ -1,18 +1,17 @@
 import { S3Client } from "bun";
 import type { Env } from "../deserializer/env.ts";
 import {
-  buildingsSchema,
-  floorplansSchema,
-  graphSchema,
-  placementsSchema,
-} from "../schemas/map.ts";
+  isMissingS3Object,
+  joinFloorplans,
+  OUTLINES_FILE,
+  ROOMS_FILE,
+} from "../schemas/floorplans.ts";
+import { buildingsSchema, graphSchema, placementsSchema } from "../schemas/map.ts";
 import { PRINTERS_KEY, printersSchema } from "../schemas/printers.ts";
 
 interface SnapshotSource {
-  /** Object key in the S3 bucket. */
+  /** File name shared by the S3 bucket root and the data repository root. */
   key: string;
-  /** File name at the root of the data repository. */
-  path: string;
   /** Throws when the JSON is not a valid file of this kind. */
   validate: (data: unknown) => void;
   /** A missing optional file leaves the repository copy untouched. */
@@ -26,32 +25,22 @@ export interface SnapshotFile {
 
 export const SNAPSHOT_SOURCES: readonly SnapshotSource[] = [
   {
-    key: "floorplans/buildings.json",
-    path: "buildings.json",
+    key: "buildings.json",
     validate: (data) => buildingsSchema.parse(data),
     optional: false,
   },
   {
-    key: "floorplans/placements.json",
-    path: "placements.json",
+    key: "placements.json",
     validate: (data) => placementsSchema.parse(data),
     optional: false,
   },
   {
-    key: "floorplans/floorplans.json",
-    path: "floorplans.json",
-    validate: (data) => floorplansSchema.parse(data),
-    optional: false,
-  },
-  {
-    key: "floorplans/graph.json",
-    path: "graph.json",
+    key: "graph.json",
     validate: (data) => graphSchema.parse(data),
     optional: false,
   },
   {
     key: PRINTERS_KEY,
-    path: "printers.json",
     validate: (data) => printersSchema.parse(data),
     optional: true,
   },
@@ -76,33 +65,43 @@ export function s3Reader(env: Env): ReadObject {
   return (key) => client.file(key).bytes();
 }
 
-function isMissingObject(error: unknown): boolean {
-  return error instanceof Error && "code" in error && error.code === "NoSuchKey";
+const decode = (bytes: Uint8Array): unknown => JSON.parse(new TextDecoder().decode(bytes));
+
+async function readRoomSnapshot(read: ReadObject): Promise<SnapshotFile[]> {
+  try {
+    const rooms = await read(ROOMS_FILE);
+    const outlines = await read(OUTLINES_FILE);
+    joinFloorplans(decode(rooms), decode(outlines));
+    return [
+      { path: ROOMS_FILE, bytes: rooms },
+      { path: OUTLINES_FILE, bytes: outlines },
+    ];
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`Cannot read room snapshot: ${reason}`, { cause: error });
+  }
 }
 
-/**
- * Reads every snapshot file from the bucket and validates it. The raw bytes are kept as
- * published so the repository mirrors S3 exactly. Nothing is returned unless all files are valid.
- */
+/** Validates all files and preserves their published bytes. */
 export async function readSnapshotFiles(read: ReadObject): Promise<SnapshotFile[]> {
-  const files: SnapshotFile[] = [];
-  for (const source of SNAPSHOT_SOURCES) {
+  const files = await readRoomSnapshot(read);
+  for (const { key, optional, validate } of SNAPSHOT_SOURCES) {
     let bytes: Uint8Array;
     try {
-      bytes = await read(source.key);
+      bytes = await read(key);
     } catch (error) {
-      if (source.optional && isMissingObject(error)) {
-        console.log(`${source.key} is not in the bucket, leaving ${source.path} untouched`);
+      if (optional && isMissingS3Object(error)) {
+        console.log(`${key} is not in the bucket, leaving the repository copy untouched`);
         continue;
       }
       throw error;
     }
     try {
-      source.validate(JSON.parse(new TextDecoder().decode(bytes)));
+      validate(decode(bytes));
     } catch (error) {
-      throw new Error(`Invalid ${source.key}`, { cause: error });
+      throw new Error(`Invalid ${key}`, { cause: error });
     }
-    files.push({ path: source.path, bytes });
+    files.push({ path: key, bytes });
   }
   return files;
 }

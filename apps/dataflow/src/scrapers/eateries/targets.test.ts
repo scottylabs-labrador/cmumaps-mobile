@@ -1,9 +1,10 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { expect, test } from "vite-plus/test";
-import { floorplansSchema } from "../../schemas/map.ts";
+import { readRoomMetadata, ROOMS_FILE } from "../../schemas/floorplans.ts";
 import { eateryTargets } from "./targets.ts";
 
-const floorplanPath = new URL("../../../../../data/floorplans.json", import.meta.url);
+const dataDir = new URL("../../../../../data/", import.meta.url);
 
 test("gives each concept a complete target", () => {
   expect(eateryTargets.size).toBeGreaterThan(0);
@@ -20,12 +21,13 @@ test("gives each concept a complete target", () => {
   }
 });
 
-// The data/ directory is not checked in. When it is present (see populate:local), this checks
-// the mapping against the real floorplan.
-test.skipIf(!existsSync(floorplanPath))(
+// The data submodule may not be initialized in CI.
+test.skipIf(!existsSync(new URL(ROOMS_FILE, dataDir)))(
   "every mapped Room is exactly one Room in the current floorplan",
-  () => {
-    const floorplans = floorplansSchema.parse(JSON.parse(readFileSync(floorplanPath, "utf8")));
+  async () => {
+    const floorplans = await readRoomMetadata(async (file) =>
+      JSON.parse(await readFile(new URL(file, dataDir), "utf8")),
+    );
     const counts = new Map<string, number>();
     for (const [buildingCode, levels] of Object.entries(floorplans)) {
       for (const [floorLevel, rooms] of Object.entries(levels)) {

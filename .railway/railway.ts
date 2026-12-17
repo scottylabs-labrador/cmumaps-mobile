@@ -37,18 +37,23 @@ export default defineRailway(() => {
     },
   });
 
-  // 08:00 UTC is 03:00 or 04:00 in Pittsburgh, before the tables are truncated and refilled.
+  // Refill the map, rebuild the server caches, then scrape the eateries. The eatery step runs last
+  // because the refill truncates the Eatery table along with the Rooms it points at.
+  const populate = "bun run --cwd apps/dataflow populate:daily";
+  // Pre-deploy runs on watched pushes. Cron runs the start command at 08:00 UTC, which is 03:00
+  // or 04:00 in Pittsburgh.
   const deserializer = service("@cmumaps/deserializer", {
     source: repo,
     build: {
       builder: "DOCKERFILE",
       dockerfilePath: "/apps/dataflow/Dockerfile",
+      watchPatterns: ["/apps/dataflow/**", "/packages/db/**"],
     },
     deploy: {
       cronSchedule: "0 8 * * *",
-      preDeployCommand: ["bun apps/dataflow/src/deserializer/populate.ts --require-refresh"],
+      preDeployCommand: [populate],
       restartPolicyType: "NEVER",
-      startCommand: "bun apps/dataflow/src/deserializer/populate.ts --require-refresh",
+      startCommand: populate,
     },
     env: {
       AUTH_CLIENT_ID: "${{shared.AUTH_CLIENT_ID}}",

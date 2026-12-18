@@ -1,21 +1,13 @@
-import { defineRailway, github, preserve, project, service, volume } from "railway/iac";
+import { defineRailway, preserve, project, service, volume } from "railway/iac";
 
 export default defineRailway(() => {
   const profile = volume("25live-profile", { region: "ams", sizeMB: 500 });
   const scraper = service("@cmumaps/25live", {
-    source: github("scottylabs-labrador/cmumaps-mobile", { branch: "main", checkSuites: false }),
+    // Manual uploads only. Do not connect this service to a GitHub repository.
+    // This prevents a malicious code change from stealing the service's secrets.
     build: {
       builder: "DOCKERFILE",
       dockerfilePath: "/apps/dataflow/src/scrapers/25live/Dockerfile",
-      watchPatterns: [
-        "/apps/dataflow/src/scrapers/25live/**",
-        "/.railway/personal.ts",
-        "/apps/*/package.json",
-        "/packages/*/package.json",
-        "/package.json",
-        "/bun.lock",
-        "/patches/**",
-      ],
     },
     deploy: {
       requiredMountPath: "/profile",

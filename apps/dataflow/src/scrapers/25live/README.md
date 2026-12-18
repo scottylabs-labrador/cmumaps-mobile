@@ -16,9 +16,24 @@ The local snapshot defaults to `data/25live.json`. Pass `--output /existing/dire
 
 ## Railway
 
-Use [.railway/personal.ts](../../../../../.railway/personal.ts) only with a **separate** Railway project. Confirm the linked project and environment before using `railway config plan --file <absolute-path-to-.railway/personal.ts>`. Never target the existing CMU Maps project with this file. Keep access to the new project restricted to trusted operators, including access to its deployment branch.
+Use [.railway/personal.ts](../../../../../.railway/personal.ts) only with a **separate** Railway project. Confirm the linked project and environment before using `railway config plan --file <absolute-path-to-.railway/personal.ts>`. Never target the existing CMU Maps project with this file. Keep access to the project restricted to trusted operators.
 
-The service runs once on qualifying pushes to `main`, with no cron, public domain, or TCP proxy. It requires its own Railway volume at `/profile`; Chromium stores its dedicated profile under `/profile/chromium`. Treat that volume as sensitive session state. Do not copy the local profile to Railway or share the Railway profile.
+The service is manual-only, with no connected GitHub source, cron, public domain, or TCP proxy. A push does not deploy anything.
+
+Review the commit, including build and dependency changes, before deploying. Deployed code can access the service credentials and saved Chromium session. From the repository root, replace `REVIEWED_SHA` with the full commit SHA and upload it from a fresh worktree:
+
+```sh
+git worktree add --detach ../cmumaps-25live-deploy REVIEWED_SHA
+(
+  cd ../cmumaps-25live-deploy &&
+    railway up \
+      --project 15205a35-b555-4a97-bff8-98feb778b6a9 \
+      --environment 48bf6cfb-47fc-4bd0-aff9-8baacc98bc16 \
+      --service 0fe67d12-6445-4417-aff9-66aab3a68c55
+)
+```
+
+The service requires its own Railway volume at `/profile`; Chromium stores its dedicated profile under `/profile/chromium`. Treat that volume as sensitive session state. Do not copy the local profile to Railway or share the Railway profile.
 
 Set `ANDREW_ID`, `ANDREW_PASSWORD`, `S3_BUCKET`, `S3_ENDPOINT`, `S3_ACCESS_KEY`, and `S3_SECRET_KEY` on the scraper service in the separate project. Use the existing private bucket with separate credentials scoped to writing `25live.json` if supported. Confirm crash notifications are enabled for the project. The scraper does not retry failed sign-ins or replace the most recent good snapshot when it cannot obtain a validated inventory.
 

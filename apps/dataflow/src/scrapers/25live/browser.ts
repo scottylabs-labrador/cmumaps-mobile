@@ -71,13 +71,20 @@ function isDuoUrl(url: string) {
   );
 }
 
-interface SignInPage {
+interface SignInFrame {
   url(): string;
-  isClosed(): boolean;
-  frames(): { url(): string }[];
+  getByRole(
+    role: "button",
+    options: { name: string; exact: true },
+  ): Pick<Locator, "isVisible" | "click">;
   locator(selector: string): Pick<Locator, "isVisible" | "click"> & {
     first(): Pick<Locator, "isVisible">;
   };
+}
+
+interface SignInPage extends SignInFrame {
+  isClosed(): boolean;
+  frames(): SignInFrame[];
 }
 
 async function duoRequired(page: SignInPage) {
@@ -109,31 +116,49 @@ async function submitCredentials(page: Page, credentials: Credentials | undefine
 export async function waitForSignIn(page: SignInPage, checkSession: () => Promise<boolean>) {
   let deadline = Date.now() + signInTimeout;
   let waitingForDuo = false;
-  let trustedBrowser = false;
+  let clickedTrustBrowser = false;
   while (!page.isClosed() && Date.now() < deadline) {
     const url = page.url();
-    if (new URL(url).origin === appOrigin && (await checkSession())) return;
+    if (new URL(url).origin === appOrigin && (await checkSession())) {
+      if (waitingForDuo) console.log("25Live session confirmed after Duo.");
+      return;
+    }
     if (!waitingForDuo && (await duoRequired(page))) {
       waitingForDuo = true;
       deadline = Date.now() + duoTimeout;
       console.log("Waiting up to 3 minutes for Duo approval on your device.");
     }
-    if (waitingForDuo && !trustedBrowser && (isDuoUrl(url) || new URL(url).origin === cmuOrigin)) {
-      const trustBrowser = page.locator("#trust-browser-button");
-      if (await trustBrowser.isVisible()) {
+    if (waitingForDuo && !clickedTrustBrowser) {
+      for (const frame of page.frames()) {
+        const frameUrl = frame.url();
+        if (!isDuoUrl(frameUrl) && new URL(frameUrl).origin !== cmuOrigin) continue;
+        const legacyPrompt = frame.locator("#trust-browser-button");
+        const trustBrowser = (await legacyPrompt.isVisible())
+          ? legacyPrompt
+          : frame.getByRole("button", { name: "Yes, this is my device", exact: true });
+        if (!(await trustBrowser.isVisible())) continue;
         try {
           await trustBrowser.click({ timeout: 5_000, noWaitAfter: true });
         } catch {
           throw new Error("Could not confirm Duo's trust-browser prompt. Snapshot not published.");
         }
-        trustedBrowser = true;
+        clickedTrustBrowser = true;
         deadline = Date.now() + trustBrowserTimeout;
+        console.log("Confirmed Duo's trust-browser prompt. Waiting for the 25Live session.");
+        break;
       }
     }
     await new Promise<void>((resolve) => setTimeout(resolve, 500));
   }
-  if (waitingForDuo && !trustedBrowser && !page.isClosed()) {
-    throw new Error("Duo approval timed out. Snapshot not published.");
+  if (waitingForDuo && !clickedTrustBrowser && !page.isClosed()) {
+    throw new Error(
+      "Duo sign-in timed out before the 25Live session was confirmed. Snapshot not published.",
+    );
+  }
+  if (clickedTrustBrowser) {
+    throw new Error(
+      "25Live sign-in did not complete after the Duo trust prompt. Snapshot not published.",
+    );
   }
   throw new Error("25Live sign-in did not complete. Snapshot not published.");
 }

@@ -1,22 +1,34 @@
 import { afterEach, expect, test, vi } from "vite-plus/test";
 import { waitForSignIn } from "./browser.ts";
 
-function simulateSignIn() {
-  let url = "https://api-example.duosecurity.com";
+function simulateSignIn(embedded = false) {
+  const duoUrl = "https://api-example.duosecurity.com";
+  let url = embedded ? "https://login.cmu.edu" : duoUrl;
   let approved = false;
   const click = vi.fn(async () => {
     url = "https://25live.collegenet.com/pro/cmu";
   });
+  const frame = (frameUrl: () => string, containsPrompt: boolean) => ({
+    url: frameUrl,
+    getByRole: (_role: "button", { name }: { name: string }) => ({
+      click,
+      isVisible: async () =>
+        containsPrompt && !embedded && name === "Yes, this is my device" && approved,
+    }),
+    locator: (selector: string) => ({
+      click,
+      isVisible: async () =>
+        containsPrompt && embedded && selector === "#trust-browser-button" && approved,
+      first: () => ({ isVisible: async () => false }),
+    }),
+  });
+  const main = frame(() => url, !embedded);
+  const child = frame(() => duoUrl, true);
   return {
     page: {
-      url: () => url,
+      ...main,
       isClosed: () => false,
-      frames: () => [{ url: () => url }],
-      locator: (selector: string) => ({
-        click,
-        isVisible: async () => selector === "#trust-browser-button" && approved,
-        first: () => ({ isVisible: async () => false }),
-      }),
+      frames: () => (embedded ? [main, child] : [main]),
     },
     approve: () => {
       approved = true;
@@ -28,27 +40,30 @@ function simulateSignIn() {
 
 afterEach(() => vi.useRealTimers());
 
-test("waits past the ordinary sign-in timeout for Duo before trusting the browser", async () => {
-  vi.useFakeTimers();
-  const flow = simulateSignIn();
-  const result = waitForSignIn(flow.page, flow.checkSession);
+test.each([false, true])(
+  "waits for Duo approval and completes sign-in (embedded=%s)",
+  async (embedded) => {
+    vi.useFakeTimers();
+    const flow = simulateSignIn(embedded);
+    const result = waitForSignIn(flow.page, flow.checkSession);
 
-  await vi.advanceTimersByTimeAsync(45_000);
-  expect(flow.click).not.toHaveBeenCalled();
-  expect(flow.checkSession).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(45_000);
+    expect(flow.click).not.toHaveBeenCalled();
+    expect(flow.checkSession).not.toHaveBeenCalled();
 
-  flow.approve();
-  await vi.advanceTimersByTimeAsync(1_000);
-  await result;
-  expect(flow.click).toHaveBeenCalledOnce();
-  expect(flow.checkSession).toHaveBeenCalledOnce();
-});
+    flow.approve();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(flow.click).toHaveBeenCalledOnce();
+    expect(flow.checkSession).toHaveBeenCalledOnce();
+    await result;
+  },
+);
 
 test("times out without confirming a session when Duo approval never arrives", async () => {
   vi.useFakeTimers();
   const flow = simulateSignIn();
   const result = expect(waitForSignIn(flow.page, flow.checkSession)).rejects.toThrow(
-    "Duo approval timed out. Snapshot not published.",
+    "Duo sign-in timed out before the 25Live session was confirmed. Snapshot not published.",
   );
   await vi.advanceTimersByTimeAsync(180_000);
   await result;

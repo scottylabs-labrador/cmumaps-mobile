@@ -120,13 +120,19 @@ export async function waitForSignIn(page: SignInPage, checkSession: () => Promis
   while (!page.isClosed() && Date.now() < deadline) {
     const url = page.url();
     if (new URL(url).origin === appOrigin && (await checkSession())) {
-      if (waitingForDuo) console.log("25Live session confirmed after Duo.");
+      if (waitingForDuo) {
+        console.log(
+          clickedTrustBrowser
+            ? "25Live session confirmed after Duo device confirmation."
+            : "25Live session confirmed after Duo without a device confirmation prompt.",
+        );
+      }
       return;
     }
     if (!waitingForDuo && (await duoRequired(page))) {
       waitingForDuo = true;
       deadline = Date.now() + duoTimeout;
-      console.log("Waiting up to 3 minutes for Duo approval on your device.");
+      console.log("Detected Duo. Waiting up to 3 minutes for sign-in to continue.");
     }
     if (waitingForDuo && !clickedTrustBrowser) {
       for (const frame of page.frames()) {
@@ -164,7 +170,10 @@ export async function waitForSignIn(page: SignInPage, checkSession: () => Promis
 }
 
 async function authenticate(context: BrowserContext, requestPage: Page, credentials?: Credentials) {
-  if (await signedIn(requestPage)) return;
+  if (await signedIn(requestPage)) {
+    console.log("Reusing the saved 25Live session. No Duo sign-in needed.");
+    return;
+  }
   const page =
     context.pages().find((candidate) => candidate !== requestPage) ?? (await context.newPage());
   try {

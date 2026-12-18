@@ -3,7 +3,7 @@ import { rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { Inventory } from "./inventory.ts";
 
-export const filename = "25live.json";
+export const filename = "roomspecs.json";
 
 export function snapshotObject(inventory: Inventory) {
   return { key: filename, body: JSON.stringify(inventory), type: "application/json" };

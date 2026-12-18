@@ -77,7 +77,7 @@ test("local output replaces the old snapshot and removes temporary files on fail
 test("S3 snapshot uses the fixed bucket key and minified JSON", () => {
   const inventory = parseInventory({ spaces: { space: [room] } });
   const { key, body, type } = snapshotObject(inventory);
-  expect(key).toBe("25live.json");
+  expect(key).toBe("roomspecs.json");
   expect(type).toBe("application/json");
   expect(body).not.toMatch(/\n|": /);
   expect(JSON.parse(body)).toEqual(inventory);

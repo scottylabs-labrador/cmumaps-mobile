@@ -1,5 +1,5 @@
 import { mkdir } from "node:fs/promises";
-import { chromium, type BrowserContext, type Page } from "playwright";
+import { chromium, type BrowserContext, type Locator, type Page } from "playwright";
 import { z } from "zod";
 import { parseInventory } from "./inventory.ts";
 
@@ -10,6 +10,9 @@ const spacesUrl = `${base}/spaces.json?scope=extended&include=layouts+features+c
 const cmuOrigin = "https://login.cmu.edu";
 const appOrigin = new URL(base).origin;
 const requestPageUrl = `${appOrigin}/cmumaps-25live-request`;
+const signInTimeout = 30_000;
+const duoTimeout = 180_000;
+const trustBrowserTimeout = 60_000;
 const statusSchema = z.union([
   z.object({ login_response: z.object({ login: z.object({ success: z.literal("T") }) }) }),
   z.object({ login_remote: z.object({ login: z.object({ login_url: z.literal(signInUrl) }) }) }),
@@ -68,7 +71,16 @@ function isDuoUrl(url: string) {
   );
 }
 
-async function duoRequired(page: Page) {
+interface SignInPage {
+  url(): string;
+  isClosed(): boolean;
+  frames(): { url(): string }[];
+  locator(selector: string): Pick<Locator, "isVisible" | "click"> & {
+    first(): Pick<Locator, "isVisible">;
+  };
+}
+
+async function duoRequired(page: SignInPage) {
   return (
     page.frames().some((frame) => isDuoUrl(frame.url())) ||
     (await page.locator("#duo_iframe, #trust-browser-button").first().isVisible())
@@ -76,7 +88,7 @@ async function duoRequired(page: Page) {
 }
 
 async function submitCredentials(page: Page, credentials: Credentials | undefined) {
-  if (await duoRequired(page)) throw new Error("Duo approval required. Snapshot not published.");
+  if (await duoRequired(page)) return;
   if (new URL(page.url()).origin !== cmuOrigin) return;
   if (!credentials) throw new Error("CMU sign-in required. Set ANDREW_ID and ANDREW_PASSWORD.");
   try {
@@ -94,6 +106,38 @@ async function submitCredentials(page: Page, credentials: Credentials | undefine
   }
 }
 
+export async function waitForSignIn(page: SignInPage, checkSession: () => Promise<boolean>) {
+  let deadline = Date.now() + signInTimeout;
+  let waitingForDuo = false;
+  let trustedBrowser = false;
+  while (!page.isClosed() && Date.now() < deadline) {
+    const url = page.url();
+    if (new URL(url).origin === appOrigin && (await checkSession())) return;
+    if (!waitingForDuo && (await duoRequired(page))) {
+      waitingForDuo = true;
+      deadline = Date.now() + duoTimeout;
+      console.log("Waiting up to 3 minutes for Duo approval on your device.");
+    }
+    if (waitingForDuo && !trustedBrowser && (isDuoUrl(url) || new URL(url).origin === cmuOrigin)) {
+      const trustBrowser = page.locator("#trust-browser-button");
+      if (await trustBrowser.isVisible()) {
+        try {
+          await trustBrowser.click({ timeout: 5_000, noWaitAfter: true });
+        } catch {
+          throw new Error("Could not confirm Duo's trust-browser prompt. Snapshot not published.");
+        }
+        trustedBrowser = true;
+        deadline = Date.now() + trustBrowserTimeout;
+      }
+    }
+    await new Promise<void>((resolve) => setTimeout(resolve, 500));
+  }
+  if (waitingForDuo && !trustedBrowser && !page.isClosed()) {
+    throw new Error("Duo approval timed out. Snapshot not published.");
+  }
+  throw new Error("25Live sign-in did not complete. Snapshot not published.");
+}
+
 async function authenticate(context: BrowserContext, requestPage: Page, credentials?: Credentials) {
   if (await signedIn(requestPage)) return;
   const page =
@@ -104,16 +148,7 @@ async function authenticate(context: BrowserContext, requestPage: Page, credenti
     throw new Error("Could not open CMU sign-in from 25Live.");
   }
   await submitCredentials(page, credentials);
-
-  const deadline = Date.now() + 30_000;
-  while (!page.isClosed() && Date.now() < deadline) {
-    if (await duoRequired(page)) {
-      throw new Error("Duo approval required. Snapshot not published.");
-    }
-    if (new URL(page.url()).origin === appOrigin && (await signedIn(requestPage))) return;
-    await Bun.sleep(500);
-  }
-  throw new Error("25Live sign-in did not complete. Check credentials.");
+  await waitForSignIn(page, () => signedIn(requestPage));
 }
 
 export async function runBrowser(options: { profile: string; credentials?: Credentials }) {

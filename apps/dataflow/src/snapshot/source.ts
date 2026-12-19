@@ -9,8 +9,10 @@ import { ROOM_SPECS_KEY, roomSpecsSchema } from "../schemas/roomspecs.ts";
 interface SnapshotSource {
   /** File name shared by the S3 bucket root and the data repository root. */
   key: string;
-  /** Throws when the JSON is not a valid file of this kind. */
-  validate: (data: unknown) => void;
+  /** Room metadata and outlines are validated together by joinFloorplans. */
+  validate?: (data: unknown) => void;
+  /** Rejects unknown floor keys and writes each building's floors in FLOOR_LEVEL_ORDER. */
+  floorOrdered?: boolean;
 }
 
 export interface SnapshotFile {
@@ -24,17 +26,20 @@ export const SNAPSHOT_SOURCES: readonly SnapshotSource[] = [
     validate: (data) => buildingsSchema.parse(data),
   },
   {
-    key: "placements.json",
-    validate: (data) => placementsSchema.parse(data),
-  },
-  {
     key: "graph.json",
     validate: (data) => graphSchema.parse(data),
+  },
+  { key: OUTLINES_FILE, floorOrdered: true },
+  {
+    key: "placements.json",
+    validate: (data) => placementsSchema.parse(data),
+    floorOrdered: true,
   },
   {
     key: PRINTERS_KEY,
     validate: (data) => printersSchema.parse(data),
   },
+  { key: ROOMS_FILE, floorOrdered: true },
   {
     key: ROOM_SPECS_KEY,
     validate: (data) => roomSpecsSchema.parse(data),
@@ -93,27 +98,10 @@ function formatFloorSnapshot(data: unknown): Uint8Array {
   );
 }
 
-async function readRoomSnapshot(read: ReadObject): Promise<SnapshotFile[]> {
-  try {
-    const rooms = decode(await read(ROOMS_FILE));
-    const outlines = decode(await read(OUTLINES_FILE));
-    checkFloorKeys(ROOMS_FILE, rooms);
-    checkFloorKeys(OUTLINES_FILE, outlines);
-    joinFloorplans(rooms, outlines);
-    return [
-      { path: ROOMS_FILE, bytes: formatFloorSnapshot(rooms) },
-      { path: OUTLINES_FILE, bytes: formatFloorSnapshot(outlines) },
-    ];
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    throw new Error(`Cannot read room snapshot: ${reason}`, { cause: error });
-  }
-}
-
 /** Validates all files and formats their JSON for the data repository. */
 export async function readSnapshotFiles(read: ReadObject): Promise<SnapshotFile[]> {
-  const files = await readRoomSnapshot(read);
-  for (const { key, validate } of SNAPSHOT_SOURCES) {
+  const dataByKey = new Map<string, unknown>();
+  for (const { key, validate, floorOrdered } of SNAPSHOT_SOURCES) {
     let bytes: Uint8Array;
     try {
       bytes = await read(key);
@@ -124,16 +112,21 @@ export async function readSnapshotFiles(read: ReadObject): Promise<SnapshotFile[
     let data: unknown;
     try {
       data = decode(bytes);
-      validate(data);
+      validate?.(data);
     } catch (error) {
       throw new Error(`Invalid ${key}`, { cause: error });
     }
-    if (key === "placements.json") {
-      checkFloorKeys(key, data);
-      files.push({ path: key, bytes: formatFloorSnapshot(data) });
-    } else {
-      files.push({ path: key, bytes: format(data) });
-    }
+    if (floorOrdered) checkFloorKeys(key, data);
+    dataByKey.set(key, data);
   }
-  return files;
+  try {
+    joinFloorplans(dataByKey.get(ROOMS_FILE), dataByKey.get(OUTLINES_FILE));
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`Cannot validate room snapshot: ${reason}`, { cause: error });
+  }
+  return SNAPSHOT_SOURCES.map(({ key, floorOrdered }) => {
+    const data = dataByKey.get(key);
+    return { path: key, bytes: floorOrdered ? formatFloorSnapshot(data) : format(data) };
+  });
 }

@@ -66,6 +66,10 @@ platform :ios do
     UI.user_error!("Missing App Review video: #{review_attachment_path}") unless File.file?(review_attachment_path)
     notes = File.read(File.join(fastlane_dir, "review_information.txt"), encoding: "UTF-8").strip
     UI.user_error!("fastlane/review_information.txt must contain non-empty notes.") if notes.empty?
+    # Unwrap source lines while keeping the numbered paragraphs separate.
+    notes = notes.split(/(?:\r?\n[ \t]*)+\r?\n/).map do |paragraph|
+      paragraph.lines.map(&:strip).join(" ")
+    end.join("\n\n")
     review_password = ENV.fetch("APP_REVIEW_PASSWORD", "")
     UI.user_error!("APP_REVIEW_PASSWORD must match the server's PASSWORD_SIGN_IN value.") if review_password.strip.empty? || review_password.include?("REPLACE_ME")
     review_attributes = {

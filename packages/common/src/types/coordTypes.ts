@@ -3,7 +3,7 @@ export interface GeoCoordinate {
   longitude: number;
 }
 
-export interface PdfCoordinate {
+export interface LocalCoordinate {
   x: number;
   y: number;
 }

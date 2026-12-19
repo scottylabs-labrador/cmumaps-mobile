@@ -1,4 +1,4 @@
-import type { PdfCoordinate } from "./coordTypes.ts";
+import type { LocalCoordinate } from "./coordTypes.ts";
 
 export interface DoorInfo {
   /**
@@ -9,7 +9,7 @@ export interface DoorInfo {
   /**
    * center of the door points
    */
-  center: PdfCoordinate;
+  center: LocalCoordinate;
 
   /**
    * the id of the rooms this door connects

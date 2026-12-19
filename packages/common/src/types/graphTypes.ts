@@ -1,4 +1,4 @@
-import type { GeoCoordinate, PdfCoordinate } from "./coordTypes.ts";
+import type { GeoCoordinate, LocalCoordinate } from "./coordTypes.ts";
 import type { Floor, FloorInfo } from "./floorTypes.ts";
 
 export const ValidCrossFloorEdgeTypes = [
@@ -19,7 +19,7 @@ export interface NodeInfo {
   /**
    * the position (x and y coordinates) of the node
    */
-  pos: PdfCoordinate;
+  pos: LocalCoordinate;
 
   /**
    * (neighbor's id to the edge) for each neighbor of the node

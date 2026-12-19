@@ -8,7 +8,7 @@ vi.mock("bun", () => ({ S3Client: vi.fn() }));
 import { loadFloorplansFromDir } from "./s3.ts";
 
 const geo = { latitude: 40.44, longitude: -79.94 };
-const pdf = { x: 1, y: 2 };
+const local = { x: 1, y: 2 };
 
 const buildings = {
   WEH: {
@@ -24,7 +24,7 @@ const buildings = {
 
 const placements = {
   WEH: {
-    "1": { center: geo, scale: 1, angle: 0, pdfCenter: pdf },
+    "1": { geoCenter: geo, scale: 1, angle: 0, localCenter: local },
   },
 };
 

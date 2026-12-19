@@ -19,6 +19,16 @@ A space listed in CMU's 25Live inventory. A 25Live Location does not necessarily
 One level of a building.
 _Avoid_: Story
 
+**Floor Placement**:
+The alignment of a **Floor**'s plan with the campus map, defined by a shared reference point, a rotation, and a scale.
+
+**Geographic Center**:
+The **Floor Placement** reference point expressed as latitude and longitude. It need not be the geometric center of the **Floor**.
+
+**Local Center**:
+The same **Floor Placement** reference point expressed in the floor plan's x and y coordinates.
+_Avoid_: PDF Center
+
 **Printer**:
 One advertised destination where campus printing is available, regardless of how many devices are there.
 

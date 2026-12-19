@@ -2,33 +2,31 @@ import type {
   GeoCoordinate,
   GeoNode,
   NavPathNode,
-  PdfCoordinate,
+  LocalCoordinate,
   Placement,
   Polygon,
 } from "../types/index.ts";
 
 // The number of meters in a degree.
-// //Values computed for the Pittsburgh region using https://stackoverflow.com/a/51765950/4652564
+// Values computed for the Pittsburgh region using https://stackoverflow.com/a/51765950/4652564
 export const LATITUDE_RATIO = 111318.8450631976;
 export const LONGITUDE_RATIO = 84719.3945182816;
 
 /**
- * Converts PDF coordinates (x/y) to geographical coordinates (latitude/longitude)
- * @param pdfCoords - Object containing x and y PDF coordinates
- * @param geoCenter - Object containing center latitude and longitude
- * @param pdfCenter - Object containing center x and y coordinates
- * @param scale - Scale factor used in the conversion
- * @param angle - Rotation angle in radians
+ * Converts floor-plan coordinates (x/y) to geographical coordinates (latitude/longitude)
+ * @param localCoords - Object containing x and y floor-plan coordinates
+ * The placement maps its local center to its geographic center using a scale
+ * factor and a rotation in degrees.
  * @returns Object with latitude and longitude geographical coordinates
  */
-export const pdfCoordsToGeoCoords =
-  ({ geoCenter, pdfCenter, scale, angle }: Placement) =>
-  (pdfCoords: PdfCoordinate): GeoCoordinate => {
-    const { x, y } = pdfCoords;
+export const localCoordsToGeoCoords =
+  ({ geoCenter, localCenter, scale, angle }: Placement) =>
+  (localCoords: LocalCoordinate): GeoCoordinate => {
+    const { x, y } = localCoords;
 
     // Apply translation
-    const translatedX = x - pdfCenter.x;
-    const translatedY = y - pdfCenter.y;
+    const translatedX = x - localCenter.x;
+    const translatedY = y - localCenter.y;
 
     // Apply rotation
     // We have to swap x and y because in Konva the y-axis is inverted
@@ -46,15 +44,13 @@ export const pdfCoordsToGeoCoords =
   };
 
 /**
- * Converts geographical coordinates (latitude/longitude) to PDF coordinates (x/y)
+ * Converts geographical coordinates (latitude/longitude) to floor-plan coordinates (x/y)
  * @param geoCoords - Object containing latitude and longitude
- * @param placement - Object containing center, scale, and angle
- * @param center - Tuple containing x and y coordinates of the center
- * @returns Object with x and y PDF coordinates
+ * @returns Object with x and y floor-plan coordinates
  */
-export const geoCoordsToPdfCoords =
-  ({ geoCenter, pdfCenter, scale, angle }: Placement) =>
-  (geoCoords: GeoCoordinate): PdfCoordinate => {
+export const geoCoordsToLocalCoords =
+  ({ geoCenter, localCenter, scale, angle }: Placement) =>
+  (geoCoords: GeoCoordinate): LocalCoordinate => {
     const { latitude, longitude } = geoCoords;
 
     // reverse the transform and scale
@@ -62,12 +58,12 @@ export const geoCoordsToPdfCoords =
     const y = ((latitude - geoCenter.latitude) * LATITUDE_RATIO) / scale;
 
     // reverse the rotation
-    // We have to swap x and y to make this function the inverse of pdfCoordsToGeoCoords
+    // We have to swap x and y to make this function the inverse of localCoordsToGeoCoords
     const pos = rotate(y, x, -angle);
 
     // reverse the translation
-    pos.x += pdfCenter.x;
-    pos.y += pdfCenter.y;
+    pos.x += localCenter.x;
+    pos.y += localCenter.y;
     return pos;
   };
 
@@ -79,7 +75,7 @@ export const geoCoordsToPdfCoords =
  * @param angle - Angle in degrees
  * @returns Tuple containing rotated x and y coordinates
  */
-function rotate(x: number, y: number, angle: number): PdfCoordinate {
+function rotate(x: number, y: number, angle: number): LocalCoordinate {
   const radians = (Math.PI / 180) * angle;
   const cos = Math.cos(radians);
   const sin = Math.sin(radians);
@@ -88,20 +84,20 @@ function rotate(x: number, y: number, angle: number): PdfCoordinate {
   return { x: nx, y: ny };
 }
 
-export const pdfPolygonToGeoPolygon = (
-  pdfPolygon: Polygon,
+export const localPolygonToGeoPolygon = (
+  localPolygon: Polygon,
   placement: Placement,
 ): GeoCoordinate[][] =>
-  pdfPolygon.coordinates.map((ring) =>
+  localPolygon.coordinates.map((ring) =>
     ring.map((coords) => {
       if (coords[0] === undefined || coords[1] === undefined) {
         throw new Error("Invalid coordinates");
       }
-      return pdfCoordsToGeoCoords(placement)({ x: coords[0], y: coords[1] });
+      return localCoordsToGeoCoords(placement)({ x: coords[0], y: coords[1] });
     }),
   );
 
-export const geoPolygonToPdfPolygon = (
+export const geoPolygonToLocalPolygon = (
   geoPolygon: GeoCoordinate[][],
   placement: Placement,
 ): Polygon => ({
@@ -109,7 +105,7 @@ export const geoPolygonToPdfPolygon = (
   coordinates: geoPolygon.map((ring) =>
     ring.map((coords) =>
       Object.values(
-        geoCoordsToPdfCoords(placement)({
+        geoCoordsToLocalCoords(placement)({
           latitude: coords.latitude,
           longitude: coords.longitude,
         }),

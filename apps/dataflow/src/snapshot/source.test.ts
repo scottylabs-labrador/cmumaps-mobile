@@ -5,7 +5,7 @@ vi.mock("bun", () => ({ S3Client: vi.fn() }));
 import { readSnapshotFiles } from "./source.ts";
 
 const geo = { latitude: 40.44, longitude: -79.94 };
-const placement = { center: geo, scale: 1, angle: 0, pdfCenter: { x: 1, y: 2 } };
+const placement = { geoCenter: geo, scale: 1, angle: 0, localCenter: { x: 1, y: 2 } };
 const building = {
   name: "Wean",
   osmId: "1",
@@ -76,6 +76,16 @@ test("produces identical GitHub files for compact and formatted bucket JSON", as
   );
   const expected = await readSnapshotFiles(reader());
   await expect(readSnapshotFiles(reader({ "graph.json": formatted }))).resolves.toEqual(expected);
+});
+
+test.each([
+  { center: geo, pdfCenter: placement.localCenter, scale: 1, angle: 0 },
+  { ...placement, center: geo, pdfCenter: placement.localCenter },
+])("rejects legacy placement keys", async (floorPlacement) => {
+  const bytes = encode({ WEH: { "1": floorPlacement } });
+  await expect(readSnapshotFiles(reader({ "placements.json": bytes }))).rejects.toThrow(
+    "Invalid placements.json",
+  );
 });
 
 test("writes all floor-keyed snapshots in shared floor order without dropping floors", async () => {

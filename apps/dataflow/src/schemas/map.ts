@@ -37,10 +37,10 @@ export const placementsSchema = z.record(
   z.record(
     z.string(),
     z.strictObject({
-      center: geoCoordinate,
+      geoCenter: geoCoordinate,
       scale: z.number(),
       angle: z.number(),
-      pdfCenter: localPosition,
+      localCenter: localPosition,
     }),
   ),
 );

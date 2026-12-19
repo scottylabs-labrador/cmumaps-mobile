@@ -1,4 +1,4 @@
-import type { GeoCoordinate, PdfCoordinate } from "./coordTypes.ts";
+import type { GeoCoordinate, LocalCoordinate } from "./coordTypes.ts";
 
 export interface BuildingMetadata {
   buildingCode: string;
@@ -21,7 +21,7 @@ export interface Building {
 
 export interface Placement {
   geoCenter: GeoCoordinate;
-  pdfCenter: PdfCoordinate;
+  localCenter: LocalCoordinate;
   scale: number;
   angle: number;
 }

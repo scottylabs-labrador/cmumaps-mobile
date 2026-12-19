@@ -1,4 +1,4 @@
-import type { PdfCoordinate } from "./coordTypes.ts";
+import type { LocalCoordinate } from "./coordTypes.ts";
 import type { Polygon } from "./geojson.ts";
 
 export const RoomTypes = [
@@ -145,7 +145,7 @@ export interface RoomInfo {
   /**
    * The coordinates of the label of the room
    */
-  labelPosition: PdfCoordinate;
+  labelPosition: LocalCoordinate;
 
   /**
    * The type of the room

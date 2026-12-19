@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vite-plus/test";
 
-import { readSnapshotFiles } from "./source.ts";
+import { readSnapshotFiles, SNAPSHOT_SOURCES } from "./source.ts";
 
 const geo = { latitude: 40.44, longitude: -79.94 };
 const placement = { geoCenter: geo, scale: 1, angle: 0, localCenter: { x: 1, y: 2 } };
@@ -82,17 +82,21 @@ function reader(overrides: Record<string, Uint8Array | Error> = {}) {
   });
 }
 
-test("formats all seven required snapshots", async () => {
-  const files = await readSnapshotFiles(reader());
-  expect(files.map((file) => file.path)).toEqual([
-    "rooms.json",
-    "outlines.json",
+test("lists, reads, and formats all seven required snapshots in alphabetical order", async () => {
+  const paths = [
     "buildings.json",
-    "placements.json",
     "graph.json",
+    "outlines.json",
+    "placements.json",
     "printers.json",
+    "rooms.json",
     "roomspecs.json",
-  ]);
+  ];
+  expect(SNAPSHOT_SOURCES.map(({ key }) => key)).toEqual(paths);
+  const read = reader();
+  const files = await readSnapshotFiles(read);
+  expect(read.mock.calls.map(([key]) => key)).toEqual(paths);
+  expect(files.map((file) => file.path)).toEqual(paths);
   for (const { path, bytes } of files) {
     expect(new TextDecoder().decode(bytes)).toBe(`${JSON.stringify(objects[path], null, 2)}\n`);
   }

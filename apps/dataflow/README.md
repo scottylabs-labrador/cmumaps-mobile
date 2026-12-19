@@ -68,9 +68,12 @@ deserializer. It reads `buildings.json`, `placements.json`, `rooms.json`, `outli
 `graph.json`, and `printers.json` from the S3 bucket root and mirrors them into the root of the
 `scottylabs-labrador/cmumaps-data` repository (the `data` submodule). It validates the
 files before committing and writes them with two-space indentation and a trailing newline,
-regardless of the input formatting. Upload minified JSON to the bucket; the snapshot job
-does not rewrite S3 objects. It leaves the repository copy of `printers.json` untouched
-when that object is missing.
+regardless of the input formatting. In `placements.json`, `rooms.json`, and `outlines.json`,
+each building's floor keys follow `FLOOR_LEVEL_ORDER` in `@cmumaps/common`. If any
+floor key is unlisted, the job reports the file, building, and floor and exits with
+code 1 before committing anything.
+Upload minified JSON to the bucket; the snapshot job does not rewrite S3 objects. It leaves
+the repository copy of `printers.json` untouched when that object is missing.
 
 The job shallow-clones the branch, writes the files, and when `git` sees any difference makes a
 single commit (`chore: sync floorplan data YYYY-MM-DD`, with the changed files listed in the

@@ -1,4 +1,4 @@
-import type { Buildings, GeoCoordinate } from "@cmumaps/common";
+import { type Buildings, FLOOR_LEVEL_ORDER, type GeoCoordinate } from "@cmumaps/common";
 import { db } from "@cmumaps/db/client";
 
 export const buildingService = {
@@ -28,30 +28,10 @@ export const buildingService = {
   },
 
   sortFloors(floors: string[]) {
-    const floorCodeOrder = [
-      "PH",
-      "9",
-      "8",
-      "7",
-      "6",
-      "5",
-      "4",
-      "3",
-      "2",
-      "M",
-      "1",
-      "A",
-      "B",
-      "C",
-      "D",
-      "E",
-      "F",
-      "LL",
-      "EV",
-    ];
-    const floorLevelSort = (f1: string, f2: string) =>
-      floorCodeOrder.indexOf(f2) - floorCodeOrder.indexOf(f1);
-
-    return floors.sort(floorLevelSort);
+    const rank = (floor: string) => {
+      const index = FLOOR_LEVEL_ORDER.indexOf(floor);
+      return index === -1 ? FLOOR_LEVEL_ORDER.length : index;
+    };
+    return floors.sort((a, b) => rank(a) - rank(b));
   },
 };

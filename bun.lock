@@ -19,6 +19,7 @@
       "name": "@cmumaps/dataflow",
       "version": "0.0.0",
       "dependencies": {
+        "@cmumaps/common": "workspace:*",
         "@cmumaps/db": "workspace:*",
         "cheerio": "^1.2.0",
         "drizzle-orm": "^0.45.2",

@@ -5,21 +5,21 @@ vi.mock("bun", () => ({ S3Client: vi.fn() }));
 import { readSnapshotFiles } from "./source.ts";
 
 const geo = { latitude: 40.44, longitude: -79.94 };
+const placement = { center: geo, scale: 1, angle: 0, pdfCenter: { x: 1, y: 2 } };
+const building = {
+  name: "Wean",
+  osmId: "1",
+  floors: ["1"],
+  defaultFloor: "1",
+  labelPosition: geo,
+  shapes: [[geo]],
+  hitbox: null,
+};
 
 const objects: Record<string, unknown> = {
-  "buildings.json": {
-    WEH: {
-      name: "Wean",
-      osmId: "1",
-      floors: ["1"],
-      defaultFloor: "1",
-      labelPosition: geo,
-      shapes: [[geo]],
-      hitbox: null,
-    },
-  },
+  "buildings.json": { WEH: building },
   "placements.json": {
-    WEH: { "1": { center: geo, scale: 1, angle: 0, pdfCenter: { x: 1, y: 2 } } },
+    WEH: { "1": placement },
   },
   "rooms.json": {
     WEH: {
@@ -76,6 +76,50 @@ test("produces identical GitHub files for compact and formatted bucket JSON", as
   );
   const expected = await readSnapshotFiles(reader());
   await expect(readSnapshotFiles(reader({ "graph.json": formatted }))).resolves.toEqual(expected);
+});
+
+test("writes all floor-keyed snapshots in shared floor order without dropping floors", async () => {
+  const inputLevels = ["12", "B.5", "G", "A", "2", "1", "4M", "M", "BM", "1M", "L", "B", "AM"];
+  const floorFiles = {
+    "placements.json": (level: string) => ({ ...placement, angle: level.length }),
+    "rooms.json": (level: string) => ({ [`${level}00`]: { labelPosition: geo, type: "Room" } }),
+    "outlines.json": (level: string) => ({ [`${level}00`]: { coordinates: [[geo]] } }),
+  };
+  const overrides = (levels: string[]): Record<string, Uint8Array> =>
+    Object.fromEntries(
+      Object.entries(floorFiles).map(([path, makeFloor]) => [
+        path,
+        // Build the input text directly so numeric keys can appear anywhere.
+        new TextEncoder().encode(
+          `{"WEH":{${levels.map((level) => `${JSON.stringify(level)}:${JSON.stringify(makeFloor(level))}`).join(",")}}}`,
+        ),
+      ]),
+    );
+
+  const input = overrides(inputLevels);
+  const files = await readSnapshotFiles(reader(input));
+  const decoder = new TextDecoder();
+  const orderedFiles = files.filter(({ path }) => Object.hasOwn(floorFiles, path));
+  expect(orderedFiles).toHaveLength(3);
+  for (const { path, bytes } of orderedFiles) {
+    const text = decoder.decode(bytes);
+    const keys = [...text.matchAll(/^    "([^"]+)":/gm)].map((match) => match[1]);
+    expect(keys).toEqual(["B", "BM", "A", "AM", "L", "G", "1", "1M", "M", "2", "4M", "B.5", "12"]);
+    expect(JSON.parse(text)).toEqual(JSON.parse(decoder.decode(input[path])));
+  }
+  await expect(readSnapshotFiles(reader(overrides([...inputLevels].reverse())))).resolves.toEqual(
+    files,
+  );
+});
+
+test.each([
+  ["placements.json", { WEH: { Z: placement } }],
+  ["rooms.json", { WEH: { Z: {} } }],
+  ["outlines.json", { WEH: { "1": { "100": { coordinates: [[geo]] } }, Z: {} } }],
+] as const)("rejects an unlisted floor in %s", async (path, data) => {
+  await expect(readSnapshotFiles(reader({ [path]: encode(data) }))).rejects.toThrow(
+    `${path}: unlisted floor WEH/Z`,
+  );
 });
 
 test.each(["rooms.json", "outlines.json"])("requires %s", async (path) => {

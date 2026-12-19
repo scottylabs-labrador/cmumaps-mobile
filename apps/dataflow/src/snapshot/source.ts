@@ -1,3 +1,4 @@
+import { FLOOR_LEVEL_ORDER } from "@cmumaps/common";
 import { S3Client } from "bun";
 import type { Env } from "../deserializer/env.ts";
 import {
@@ -69,15 +70,45 @@ const decoder = new TextDecoder();
 const encoder = new TextEncoder();
 const decode = (bytes: Uint8Array): unknown => JSON.parse(decoder.decode(bytes));
 const format = (data: unknown) => encoder.encode(`${JSON.stringify(data, null, 2)}\n`);
+const knownFloorLevels = new Set(FLOOR_LEVEL_ORDER);
+
+function checkFloorKeys(path: string, data: unknown): void {
+  if (data === null || typeof data !== "object" || Array.isArray(data)) return;
+  for (const [building, floors] of Object.entries(data)) {
+    if (floors === null || typeof floors !== "object" || Array.isArray(floors)) continue;
+    for (const floor of Object.keys(floors)) {
+      if (!knownFloorLevels.has(floor)) {
+        throw new Error(`${path}: unlisted floor ${building}/${floor}`);
+      }
+    }
+  }
+}
+
+/** Formats a validated building-to-floor map without changing its values. */
+function formatFloorSnapshot(data: unknown): Uint8Array {
+  const floorMaps = data as Record<string, object>;
+  return format(
+    Object.fromEntries(
+      Object.entries(floorMaps).map(([building, floors]) => {
+        const ordered = FLOOR_LEVEL_ORDER.filter((floor) => Object.hasOwn(floors, floor));
+
+        // A normal object would move numeric keys to the front, even if inserted last.
+        return [building, new Proxy(floors, { ownKeys: () => ordered })];
+      }),
+    ),
+  );
+}
 
 async function readRoomSnapshot(read: ReadObject): Promise<SnapshotFile[]> {
   try {
     const rooms = decode(await read(ROOMS_FILE));
     const outlines = decode(await read(OUTLINES_FILE));
+    checkFloorKeys(ROOMS_FILE, rooms);
+    checkFloorKeys(OUTLINES_FILE, outlines);
     joinFloorplans(rooms, outlines);
     return [
-      { path: ROOMS_FILE, bytes: format(rooms) },
-      { path: OUTLINES_FILE, bytes: format(outlines) },
+      { path: ROOMS_FILE, bytes: formatFloorSnapshot(rooms) },
+      { path: OUTLINES_FILE, bytes: formatFloorSnapshot(outlines) },
     ];
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
@@ -99,12 +130,18 @@ export async function readSnapshotFiles(read: ReadObject): Promise<SnapshotFile[
       }
       throw error;
     }
+    let data: unknown;
     try {
-      const data = decode(bytes);
+      data = decode(bytes);
       validate(data);
-      files.push({ path: key, bytes: format(data) });
     } catch (error) {
       throw new Error(`Invalid ${key}`, { cause: error });
+    }
+    if (key === "placements.json") {
+      checkFloorKeys(key, data);
+      files.push({ path: key, bytes: formatFloorSnapshot(data) });
+    } else {
+      files.push({ path: key, bytes: format(data) });
     }
   }
   return files;

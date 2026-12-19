@@ -80,7 +80,10 @@ export default defineRailway(() => {
     build: {
       builder: "DOCKERFILE",
       dockerfilePath: "/apps/dataflow/Dockerfile",
-      watchPatterns: ["/apps/dataflow/src/snapshot/**"],
+      watchPatterns: [
+        "/apps/dataflow/src/snapshot/**",
+        "/packages/common/src/utils/floorCodeUtils.ts",
+      ],
     },
     deploy: {
       cronSchedule: dailyCron,

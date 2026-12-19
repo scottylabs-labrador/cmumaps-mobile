@@ -1,19 +1,5 @@
 import { z } from "zod";
-
-const id = z.number().int().positive();
-const capacity = z.number().int().nonnegative();
-const category = z.object({ category_id: id, category_name: z.string() });
-const feature = z.object({
-  feature_id: id,
-  feature_name: z.string(),
-  quantity: z.number().int().nonnegative().nullish(),
-});
-const layout = z.object({
-  layout_id: id,
-  layout_name: z.string(),
-  layout_capacity: capacity,
-  default_layout: z.enum(["T", "F"]),
-});
+import { type Inventory, roomSpecSchema } from "../../schemas/roomspecs.ts";
 
 function records<T extends z.ZodType>(schema: T) {
   return z
@@ -25,15 +11,10 @@ function records<T extends z.ZodType>(schema: T) {
     });
 }
 
-const location = z.object({
-  space_id: id,
-  space_name: z.string().min(1),
-  formal_name: z.string(),
-  building_name: z.string(),
-  max_capacity: capacity,
-  category: records(category),
-  feature: records(feature),
-  layout: records(layout),
+const location = roomSpecSchema.extend({
+  category: records(roomSpecSchema.shape.category.unwrap()),
+  feature: records(roomSpecSchema.shape.feature.unwrap()),
+  layout: records(roomSpecSchema.shape.layout.unwrap()),
 });
 
 const response = z.object({
@@ -43,7 +24,7 @@ const response = z.object({
   }),
 });
 
-export function parseInventory(input: unknown) {
+export function parseInventory(input: unknown): Inventory {
   const result = response.safeParse(input);
   if (!result.success) throw new Error("25Live returned an invalid or empty location inventory.");
   const { space: entries, count } = result.data.spaces;
@@ -55,5 +36,3 @@ export function parseInventory(input: unknown) {
   }
   return { count: entries.length, entries: entries.toSorted((a, b) => a.space_id - b.space_id) };
 }
-
-export type Inventory = ReturnType<typeof parseInventory>;

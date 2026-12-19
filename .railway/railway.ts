@@ -72,7 +72,7 @@ export default defineRailway(() => {
     },
   });
 
-  // Mirrors the bucket's floorplan files into the cmumaps-data repository at the same time
+  // Mirrors the bucket's data files into the cmumaps-data repository at the same time
   // as the populate job. It is separate so neither job can block the other, and it has no
   // pre-deploy command because a deploy should not push a commit.
   const snapshot = service("@cmumaps/snapshot", {
@@ -82,6 +82,7 @@ export default defineRailway(() => {
       dockerfilePath: "/apps/dataflow/Dockerfile",
       watchPatterns: [
         "/apps/dataflow/src/snapshot/**",
+        "/apps/dataflow/src/schemas/**",
         "/packages/common/src/utils/floorCodeUtils.ts",
       ],
     },

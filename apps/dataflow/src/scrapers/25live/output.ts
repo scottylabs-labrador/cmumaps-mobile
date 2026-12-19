@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import type { Inventory } from "./inventory.ts";
+import { type Inventory, ROOM_SPECS_KEY } from "../../schemas/roomspecs.ts";
 
-export const filename = "roomspecs.json";
+export const filename = ROOM_SPECS_KEY;
 
 export function snapshotObject(inventory: Inventory) {
   return { key: filename, body: JSON.stringify(inventory), type: "application/json" };

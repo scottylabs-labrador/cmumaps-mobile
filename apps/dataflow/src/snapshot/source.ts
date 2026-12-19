@@ -1,22 +1,16 @@
 import { FLOOR_LEVEL_ORDER } from "@cmumaps/common";
 import { S3Client } from "bun";
 import type { Env } from "../deserializer/env.ts";
-import {
-  isMissingS3Object,
-  joinFloorplans,
-  OUTLINES_FILE,
-  ROOMS_FILE,
-} from "../schemas/floorplans.ts";
+import { joinFloorplans, OUTLINES_FILE, ROOMS_FILE } from "../schemas/floorplans.ts";
 import { buildingsSchema, graphSchema, placementsSchema } from "../schemas/map.ts";
 import { PRINTERS_KEY, printersSchema } from "../schemas/printers.ts";
+import { ROOM_SPECS_KEY, roomSpecsSchema } from "../schemas/roomspecs.ts";
 
 interface SnapshotSource {
   /** File name shared by the S3 bucket root and the data repository root. */
   key: string;
   /** Throws when the JSON is not a valid file of this kind. */
   validate: (data: unknown) => void;
-  /** A missing optional file leaves the repository copy untouched. */
-  optional: boolean;
 }
 
 export interface SnapshotFile {
@@ -28,22 +22,22 @@ export const SNAPSHOT_SOURCES: readonly SnapshotSource[] = [
   {
     key: "buildings.json",
     validate: (data) => buildingsSchema.parse(data),
-    optional: false,
   },
   {
     key: "placements.json",
     validate: (data) => placementsSchema.parse(data),
-    optional: false,
   },
   {
     key: "graph.json",
     validate: (data) => graphSchema.parse(data),
-    optional: false,
   },
   {
     key: PRINTERS_KEY,
     validate: (data) => printersSchema.parse(data),
-    optional: true,
+  },
+  {
+    key: ROOM_SPECS_KEY,
+    validate: (data) => roomSpecsSchema.parse(data),
   },
 ];
 
@@ -119,16 +113,13 @@ async function readRoomSnapshot(read: ReadObject): Promise<SnapshotFile[]> {
 /** Validates all files and formats their JSON for the data repository. */
 export async function readSnapshotFiles(read: ReadObject): Promise<SnapshotFile[]> {
   const files = await readRoomSnapshot(read);
-  for (const { key, optional, validate } of SNAPSHOT_SOURCES) {
+  for (const { key, validate } of SNAPSHOT_SOURCES) {
     let bytes: Uint8Array;
     try {
       bytes = await read(key);
     } catch (error) {
-      if (optional && isMissingS3Object(error)) {
-        console.log(`${key} is not in the bucket, leaving the repository copy untouched`);
-        continue;
-      }
-      throw error;
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new Error(`Cannot read ${key}: ${reason}`, { cause: error });
     }
     let data: unknown;
     try {

@@ -16,6 +16,17 @@ const building = {
   hitbox: null,
 };
 
+const roomSpec = {
+  space_id: 42,
+  space_name: "UNMAPPED",
+  formal_name: "",
+  building_name: "",
+  max_capacity: 20,
+  category: [],
+  feature: [],
+  layout: [{ layout_id: 1, layout_name: "Classroom", layout_capacity: 20, default_layout: "T" }],
+};
+
 const objects: Record<string, unknown> = {
   "buildings.json": { WEH: building },
   "placements.json": {
@@ -41,6 +52,23 @@ const objects: Record<string, unknown> = {
       roomName: "100",
     },
   },
+  "printers.json": [
+    {
+      sourceBuilding: "Wean Hall",
+      destination: "Floor 1",
+      blackAndWhite: true,
+      color: false,
+      letter: true,
+      tabloid: false,
+      duplex: true,
+      copyAndScan: false,
+      support: [],
+      buildingCode: "WEH",
+      floorLevel: "1",
+      roomName: null,
+    },
+  ],
+  "roomspecs.json": { count: 1, entries: [roomSpec] },
 };
 
 const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
@@ -56,7 +84,7 @@ function reader(overrides: Record<string, Uint8Array | Error> = {}) {
   });
 }
 
-test("formats required snapshots and allows a missing printer snapshot", async () => {
+test("formats all seven required snapshots", async () => {
   const files = await readSnapshotFiles(reader());
   expect(files.map((file) => file.path)).toEqual([
     "rooms.json",
@@ -64,6 +92,8 @@ test("formats required snapshots and allows a missing printer snapshot", async (
     "buildings.json",
     "placements.json",
     "graph.json",
+    "printers.json",
+    "roomspecs.json",
   ]);
   for (const { path, bytes } of files) {
     expect(new TextDecoder().decode(bytes)).toBe(`${JSON.stringify(objects[path], null, 2)}\n`);
@@ -132,7 +162,7 @@ test.each([
   );
 });
 
-test.each(["rooms.json", "outlines.json"])("requires %s", async (path) => {
+test.each(Object.keys(objects))("requires %s", async (path) => {
   const missing = Object.assign(new Error(`missing ${path}`), { code: "NoSuchKey" });
   await expect(readSnapshotFiles(reader({ [path]: missing }))).rejects.toThrow(missing.message);
 });
@@ -143,28 +173,15 @@ test("rejects room files with unmatched outlines", async () => {
   );
 });
 
-test("formats a valid printer snapshot", async () => {
-  const printers = [
-    {
-      sourceBuilding: "Wean Hall",
-      destination: "Floor 1",
-      blackAndWhite: true,
-      color: false,
-      letter: true,
-      tabloid: false,
-      duplex: true,
-      copyAndScan: false,
-      support: [],
-      buildingCode: "WEH",
-      floorLevel: "1",
-      roomName: null,
-    },
-  ];
-  const files = await readSnapshotFiles(reader({ "printers.json": encode(printers) }));
-  expect(files.at(-1)).toEqual({
-    path: "printers.json",
-    bytes: new TextEncoder().encode(`${JSON.stringify(printers, null, 2)}\n`),
-  });
+test.each([
+  { count: 0, entries: [] },
+  { count: 2, entries: [roomSpec] },
+  { count: 2, entries: [roomSpec, roomSpec] },
+  { count: 1, entries: [{ ...roomSpec, layout: roomSpec.layout[0] }] },
+])("rejects invalid stored room specs %#", async (inventory) => {
+  await expect(readSnapshotFiles(reader({ "roomspecs.json": encode(inventory) }))).rejects.toThrow(
+    "Invalid roomspecs.json",
+  );
 });
 
 test("rejects a file that does not match its schema", async () => {
@@ -197,14 +214,7 @@ test("rejects text that is not JSON", async () => {
   ).rejects.toThrow("Invalid placements.json");
 });
 
-test("fails when a required file is missing", async () => {
-  const read = reader({
-    "graph.json": Object.assign(new Error("missing"), { code: "NoSuchKey" }),
-  });
-  await expect(readSnapshotFiles(read)).rejects.toThrow("missing");
-});
-
-test("fails on a printer read error other than a missing object", async () => {
+test("fails when an object cannot be read", async () => {
   const read = reader({ "printers.json": new Error("access denied") });
-  await expect(readSnapshotFiles(read)).rejects.toThrow("access denied");
+  await expect(readSnapshotFiles(read)).rejects.toThrow("Cannot read printers.json: access denied");
 });

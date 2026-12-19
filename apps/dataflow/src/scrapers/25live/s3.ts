@@ -1,5 +1,5 @@
 import { S3Client } from "bun";
-import type { Inventory } from "./inventory.ts";
+import type { Inventory } from "../../schemas/roomspecs.ts";
 import { snapshotObject } from "./output.ts";
 
 export async function publishS3(env: Record<string, string | undefined>, inventory: Inventory) {

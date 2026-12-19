@@ -2,6 +2,7 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "vite-plus/test";
+import { roomSpecsSchema } from "../../schemas/roomspecs.ts";
 import { isSignedIn } from "./browser.ts";
 import { parseInventory } from "./inventory.ts";
 import { snapshotObject, writeLocal } from "./output.ts";
@@ -80,5 +81,5 @@ test("S3 snapshot uses the fixed bucket key and minified JSON", () => {
   expect(key).toBe("roomspecs.json");
   expect(type).toBe("application/json");
   expect(body).not.toMatch(/\n|": /);
-  expect(JSON.parse(body)).toEqual(inventory);
+  expect(roomSpecsSchema.parse(JSON.parse(body))).toEqual(inventory);
 });

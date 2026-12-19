@@ -1,6 +1,6 @@
 # CMU Maps dataflow
 
-Loads campus floorplan JSON from the `cmumaps` S3 bucket and refills the database.
+Loads campus floorplan JSON from a configured S3 bucket and refills the database.
 
 Local imports do not request a cache refresh and can run without the server. Restart a
 running local server after populating to reload its caches.
@@ -9,7 +9,11 @@ running local server after populating to reload its caches.
 bun run --filter @cmumaps/dataflow populate
 ```
 
-`S3_ENDPOINT`, `S3_ACCESS_KEY`, and `S3_SECRET_KEY` are required. The script writes through the Drizzle client in `@cmumaps/db`, which reads `DATABASE_URL`.
+All S3 jobs require `S3_BUCKET`, `S3_ENDPOINT`, `S3_ACCESS_KEY`, and `S3_SECRET_KEY`.
+Set the bucket explicitly (for example, `cmumaps`). Prefer an `https://` endpoint URL.
+A bare hostname also uses HTTPS. HTTP endpoints and credentials embedded in the URL
+are rejected. The population script writes through the Drizzle client in `@cmumaps/db`,
+which reads `DATABASE_URL`.
 
 To load from the repo's `data/` submodule instead of S3 (no S3 credentials used):
 
@@ -44,8 +48,8 @@ of the configured bucket. It reads the map exports in that bucket to resolve `bu
 Printers may not share a map target. `roomName: null` represents a Floor target.
 It requires read access to the map exports and write access to the snapshot, and does not
 connect to Postgres. The separate
-`@cmumaps/dataflow-printer` Railway service runs once per deployment, with automatic GitHub
-deploys triggered only by changes to `src/scrapers/printers/printer.ts`.
+`@cmumaps/printers` Railway service runs once per deployment. Changes to
+`src/scrapers/printers/printer.ts` or the shared `src/s3/client.ts` trigger automatic GitHub deploys.
 
 `support` is an array of `{ type: "text", value }` and `{ type: "link", label, href }` parts
 produced at scrape time. Link protocols are limited to `https:`, `http:`, `mailto:`, and
@@ -91,8 +95,8 @@ too large. This repo's submodule pointer is not bumped automatically.
 | `GH_DATA_REPO`   | `scottylabs-labrador/cmumaps-data` | Repository that stores the snapshot   |
 | `GH_DATA_BRANCH` | `main`                             | Branch that receives the commit       |
 
-`S3_ACCESS_KEY`, `S3_ENDPOINT`, and `S3_SECRET_KEY` are required, as for the deserializer. The
-token must be allowed to push directly to the branch. To run it locally with secrets from Bao:
+The snapshot job uses the shared S3 settings above. The token must be allowed to push
+directly to the branch. To run it locally with secrets from Bao:
 
 ```zsh
 bun run --filter @cmumaps/dataflow snapshot:local

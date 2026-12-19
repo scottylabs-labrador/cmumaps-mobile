@@ -6,7 +6,7 @@ import { type Inventory, ROOM_SPECS_KEY } from "../../schemas/roomspecs.ts";
 export const filename = ROOM_SPECS_KEY;
 
 export function snapshotObject(inventory: Inventory) {
-  return { key: filename, body: JSON.stringify(inventory), type: "application/json" };
+  return { key: filename, body: JSON.stringify(inventory) };
 }
 
 export async function writeLocal(path: string, inventory: Inventory) {

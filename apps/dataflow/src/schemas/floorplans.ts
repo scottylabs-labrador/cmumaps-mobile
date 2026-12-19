@@ -8,9 +8,6 @@ import {
 export const ROOMS_FILE = "rooms.json";
 export const OUTLINES_FILE = "outlines.json";
 
-export const isMissingS3Object = (error: unknown) =>
-  error instanceof Error && "code" in error && error.code === "NoSuchKey";
-
 type RoomTree<T> = Record<string, Record<string, Record<string, T>>>;
 
 function mapRooms<T, U>(

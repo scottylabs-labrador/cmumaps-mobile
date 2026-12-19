@@ -1,6 +1,4 @@
 import { FLOOR_LEVEL_ORDER } from "@cmumaps/common";
-import { S3Client } from "bun";
-import type { Env } from "../deserializer/env.ts";
 import { joinFloorplans, OUTLINES_FILE, ROOMS_FILE } from "../schemas/floorplans.ts";
 import { buildingsSchema, graphSchema, placementsSchema } from "../schemas/map.ts";
 import { PRINTERS_KEY, printersSchema } from "../schemas/printers.ts";
@@ -43,22 +41,6 @@ export const SNAPSHOT_SOURCES: readonly SnapshotSource[] = [
 
 /** Reads one object as raw bytes. */
 export type ReadObject = (key: string) => Promise<Uint8Array>;
-
-function endpointUrl(endpoint: string): string {
-  return endpoint.startsWith("http://") || endpoint.startsWith("https://")
-    ? endpoint
-    : `https://${endpoint}`;
-}
-
-export function s3Reader(env: Env): ReadObject {
-  const client = new S3Client({
-    accessKeyId: env.S3_ACCESS_KEY,
-    secretAccessKey: env.S3_SECRET_KEY,
-    bucket: env.S3_BUCKET,
-    endpoint: endpointUrl(env.S3_ENDPOINT),
-  });
-  return (key) => client.file(key).bytes();
-}
 
 const decoder = new TextDecoder();
 const encoder = new TextEncoder();

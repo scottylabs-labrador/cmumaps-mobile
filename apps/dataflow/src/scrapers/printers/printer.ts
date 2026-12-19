@@ -1,5 +1,4 @@
 import { type CheerioAPI, load } from "cheerio";
-import { type Env, readEnv } from "../../deserializer/env.ts";
 import { buildPrinterRows } from "../../deserializer/printers.ts";
 import { readRoomMetadata } from "../../schemas/floorplans.ts";
 import { buildingsSchema, placementsSchema } from "../../schemas/map.ts";
@@ -259,19 +258,13 @@ export async function publishPrinters(
   return printers.length;
 }
 
-async function run(env: Env) {
-  const { S3Client } = await import("bun");
-  const client = new S3Client({
-    accessKeyId: env.S3_ACCESS_KEY,
-    secretAccessKey: env.S3_SECRET_KEY,
-    bucket: env.S3_BUCKET,
-    endpoint: /^https?:\/\//.test(env.S3_ENDPOINT) ? env.S3_ENDPOINT : `https://${env.S3_ENDPOINT}`,
-  });
-  const read = (file: string) => client.file(file).json();
+async function run() {
+  const { createS3Client, readS3Env } = await import("../../s3/client.ts");
+  const { readJson, writeJson } = createS3Client(readS3Env());
   const [rawBuildings, rawPlacements, floorplans] = await Promise.all([
-    read("buildings.json"),
-    read("placements.json"),
-    readRoomMetadata(read),
+    readJson("buildings.json"),
+    readJson("placements.json"),
+    readRoomMetadata(readJson),
   ]);
   const map: PrinterMap = {
     buildings: Object.entries(buildingsSchema.parse(rawBuildings)).map(([buildingCode, entry]) => ({
@@ -297,10 +290,8 @@ async function run(env: Env) {
           ),
     ),
   };
-  const count = await publishPrinters(map, (key, body) =>
-    client.file(key).write(body, { type: "application/json" }),
-  );
+  const count = await publishPrinters(map, writeJson);
   console.log(`Published ${count} printer destinations to ${PRINTERS_KEY}`);
 }
 
-if (import.meta.main) await run(readEnv());
+if (import.meta.main) await run();

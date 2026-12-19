@@ -1,9 +1,8 @@
 import { access, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { S3Client } from "bun";
-import { isMissingS3Object, readFloorplans } from "../schemas/floorplans.ts";
+import { createS3Client, isMissingS3Object, type S3Env } from "../s3/client.ts";
+import { readFloorplans } from "../schemas/floorplans.ts";
 import { PRINTERS_KEY, type PrinterSnapshot, printersSchema } from "../schemas/printers.ts";
-import type { Env } from "./env.ts";
 import {
   type BuildingsFile,
   buildingsSchema,
@@ -17,13 +16,6 @@ import {
 /** Repository data submodule, relative to `apps/dataflow/src/deserializer`. */
 export const DEFAULT_LOCAL_FLOORPLANS_DIR = join(import.meta.dirname, "../../../../data");
 
-function endpointUrl(endpoint: string): string {
-  if (endpoint.startsWith("http://") || endpoint.startsWith("https://")) {
-    return endpoint;
-  }
-  return `https://${endpoint}`;
-}
-
 async function localFileExists(path: string): Promise<boolean> {
   try {
     await access(path);
@@ -31,11 +23,6 @@ async function localFileExists(path: string): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-async function readJson<T>(client: S3Client, key: string, parse: (data: unknown) => T): Promise<T> {
-  const text = await client.file(key).text();
-  return parse(JSON.parse(text));
 }
 
 async function readLocalJson<T>(
@@ -68,16 +55,16 @@ export interface FloorplanFiles {
 }
 
 export async function loadPrinterSnapshot(
-  readText: () => Promise<string>,
+  readJson: () => Promise<unknown>,
 ): Promise<PrinterSnapshot | null> {
-  let text: string;
+  let data: unknown;
   try {
-    text = await readText();
+    data = await readJson();
   } catch (error) {
     if (isMissingS3Object(error)) return null;
     throw error;
   }
-  return printersSchema.parse(JSON.parse(text));
+  return printersSchema.parse(data);
 }
 
 async function loadLocalPrinterSnapshot(dir: string): Promise<PrinterSnapshot | null> {
@@ -86,21 +73,13 @@ async function loadLocalPrinterSnapshot(dir: string): Promise<PrinterSnapshot | 
   return printersSchema.parse(JSON.parse(await readFile(path, "utf8")));
 }
 
-export async function loadFloorplans(env: Env): Promise<FloorplanFiles> {
-  const client = new S3Client({
-    accessKeyId: env.S3_ACCESS_KEY,
-    secretAccessKey: env.S3_SECRET_KEY,
-    bucket: env.S3_BUCKET,
-    endpoint: endpointUrl(env.S3_ENDPOINT),
-  });
-
-  const buildings = await readJson(client, "buildings.json", (data) => buildingsSchema.parse(data));
-  const placements = await readJson(client, "placements.json", (data) =>
-    placementsSchema.parse(data),
-  );
-  const floorplans = await readFloorplans((file) => client.file(file).json());
-  const graph = await readJson(client, "graph.json", (data) => graphSchema.parse(data));
-  const printers = await loadPrinterSnapshot(() => client.file(PRINTERS_KEY).text());
+export async function loadFloorplans(env: S3Env): Promise<FloorplanFiles> {
+  const { readJson } = createS3Client(env);
+  const buildings = buildingsSchema.parse(await readJson("buildings.json"));
+  const placements = placementsSchema.parse(await readJson("placements.json"));
+  const floorplans = await readFloorplans(readJson);
+  const graph = graphSchema.parse(await readJson("graph.json"));
+  const printers = await loadPrinterSnapshot(() => readJson(PRINTERS_KEY));
 
   return { buildings, placements, floorplans, graph, printers };
 }

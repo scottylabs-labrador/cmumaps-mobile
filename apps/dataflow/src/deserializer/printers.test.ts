@@ -176,9 +176,7 @@ test("treats only NoSuchKey as absent and rejects malformed or empty snapshots",
   const fail = (code: string) => () => Promise.reject(Object.assign(new Error(code), { code }));
   await expect(loadPrinterSnapshot(fail("NoSuchKey"))).resolves.toBeNull();
   await expect(loadPrinterSnapshot(fail("AccessDenied"))).rejects.toThrow("AccessDenied");
-  await expect(loadPrinterSnapshot(async () => "{")).rejects.toThrow();
-  await expect(loadPrinterSnapshot(async () => "[]")).rejects.toThrow();
-  await expect(loadPrinterSnapshot(async () => JSON.stringify(snapshot))).resolves.toEqual(
-    snapshot,
-  );
+  await expect(loadPrinterSnapshot(async () => JSON.parse("{"))).rejects.toThrow(SyntaxError);
+  await expect(loadPrinterSnapshot(async () => [])).rejects.toThrow();
+  await expect(loadPrinterSnapshot(async () => snapshot)).resolves.toEqual(snapshot);
 });

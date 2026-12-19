@@ -81,6 +81,7 @@ export default defineRailway(() => {
       builder: "DOCKERFILE",
       dockerfilePath: "/apps/dataflow/Dockerfile",
       watchPatterns: [
+        "/apps/dataflow/src/s3/client.ts",
         "/apps/dataflow/src/snapshot/**",
         "/apps/dataflow/src/schemas/**",
         "/packages/common/src/utils/floorCodeUtils.ts",
@@ -105,7 +106,10 @@ export default defineRailway(() => {
     build: {
       builder: "DOCKERFILE",
       dockerfilePath: "/apps/dataflow/Dockerfile",
-      watchPatterns: ["/apps/dataflow/src/scrapers/printers/printer.ts"],
+      watchPatterns: [
+        "/apps/dataflow/src/s3/client.ts",
+        "/apps/dataflow/src/scrapers/printers/printer.ts",
+      ],
     },
     deploy: {
       restartPolicyType: "NEVER",

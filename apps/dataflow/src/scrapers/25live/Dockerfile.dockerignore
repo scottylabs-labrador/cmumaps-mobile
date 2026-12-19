@@ -7,6 +7,11 @@
 !apps/*/
 !apps/*/package.json
 !apps/dataflow/src/
+!apps/dataflow/src/s3/
+apps/dataflow/src/s3/**
+!apps/dataflow/src/s3/client.ts
+!apps/dataflow/src/schemas/
+!apps/dataflow/src/schemas/roomspecs.ts
 !apps/dataflow/src/scrapers/
 !apps/dataflow/src/scrapers/25live/
 !apps/dataflow/src/scrapers/25live/*.ts

@@ -1,7 +1,5 @@
 import { expect, test, vi } from "vite-plus/test";
 
-vi.mock("bun", () => ({ S3Client: vi.fn() }));
-
 import { readSnapshotFiles } from "./source.ts";
 
 const geo = { latitude: 40.44, longitude: -79.94 };

@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { readEnv } from "../deserializer/env.ts";
+import { createS3Client, readS3Env } from "../s3/client.ts";
 import { commitSnapshot } from "./github.ts";
-import { readSnapshotFiles, s3Reader } from "./source.ts";
+import { readSnapshotFiles } from "./source.ts";
 
 const dataRepoEnvSchema = z.object({
   GH_DATA_REPO: z.string().min(1).default("scottylabs-labrador/cmumaps-data"),
@@ -10,7 +10,7 @@ const dataRepoEnvSchema = z.object({
 });
 
 const env = dataRepoEnvSchema.parse(process.env);
-const files = await readSnapshotFiles(s3Reader(readEnv()));
+const files = await readSnapshotFiles(createS3Client(readS3Env()).readBytes);
 const commit = await commitSnapshot(
   { repo: env.GH_DATA_REPO, branch: env.GH_DATA_BRANCH, token: env.GH_DATA_TOKEN },
   files,

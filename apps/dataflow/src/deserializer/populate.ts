@@ -24,8 +24,11 @@ interface Rows {
 
 function aliasesFor(buildingCode: string, roomName: string, roomFile: RoomFile): Rows["aliases"] {
   const names = roomFile.aliases ?? [];
-  const display = roomFile.displayAlias ?? names[0];
+  const display = roomFile.displayAlias;
   if (display === undefined) {
+    if (names.length > 0) {
+      throw new Error(`Room ${buildingCode} / ${roomName} has aliases but no displayAlias`);
+    }
     return [];
   }
 

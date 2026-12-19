@@ -22,8 +22,9 @@ Required local files: `buildings.json`, `placements.json`, `rooms.json`, `outlin
 
 Both room files are keyed by building, floor, then room name. `rooms.json` holds `aliases`,
 `displayAlias`, `labelPosition`, and `type`; `outlines.json` holds `coordinates`. A room must appear
-in both. `displayAlias` sets the map label and is also searchable. If omitted, the first alias is
-used when available.
+in both. `displayAlias` sets the map label and is also searchable. A room with a nonempty
+`aliases` list must provide `displayAlias`; otherwise population exits with code 1 before
+the database refill.
 Graph nodes use `roomName` with their own building and floor. UUID-based files are rejected
 before the database refill. Apply `0005_room_keys` before the upgraded deserializer and
 repopulate from the matching exports so the database and graph use the same canonical map.

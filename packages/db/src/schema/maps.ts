@@ -11,6 +11,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
@@ -89,6 +90,9 @@ export const alias = pgTable(
   },
   (table) => [
     primaryKey({ columns: [table.buildingCode, table.roomName, table.alias], name: "Alias_pkey" }),
+    uniqueIndex("Alias_display_alias_per_room_idx")
+      .on(table.buildingCode, table.roomName)
+      .where(sql`${table.isDisplayAlias}`),
     foreignKey({
       columns: [table.buildingCode, table.roomName],
       foreignColumns: [room.buildingCode, room.name],

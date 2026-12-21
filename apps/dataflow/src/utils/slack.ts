@@ -20,6 +20,10 @@ function errorMessage(error: unknown): string {
   return message.trim().slice(0, 1_500);
 }
 
+function escapeSlackMrkdwn(text: string): string {
+  return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
+
 // Builds a link to the failed deployment in the Railway dashboard. Falls back to the raw
 // deployment ID when the project or service IDs are not available.
 function railwayDeploymentUrl(): string | undefined {
@@ -47,16 +51,22 @@ export async function postSlackFailure(job: string, status: number, error: unkno
     return;
   }
 
-  const deployment = railwayDeploymentUrl() ?? process.env["RAILWAY_DEPLOYMENT_ID"];
+  const deploymentUrl = railwayDeploymentUrl();
+  const deploymentId = process.env["RAILWAY_DEPLOYMENT_ID"];
+  const deployment = deploymentUrl
+    ? ` <${escapeSlackMrkdwn(deploymentUrl)}|Railway deployment>`
+    : deploymentId
+      ? ` Railway deployment: ${escapeSlackMrkdwn(deploymentId)}`
+      : "";
   const detail = errorMessage(error);
-  const text = `${job} exited with status ${status}.${
-    deployment ? `\nRailway deployment: ${deployment}` : ""
-  }${detail ? `\nError: ${detail}` : ""}`;
+  const text = `${escapeSlackMrkdwn(job)} exited with status ${status}.${deployment}${
+    detail ? `\nError: ${escapeSlackMrkdwn(detail)}` : ""
+  }`;
   try {
     const response = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, mrkdwn: false }),
+      body: JSON.stringify({ text, mrkdwn: true }),
       redirect: "error",
       signal: AbortSignal.timeout(5_000),
     });

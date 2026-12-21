@@ -29,8 +29,8 @@ test("posts job metadata and the error message without credentials", async () =>
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      text: "@cmumaps/snapshot exited with status 1.\nRailway deployment: https://railway.com/project/test-project/service/test-service?id=test-deployment&environmentId=test-env\nError: Push rejected for [redacted] at [redacted URL]",
-      mrkdwn: false,
+      text: "@cmumaps/snapshot exited with status 1. <https://railway.com/project/test-project/service/test-service?id=test-deployment&amp;environmentId=test-env|Railway deployment>\nError: Push rejected for [redacted] at [redacted URL]",
+      mrkdwn: true,
     }),
     redirect: "error",
     signal: expect.any(AbortSignal),
@@ -52,8 +52,8 @@ test("falls back to the raw deployment ID when project or service IDs are missin
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      text: "@cmumaps/printers exited with status 1.\nRailway deployment: test-deployment\nError: Printer page unavailable",
-      mrkdwn: false,
+      text: "@cmumaps/printers exited with status 1. Railway deployment: test-deployment\nError: Printer page unavailable",
+      mrkdwn: true,
     }),
     redirect: "error",
     signal: expect.any(AbortSignal),

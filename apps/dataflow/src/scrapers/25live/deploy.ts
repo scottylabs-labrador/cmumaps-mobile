@@ -1,4 +1,5 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { rmSync } from "node:fs";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -59,6 +60,24 @@ async function main(): Promise<void> {
   }
 
   const worktreeDir = await mkdtemp(join(tmpdir(), "cmumaps-25live-deploy-"));
+  let removed = false;
+  const removeWorktree = () => {
+    if (removed) return;
+    removed = true;
+    Bun.spawnSync(["git", "worktree", "remove", "--force", worktreeDir], {
+      cwd: repoRoot,
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    Bun.spawnSync(["git", "worktree", "prune"], { cwd: repoRoot, stdout: "pipe", stderr: "pipe" });
+    rmSync(worktreeDir, { recursive: true, force: true });
+  };
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
+    process.on(signal, () => {
+      removeWorktree();
+      process.exit(1);
+    });
+  }
   const railwayFlags = [
     "--project",
     projectId,
@@ -82,24 +101,14 @@ async function main(): Promise<void> {
 
     runInherited(["railway", "up", "--ci", ...railwayFlags], worktreeDir);
     runInherited(["railway", "cron", "run", "--yes", ...railwayFlags], worktreeDir);
-  } finally {
-    Bun.spawnSync(["git", "worktree", "remove", "--force", worktreeDir], {
-      cwd: repoRoot,
-      stdout: "pipe",
-      stderr: "pipe",
-    });
-    Bun.spawnSync(["git", "worktree", "prune"], {
-      cwd: repoRoot,
-      stdout: "pipe",
-      stderr: "pipe",
-    });
-    await rm(worktreeDir, { recursive: true, force: true });
-  }
 
-  console.log("");
-  console.log("25Live cron run triggered.");
-  console.log("Watch Railway logs for 'Detected Duo' and approve the push if prompted:");
-  console.log(`  railway logs ${railwayFlags.join(" ")}`);
+    console.log("");
+    console.log("25Live cron run triggered.");
+    console.log("Watch Railway logs for 'Detected Duo' and approve the push if prompted:");
+    console.log(`  railway logs ${railwayFlags.join(" ")}`);
+  } finally {
+    removeWorktree();
+  }
 }
 
 await main();

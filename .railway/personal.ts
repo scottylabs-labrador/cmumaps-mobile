@@ -11,7 +11,7 @@ export default defineRailway(() => {
     SLACK_DATAFLOW_WEBHOOK_URL: "${{shared.SLACK_DATAFLOW_WEBHOOK_URL}}",
   };
 
-  const profile = volume("25live-reservations-profile", { region: "ams", sizeMB: 500 });
+  const profile = volume("profile", { region: "ams", sizeMB: 500 });
   const scraper = service("@cmumaps/25live", {
     // Manual uploads only. Do not connect this service to a GitHub repository.
     // This prevents a malicious code change from stealing the service's secrets.

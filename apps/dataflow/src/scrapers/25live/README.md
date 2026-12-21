@@ -12,22 +12,10 @@ The `@cmumaps/25live` service runs daily at 07:00 UTC (2:00 a.m. EST, 3:00 a.m. 
 one hour before the deserializer and snapshot jobs. It is manual-deploy only, with no
 connected GitHub source, public domain, or TCP proxy. A push does not deploy anything.
 
-Review the commit, including build and dependency changes, before deploying. Deployed code can access the service credentials and saved Chromium session. From the repository root, replace `REVIEWED_SHA` with the full commit SHA and upload it from a fresh worktree. Once Railway shows the new deployment is ready, trigger it without waiting for the 07:00 UTC schedule:
+Review the commit, including build and dependency changes, before deploying. Deployed code can access the service credentials and saved Chromium session. From the repository root, run the deploy script to upload `HEAD` from a temporary detached worktree and trigger a cron run without waiting for the 07:00 UTC schedule:
 
 ```sh
-git worktree add --detach ../cmumaps-25live-deploy REVIEWED_SHA
-(
-  cd ../cmumaps-25live-deploy &&
-    railway up \
-      --project 15205a35-b555-4a97-bff8-98feb778b6a9 \
-      --environment 48bf6cfb-47fc-4bd0-aff9-8baacc98bc16 \
-      --service @cmumaps/25live
-)
-# Wait for the new deployment to be ready before triggering a run.
-railway cron run \
-  --project 15205a35-b555-4a97-bff8-98feb778b6a9 \
-  --environment 48bf6cfb-47fc-4bd0-aff9-8baacc98bc16 \
-  --service @cmumaps/25live
+bun run --filter @cmumaps/dataflow deploy:25live
 ```
 
 Check the run in Railway and approve Duo if prompted. Do not use a pre-deploy

@@ -11,6 +11,7 @@
   },
   "private": true,
   "scripts": {
+    "deploy:25live": "bun src/scrapers/25live/deploy.ts",
     "populate": "secretspec run -P local -f src/deserializer/secretspec.toml -- bun src/deserializer/populate.ts",
     "populate:daily": "bun src/deserializer/populate.ts --require-refresh",
     "populate:eateries": "secretspec run -P local -f ../../packages/db/secretspec.toml -- bun src/scrapers/eateries/populate.ts",

@@ -1,7 +1,5 @@
 import type { Database } from "@cmumaps/db";
 import { sql } from "drizzle-orm";
-import { eateryTargets, type EateryTarget } from "../scrapers/eateries/targets.ts";
-import { MAX_OUTSIDE_METERS, outsideNodeDistance } from "./outsideNode.ts";
 import type { Rows } from "./populate.ts";
 
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
@@ -134,45 +132,7 @@ async function assertMapCoverage(tx: Tx) {
   throw new Error(`Map sync rejected. ${details.join("; ")}`);
 }
 
-async function planRetargets(tx: Tx, targets: ReadonlyMap<number, EateryTarget>) {
-  const { rows } = await tx.execute<{ conceptId: number; name: string; nodeId: string }>(sql`
-    SELECT "conceptId", "name", "nodeId" FROM "Eatery" WHERE "nodeId" IS NOT NULL
-    ORDER BY "conceptId"
-  `);
-  const retargets: { conceptId: number; nodeId: string }[] = [];
-  const unresolved: string[] = [];
-  for (const { conceptId, name, nodeId } of rows) {
-    const target = targets.get(conceptId);
-    const label = `Eatery ${conceptId} (${name}), Node ${nodeId}`;
-    if (!target || !("outside" in target)) {
-      unresolved.push(`${label}: no configured outside point`);
-      continue;
-    }
-    const distance = outsideNodeDistance(
-      sql`latitude`,
-      sql`longitude`,
-      target.outside.latitude,
-      target.outside.longitude,
-    );
-    const { rows: candidates } = await tx.execute<{ nodeId: string }>(sql`
-      SELECT "nodeId" FROM ${nodes.incoming}
-      WHERE "buildingCode" IS NULL AND ${distance} <= ${MAX_OUTSIDE_METERS}
-      ORDER BY ("nodeId" = ${nodeId}) DESC, ${distance}, "nodeId"
-      LIMIT 1
-    `);
-    const candidate = candidates[0];
-    if (!candidate) unresolved.push(`${label}: no outside Node within ${MAX_OUTSIDE_METERS} m`);
-    else if (candidate.nodeId !== nodeId) retargets.push({ conceptId, nodeId: candidate.nodeId });
-  }
-  if (unresolved.length) throw new Error(`Map sync rejected. ${unresolved.join("; ")}`);
-  return retargets;
-}
-
-export async function syncMap(
-  db: Database,
-  rows: Rows,
-  targets: ReadonlyMap<number, EateryTarget> = eateryTargets,
-) {
+export async function syncMap(db: Database, rows: Rows) {
   await db.transaction(async (tx) => {
     await lockMapImport(tx);
     await buildings.stage(tx, rows.buildings);
@@ -183,14 +143,13 @@ export async function syncMap(
     await edges.stage(tx, rows.edges);
     await printers.stage(tx, rows.printers);
 
-    // Serialize map writers and respect the Eatery writer's Room, Node, Eatery lock order.
+    // Serialize map writers. Eatery population takes a conflicting lock on Room.
     // Cache readers can still read the prior committed snapshot.
     await tx.execute(sql`
-      LOCK TABLE "Building", "Floor", "Room", "Alias", "Node", "Edge", "Poi", "Printer", "Eatery"
+      LOCK TABLE "Building", "Floor", "Room", "Alias", "Node", "Edge", "Poi", "Printer"
       IN SHARE ROW EXCLUSIVE MODE
     `);
     await assertMapCoverage(tx);
-    const retargets = await planRetargets(tx, targets);
 
     await buildings.upsert(tx);
     await floors.upsert(tx);
@@ -209,11 +168,6 @@ export async function syncMap(
     await nodes.upsert(tx);
     await edges.prune(tx);
     await edges.upsert(tx);
-    for (const { conceptId, nodeId } of retargets) {
-      await tx.execute(
-        sql`UPDATE "Eatery" SET "nodeId" = ${nodeId} WHERE "conceptId" = ${conceptId}`,
-      );
-    }
     await nodes.prune(tx);
     await printers.prune(tx);
     await printers.upsert(tx);

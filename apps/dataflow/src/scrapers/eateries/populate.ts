@@ -1,7 +1,6 @@
 import type { Database } from "@cmumaps/db";
-import { eatery, node, room } from "@cmumaps/db/schema";
-import { and, eq, isNull, or, sql } from "drizzle-orm";
-import { MAX_OUTSIDE_METERS, outsideNodeDistance } from "../../deserializer/outsideNode.ts";
+import { eatery, room } from "@cmumaps/db/schema";
+import { and, eq, or, sql } from "drizzle-orm";
 import { readRefreshConfig, refillThenRefresh, requestCacheRebuild } from "../../utils/refresh.ts";
 import { type EateryTarget, eateryMenuUrls, eateryTargets } from "./targets.ts";
 import { fetchEateries, type ScrapedEatery } from "./source.ts";
@@ -53,17 +52,6 @@ async function resolveRooms(tx: Tx, targets: Iterable<EateryTarget>) {
   );
 }
 
-async function nearestOutsideNode(tx: Tx, latitude: number, longitude: number) {
-  const meters = outsideNodeDistance(node.latitude, node.longitude, latitude, longitude);
-  const [nearest] = await tx
-    .select({ nodeId: node.nodeId, meters })
-    .from(node)
-    .where(isNull(node.buildingCode))
-    .orderBy(meters, node.nodeId)
-    .limit(1);
-  return nearest && nearest.meters <= MAX_OUTSIDE_METERS ? nearest.nodeId : null;
-}
-
 /**
  * Replace the Eatery table with every scraped eatery that has a valid map target.
  *
@@ -94,8 +82,8 @@ export async function populateEateries(
   }
   const scrapedAt = new Date();
   return db.transaction(async (tx) => {
-    // Hold the map tables still, so a map refill cannot commit between validation and the write.
-    await tx.execute(sql`LOCK TABLE ${room}, ${node} IN SHARE MODE`);
+    // Hold Rooms still so a map refill cannot commit between validation and the write.
+    await tx.execute(sql`LOCK TABLE ${room} IN SHARE MODE`);
     if (!dryRun) await tx.execute(sql`LOCK TABLE ${eatery} IN SHARE ROW EXCLUSIVE MODE`);
 
     const rooms = await resolveRooms(tx, targets.values());
@@ -104,21 +92,21 @@ export async function populateEateries(
     for (const listing of listings) {
       const label = `${listing.conceptId} (${listing.name})`;
       const target = targets.get(listing.conceptId);
-      let destination: Pick<Row, "buildingCode" | "roomName" | "nodeId"> | null = null;
+      let destination: Pick<Row, "buildingCode" | "roomName" | "latitude" | "longitude"> | null =
+        null;
       if (!target) {
         omitted.push(`${label}: no map target`);
       } else if ("outside" in target) {
-        const nodeId = await nearestOutsideNode(
-          tx,
-          target.outside.latitude,
-          target.outside.longitude,
-        );
-        if (nodeId) destination = { buildingCode: null, roomName: null, nodeId };
-        else omitted.push(`${label}: no outside node within ${MAX_OUTSIDE_METERS} m`);
+        destination = { buildingCode: null, roomName: null, ...target.outside };
       } else {
         const name = `${target.buildingCode} ${target.floorLevel} / ${target.room}`;
         if (rooms.has(key(target.buildingCode, target.floorLevel, target.room))) {
-          destination = { buildingCode: target.buildingCode, roomName: target.room, nodeId: null };
+          destination = {
+            buildingCode: target.buildingCode,
+            roomName: target.room,
+            latitude: null,
+            longitude: null,
+          };
         } else {
           omitted.push(`${label}: no Room for ${name}`);
         }

@@ -6,6 +6,7 @@
  * level, and room name instead of a room UUID, because UUIDs changed between floorplan
  * snapshots. Populate resolves each key against the current Room table and omits any eatery
  * whose key no longer resolves to exactly one Room.
+ * Outdoor concepts without a Room store their configured coordinates directly.
  *
  * Evidence, in order of strength:
  * - alias: the floorplan Room has an alias naming the eatery.
@@ -13,8 +14,8 @@
  * - inferred: the only Dining room in that building and floor, or the reference dining API location.
  * - chosen: picked by a maintainer when no floorplan data could settle it.
  *
- * A new concept is not published until it is added here. To add one, find its Room in the
- * floorplan, then add a line with the evidence.
+ * A new concept is not published until it is added here. Add its Room with the evidence,
+ * or its outdoor coordinates if it has no Room.
  */
 // CMU Dining publishes no menu links right now. These stand in until it does, and a link on the
 // concept page takes precedence. Temporary: 113 exists so the menu button can be tested in the app.

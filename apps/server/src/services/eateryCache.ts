@@ -10,7 +10,7 @@ export const eateryCache = createRefreshableSnapshot(async () => {
     async (tx) => {
       // Lock the tables we read in dataflow's TRUNCATE order before taking a snapshot.
       // TRUNCATE is not MVCC-safe.
-      await tx.execute(sql`LOCK TABLE "Room", "Node", "Eatery" IN ACCESS SHARE MODE`);
+      await tx.execute(sql`LOCK TABLE "Room", "Eatery" IN ACCESS SHARE MODE`);
       return getEaterySearchContext(tx);
     },
     { isolationLevel: "repeatable read", accessMode: "read only" },

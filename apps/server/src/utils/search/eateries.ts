@@ -1,11 +1,10 @@
 import type { EateryAvailability, EateryDetails } from "@cmumaps/common";
-import type { eatery, node, room } from "@cmumaps/db/schema";
+import type { eatery, room } from "@cmumaps/db/schema";
 import { parseQuery } from "./parse.ts";
 import type { Document } from "./types.ts";
 
 export type EateryRow = typeof eatery.$inferSelect & {
   room: Pick<typeof room.$inferSelect, "floorLevel" | "labelLatitude" | "labelLongitude"> | null;
-  node: Pick<typeof node.$inferSelect, "latitude" | "longitude"> | null;
 };
 
 /**
@@ -13,13 +12,13 @@ export type EateryRow = typeof eatery.$inferSelect & {
  * because the document is keyed by CMU Dining concept ID, not by its target.
  */
 export function eateryToDocument(row: EateryRow): { doc: Document; terms: string[] } | null {
-  const { room, node } = row;
+  const { room, latitude, longitude } = row;
   const atRoom = row.buildingCode !== null && row.roomName !== null;
   const labelPosition =
     atRoom && room
       ? { latitude: room.labelLatitude, longitude: room.labelLongitude }
-      : !atRoom && node
-        ? { latitude: node.latitude, longitude: node.longitude }
+      : !atRoom && latitude !== null && longitude !== null
+        ? { latitude, longitude }
         : null;
   if (!labelPosition) return null;
 
@@ -33,7 +32,6 @@ export function eateryToDocument(row: EateryRow): { doc: Document; terms: string
     buildingCode: row.buildingCode,
     floorLevel: atRoom ? (room?.floorLevel ?? null) : null,
     roomName: row.roomName,
-    nodeId: row.nodeId,
     labelPosition,
     hours: row.hours,
     publishedScheduleDates: row.publishedScheduleDates,

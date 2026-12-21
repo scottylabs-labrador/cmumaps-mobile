@@ -15,12 +15,12 @@ const row = (conceptId: number, name: string): EateryRow => ({
   menuUrl: null,
   buildingCode: null,
   roomName: null,
-  nodeId: `outside-${conceptId}`,
+  latitude: 40.44,
+  longitude: -79.94,
   hours: [],
   publishedScheduleDates: [],
   scrapedAt: new Date(0),
   room: null,
-  node: { latitude: 40.44, longitude: -79.94 },
 });
 
 test("the Eatery index holds only Eateries, keyed by concept ID", () => {
@@ -41,7 +41,7 @@ test("BM25 statistics come from the Eatery documents alone", () => {
 test("an Eatery without a map target is left out of the index", () => {
   const { documents } = buildEaterySearchContext([
     row(1, "Hunan Express"),
-    { ...row(2, "Lost"), node: null },
+    { ...row(2, "Lost"), latitude: null, longitude: null },
   ]);
   expect(Object.keys(documents)).toEqual(["eatery:1"]);
 });

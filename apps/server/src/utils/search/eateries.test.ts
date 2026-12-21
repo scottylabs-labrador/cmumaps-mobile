@@ -24,9 +24,9 @@ const atRoom: EateryRow = {
   ...base,
   buildingCode: "NSH",
   roomName: "A1",
-  nodeId: null,
+  latitude: null,
+  longitude: null,
   room: { floorLevel: "A", labelLatitude: 40.443, labelLongitude: -79.945 },
-  node: null,
 };
 
 const outside: EateryRow = {
@@ -37,9 +37,9 @@ const outside: EateryRow = {
   description: null,
   buildingCode: null,
   roomName: null,
-  nodeId: "outside-1",
+  latitude: 40.441,
+  longitude: -79.943,
   room: null,
-  node: { latitude: 40.441, longitude: -79.943 },
 };
 
 test("a Room Eatery is a document at its Room with its Floor", () => {
@@ -56,14 +56,13 @@ test("a Room Eatery is a document at its Room with its Floor", () => {
       buildingCode: "NSH",
       floorLevel: "A",
       roomName: "A1",
-      nodeId: null,
       hours: base.hours,
       publishedScheduleDates: base.publishedScheduleDates,
     },
   });
 });
 
-test("an outside Eatery is a document at its outside node", () => {
+test("an outside Eatery is a document at its stored coordinates", () => {
   const result = eateryToDocument(outside);
   expect(result?.doc.labelPosition).toEqual({ latitude: 40.441, longitude: -79.943 });
   expect(result?.doc.floor).toBeUndefined();
@@ -71,8 +70,9 @@ test("an outside Eatery is a document at its outside node", () => {
     buildingCode: null,
     floorLevel: null,
     roomName: null,
-    nodeId: "outside-1",
+    labelPosition: { latitude: 40.441, longitude: -79.943 },
   });
+  expect(result?.doc.eatery).not.toHaveProperty("nodeId");
 });
 
 test("name, location, and description are indexed, and the term count matches", () => {
@@ -95,9 +95,9 @@ test("Eateries sharing a Room stay distinct documents", () => {
   expect(second?.doc.labelPosition).toEqual(first?.doc.labelPosition);
 });
 
-test("an Eatery whose target row is missing is skipped", () => {
+test("an Eatery without a complete location is skipped", () => {
   expect(eateryToDocument({ ...atRoom, room: null })).toBeNull();
-  expect(eateryToDocument({ ...outside, node: null })).toBeNull();
+  expect(eateryToDocument({ ...outside, latitude: null })).toBeNull();
 });
 
 const ny = (iso: string, offset = "-05:00") => Date.parse(`${iso}${offset}`);

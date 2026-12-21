@@ -26,7 +26,8 @@ vi.mock("./eateryCache.ts", async () => {
     buildingCode: null,
     roomName: null,
     room: null,
-    node: { latitude: 40.44, longitude: -79.94 },
+    latitude: 40.44,
+    longitude: -79.94,
   };
   for (const [conceptId, name, hours, publishedScheduleDates] of [
     [1, "Hunan Express", [{ start: time("09:00"), end: time("18:00") }], today],
@@ -42,7 +43,6 @@ vi.mock("./eateryCache.ts", async () => {
       conceptId,
       name,
       location: "Campus",
-      nodeId: `outside-${conceptId}`,
       hours: hours.map((interval) => ({ ...interval })),
       publishedScheduleDates: [...publishedScheduleDates],
     });

@@ -229,10 +229,11 @@ export const eatery = pgTable(
   "Eatery",
   {
     conceptId: integer("conceptId").primaryKey(),
-    // Exactly one target is set: a Room, or an outside Node for an eatery that has no Room.
+    // Exactly one target is set: a Room or an outdoor coordinate.
     buildingCode: text("buildingCode"),
     roomName: text("roomName"),
-    nodeId: text("nodeId").references(() => node.nodeId),
+    latitude: doublePrecision("latitude"),
+    longitude: doublePrecision("longitude"),
     name: text("name").notNull(),
     location: text("location").notNull(),
     description: text("description"),
@@ -252,11 +253,13 @@ export const eatery = pgTable(
     }).onUpdate("cascade"),
     check(
       "Eatery_one_target",
-      sql`(${table.buildingCode} IS NOT NULL AND ${table.roomName} IS NOT NULL AND ${table.nodeId} IS NULL)
-        OR (${table.buildingCode} IS NULL AND ${table.roomName} IS NULL AND ${table.nodeId} IS NOT NULL)`,
+      sql`(${table.buildingCode} IS NOT NULL AND ${table.roomName} IS NOT NULL
+          AND ${table.latitude} IS NULL AND ${table.longitude} IS NULL)
+        OR (${table.buildingCode} IS NULL AND ${table.roomName} IS NULL
+          AND ${table.latitude} IS NOT NULL AND ${table.longitude} IS NOT NULL
+          AND ${table.latitude} BETWEEN -90 AND 90 AND ${table.longitude} BETWEEN -180 AND 180)`,
     ),
     index("Eatery_buildingCode_roomName_idx").on(table.buildingCode, table.roomName),
-    index("Eatery_nodeId_idx").on(table.nodeId),
   ],
 );
 
@@ -288,10 +291,6 @@ export const eateryRelations = relations(eatery, ({ one }) => ({
   room: one(room, {
     fields: [eatery.buildingCode, eatery.roomName],
     references: [room.buildingCode, room.name],
-  }),
-  node: one(node, {
-    fields: [eatery.nodeId],
-    references: [node.nodeId],
   }),
 }));
 

@@ -42,10 +42,7 @@ one transaction before writing:
   updates are allowed. Removing, renaming, or moving a Room requires a manual full rebuild.
 - Aliases, Nodes, Edges, and Printers match the imported snapshot, including intentional
   removals. An Edge cannot reference a missing Node.
-- `Poi` is untouched. Eatery content and schedules are preserved. If an outdoor Eatery's Node
-  disappears, stops being outside, or moves beyond 30 m from its configured point, the sync
-  must find a replacement outside Node within 30 m in the incoming graph. If none exists, the
-  sync rejects the change.
+- `Poi` and `Eatery` are untouched. Outdoor Eatery coordinates are independent of the graph.
 
 A rejected import exits `1`, logs the reason, writes nothing, and does not refresh the caches.
 Fix incomplete or invalid exports and rerun the sync. Use the manual rebuild only for a
@@ -191,8 +188,8 @@ database. Both modes check the live dining list against the explicit mapping in
 one. Entries use the building code, floor, and room name. The floor is checked before storing
 the Room's `(buildingCode, roomName)` target. When a new concept appears, find its Room in the
 floorplan and add a line with the evidence. More than one concept can share a Room. An eatery
-with no Room, such as a food truck, can instead point at the nearest outside node to a
-coordinate (within 30 m, or the eatery is omitted).
+with no Room, such as a food truck, can instead store its configured latitude and longitude
+directly, without requiring a nearby routing node.
 
 A complete scrape replaces the Eatery table in one transaction. If a mapping is missing or its
 Room no longer exists, the job **commits the valid rows**, reports each omitted concept, and
@@ -201,7 +198,7 @@ exits `1`. Fix the mappings and rerun the Eatery command. An empty or unreadable
 
 The Railway Eatery job requires a refresh of only the Eatery search cache
 (`POST /admin/caches/eateries/rebuild`) after its write commits, including when some concepts
-were omitted. Map imports refresh both caches because Eatery search uses Room and Node
+were omitted. Map imports refresh both caches because Eatery search uses Room label
 coordinates, which can change without any Eatery row being updated. Local `populate:eateries`
 runs do not refresh the cache, so restart the local server afterward.
 

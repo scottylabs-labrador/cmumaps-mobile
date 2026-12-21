@@ -151,7 +151,7 @@ describe.skipIf(!available)("map reconciliation in PostgreSQL", () => {
       edges: [],
       printers: [],
     });
-    await syncMap(db, rows, targets);
+    await syncMap(db, rows);
     expect(await db.select().from(room)).toMatchObject([{ name: "101", floorLevel: "1" }]);
     expect(await db.select().from(printer)).toMatchObject([
       { support: [{ type: "text", value: "Support" }] },
@@ -192,7 +192,7 @@ describe.skipIf(!available)("map reconciliation in PostgreSQL", () => {
     rows.printers = [];
     change(rows);
     const before = await eateries();
-    await expect(syncMap(db, rows, targets)).rejects.toThrow(message);
+    await expect(syncMap(db, rows)).rejects.toThrow(message);
     expect(await eateries()).toEqual(before);
     expect(await db.select().from(printer)).toHaveLength(1);
     expect(await db.select().from(room)).toMatchObject([{ name: "101", floorLevel: "1" }]);
@@ -210,11 +210,9 @@ describe.skipIf(!available)("map reconciliation in PostgreSQL", () => {
     files.printers[0]!.roomName = null;
     const rows = buildRows(files);
     const before = await eateries();
-    await syncMap(db, rows, targets);
-    await syncMap(db, rows, targets);
-    expect(await eateries()).toEqual(
-      before.map((entry) => (entry.conceptId === 1 ? { ...entry, nodeId: "replacement" } : entry)),
-    );
+    await syncMap(db, rows);
+    await syncMap(db, rows);
+    expect(await eateries()).toEqual(before);
     expect(await db.select().from(edge)).toEqual([
       { inNodeId: "indoor", outNodeId: "replacement" },
     ]);
@@ -232,23 +230,14 @@ describe.skipIf(!available)("map reconciliation in PostgreSQL", () => {
     expect(await db.select().from(poi)).toMatchObject([{ poiId: "poi", floorLevel: "1" }]);
   });
 
-  test("rejects a moved outdoor Node before writing unless a valid replacement exists", async () => {
+  test("preserves outdoor Eatery coordinates when the graph has no nearby outdoor Node", async () => {
     const files = fixture();
-    files.graph["pinned"]!.coordinate = { ...point, latitude: point.latitude + 0.01 };
+    const moved = { ...point, latitude: point.latitude + 0.01 };
+    files.graph["pinned"]!.coordinate = moved;
     const before = await eateries();
-    await expect(syncMap(db, buildRows(files), targets)).rejects.toThrow(
-      "Eatery 1 (Eatery 1), Node pinned: no outside Node within 30 m",
-    );
-    expect(await db.select().from(node).where(eq(node.nodeId, "pinned"))).toMatchObject([point]);
+    await syncMap(db, buildRows(files));
+    expect(await db.select().from(node).where(eq(node.nodeId, "pinned"))).toMatchObject([moved]);
     expect(await eateries()).toEqual(before);
-
-    files.graph["replacement"] = {
-      ...files.graph["pinned"]!,
-      id: "replacement",
-      coordinate: point,
-    };
-    await syncMap(db, buildRows(files), targets);
-    expect(await eateries()).toMatchObject([{ nodeId: "replacement" }, { roomName: "101" }]);
   });
 
   test("serializes concurrent syncs and the Eatery writer", async () => {
@@ -257,18 +246,18 @@ describe.skipIf(!available)("map reconciliation in PostgreSQL", () => {
     delete files.graph["pinned"];
     const rows = buildRows(files);
     await Promise.all([
-      syncMap(db, rows, targets),
+      syncMap(db, rows),
       populateEateries(db, { scrape, targets }),
-      syncMap(db, rows, targets),
+      syncMap(db, rows),
     ]);
-    expect(await eateries()).toMatchObject([{ nodeId: "replacement" }, { roomName: "101" }]);
+    expect(await eateries()).toMatchObject([point, { roomName: "101" }]);
   }, 15_000);
 
   test("a late database constraint failure rolls back earlier map writes", async () => {
     const rows = buildRows(fixture());
     rows.rooms[0]!.type = "Updated Room";
     rows.printers[0]!.buildingCode = "INVALID";
-    await expect(syncMap(db, rows, targets)).rejects.toThrow();
+    await expect(syncMap(db, rows)).rejects.toThrow();
     expect(await db.select().from(room)).toMatchObject([{ type: "Room" }]);
     expect(await db.select().from(printer)).toMatchObject([{ buildingCode: "TEST" }]);
   });

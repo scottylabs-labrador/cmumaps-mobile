@@ -330,7 +330,6 @@ export async function getEaterySearchContext(database: Pick<typeof db, "query"> 
     await database.query.eatery.findMany({
       with: {
         room: { columns: { floorLevel: true, labelLatitude: true, labelLongitude: true } },
-        node: { columns: { latitude: true, longitude: true } },
       },
     }),
   );

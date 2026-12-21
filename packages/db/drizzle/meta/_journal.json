@@ -57,6 +57,13 @@
       "when": 1797658001039,
       "tag": "0007_display_alias_per_room",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797836374531,
+      "tag": "0008_eatery_coordinates",
+      "breakpoints": true
     }
   ]
 }

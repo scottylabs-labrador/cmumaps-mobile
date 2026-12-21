@@ -30,8 +30,6 @@ export interface EateryDetails {
   buildingCode: string | null;
   floorLevel: string | null;
   roomName: string | null;
-  /** The outside Node target. Null for an Eatery shown at a Room. */
-  nodeId: string | null;
   labelPosition: GeoCoordinate;
   /** Opening intervals as Unix milliseconds. */
   hours: { start: number; end: number }[];

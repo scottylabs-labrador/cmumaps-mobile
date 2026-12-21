@@ -1,5 +1,5 @@
 import { createDb, type Database } from "@cmumaps/db";
-import { building, eatery, floor, node, room } from "@cmumaps/db/schema";
+import { building, eatery, floor, room } from "@cmumaps/db/schema";
 import { and, eq, sql } from "drizzle-orm";
 import { readMigrationFiles } from "drizzle-orm/migrator";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
@@ -143,6 +143,30 @@ test.skipIf(!admin)(
       expect(
         (await legacy.execute(sql`SELECT "hours", "publishedScheduleDates" FROM "Eatery"`)).rows,
       ).toEqual([{ hours: [{ start: 1_000, end: 2_000 }], publishedScheduleDates: [] }]);
+      await legacy.execute(sql`
+        INSERT INTO "Node" ("nodeId", "latitude", "longitude") VALUES ('outside', 40.44, -79.94)
+      `);
+      await legacy.execute(sql`
+        INSERT INTO "Eatery" ("conceptId", "nodeId", "name", "location", "hours", "scrapedAt")
+        VALUES (2, 'outside', 'Truck', 'Plaza', '[]', now())
+      `);
+      await legacy.transaction(async (tx) => {
+        for (const { sql: statements } of migrations.slice(7)) {
+          for (const statement of statements) await tx.execute(sql.raw(statement));
+        }
+      });
+      await legacy.execute(sql`DELETE FROM "Node" WHERE "nodeId" = 'outside'`);
+      expect(
+        (
+          await legacy.execute(sql`
+          SELECT "conceptId", "buildingCode", "roomName", "latitude", "longitude"
+          FROM "Eatery" ORDER BY "conceptId"
+        `)
+        ).rows,
+      ).toEqual([
+        { conceptId: 1, buildingCode: "GQ3", roomName: "3CK01", latitude: null, longitude: null },
+        { conceptId: 2, buildingCode: null, roomName: null, latitude: 40.44, longitude: -79.94 },
+      ]);
     } finally {
       await legacy.$client.end();
       await admin.execute(sql.raw(`DROP DATABASE "${legacyName}" WITH (FORCE)`));
@@ -206,11 +230,12 @@ const at = (buildingCode: string, floorLevel: string, name: string): EateryTarge
 
 const stored = async () =>
   (await db.select().from(eatery).orderBy(eatery.conceptId)).map(
-    ({ conceptId, buildingCode, roomName, nodeId }) => ({
+    ({ conceptId, buildingCode, roomName, latitude, longitude }) => ({
       conceptId,
       buildingCode,
       roomName,
-      nodeId,
+      latitude,
+      longitude,
     }),
   );
 
@@ -235,9 +260,9 @@ describe.skipIf(!admin)("populateEateries", () => {
     });
     expect(result).toMatchObject({ omitted: [], exitCode: 0 });
     expect(await stored()).toEqual([
-      { conceptId: 1, buildingCode: "CUC", roomName: "233", nodeId: null },
-      { conceptId: 2, buildingCode: "TEP", roomName: "2016", nodeId: null },
-      { conceptId: 3, buildingCode: "CUC", roomName: "233", nodeId: null },
+      { conceptId: 1, buildingCode: "CUC", roomName: "233", latitude: null, longitude: null },
+      { conceptId: 2, buildingCode: "TEP", roomName: "2016", latitude: null, longitude: null },
+      { conceptId: 3, buildingCode: "CUC", roomName: "233", latitude: null, longitude: null },
     ]);
     const [row] = await db.select().from(eatery).where(eq(eatery.conceptId, 1));
     expect(row?.hours).toEqual(listing(1).hours);
@@ -275,7 +300,7 @@ describe.skipIf(!admin)("populateEateries", () => {
       "3 (New Place): no map target",
     ]);
     expect(await stored()).toEqual([
-      { conceptId: 1, buildingCode: "CUC", roomName: "233", nodeId: null },
+      { conceptId: 1, buildingCode: "CUC", roomName: "233", latitude: null, longitude: null },
     ]);
   });
 
@@ -284,7 +309,7 @@ describe.skipIf(!admin)("populateEateries", () => {
     const result = await populateEateries(db, { scrape: async () => [listing(2)], targets });
     expect(result.exitCode).toBe(0);
     expect(await stored()).toEqual([
-      { conceptId: 2, buildingCode: "TEP", roomName: "2016", nodeId: null },
+      { conceptId: 2, buildingCode: "TEP", roomName: "2016", latitude: null, longitude: null },
     ]);
 
     // Nothing placeable: the table empties and the run still fails.
@@ -320,7 +345,7 @@ describe.skipIf(!admin)("populateEateries", () => {
       populateEateries(db, { scrape: async () => [listing(1), listing(1)], targets }),
     ).rejects.toThrow("distinct concept IDs");
     expect(await stored()).toEqual([
-      { conceptId: 1, buildingCode: "CUC", roomName: "233", nodeId: null },
+      { conceptId: 1, buildingCode: "CUC", roomName: "233", latitude: null, longitude: null },
     ]);
   });
 
@@ -350,45 +375,28 @@ describe.skipIf(!admin)("populateEateries", () => {
       [6, { outside: { latitude: 40.4427718, longitude: -79.9414776 } }],
     ]);
 
-    test("points at the nearest outside node, ignoring nodes inside buildings", async () => {
-      await db.insert(node).values([
-        { nodeId: "near", latitude: 40.4427646, longitude: -79.9414597 },
-        { nodeId: "far", latitude: 40.443, longitude: -79.941 },
-        // Closest of all, but inside a building.
-        {
-          nodeId: "inside",
-          latitude: 40.4427718,
-          longitude: -79.9414776,
-          buildingCode: "CUC",
-          floorLevel: "2",
-        },
-      ]);
+    test("stores the exact coordinates even with an empty routing graph", async () => {
       const result = await populateEateries(db, {
         scrape: async () => [listing(6)],
         targets: truck,
       });
       expect(result.exitCode).toBe(0);
       expect(await stored()).toEqual([
-        { conceptId: 6, buildingCode: null, roomName: null, nodeId: "near" },
+        {
+          conceptId: 6,
+          buildingCode: null,
+          roomName: null,
+          latitude: 40.4427718,
+          longitude: -79.9414776,
+        },
       ]);
-    });
-
-    test("omits the eatery when no outside node is close enough", async () => {
-      await db.insert(node).values({ nodeId: "far", latitude: 40.45, longitude: -79.9 });
-      const result = await populateEateries(db, {
-        scrape: async () => [listing(6, "Truck")],
-        targets: truck,
-      });
-      expect(result.exitCode).toBe(1);
-      expect(result.omitted).toEqual(["6 (Truck): no outside node within 30 m"]);
-      expect(await stored()).toEqual([]);
     });
   });
 
   describe("integrity", () => {
     test("every eatery needs exactly one existing target", async () => {
       const base = { name: "X", location: "Y", hours: [], scrapedAt: new Date() };
-      await db.insert(node).values({ nodeId: "outside", latitude: 40.44, longitude: -79.94 });
+      const outdoor = { latitude: 40.44, longitude: -79.94 };
       await expect(
         db.insert(eatery).values({ ...base, conceptId: 1, buildingCode: "TEP", roomName: "233" }),
       ).rejects.toThrow();
@@ -399,12 +407,19 @@ describe.skipIf(!admin)("populateEateries", () => {
           conceptId: 3,
           buildingCode: "CUC",
           roomName: "233",
-          nodeId: "outside",
+          ...outdoor,
         }),
       ).rejects.toThrow();
-      for (const target of [{ buildingCode: "CUC" }, { roomName: "233" }]) {
+      for (const target of [
+        { ...outdoor, buildingCode: "CUC" },
+        { ...outdoor, roomName: "233" },
+        { latitude: 40.44 },
+        { longitude: -79.94 },
+        { ...outdoor, latitude: 91 },
+        { ...outdoor, longitude: -181 },
+      ]) {
         await expect(
-          db.insert(eatery).values({ ...base, ...target, conceptId: 4, nodeId: "outside" }),
+          db.insert(eatery).values({ ...base, ...target, conceptId: 4 }),
         ).rejects.toThrow();
       }
     });
@@ -427,7 +442,7 @@ describe.skipIf(!admin)("populateEateries", () => {
       const result = await populateEateries(db, { scrape: async () => [listing(1)], targets });
       expect(result.exitCode).toBe(0);
       expect(await stored()).toEqual([
-        { conceptId: 1, buildingCode: "CUC", roomName: "233", nodeId: null },
+        { conceptId: 1, buildingCode: "CUC", roomName: "233", latitude: null, longitude: null },
       ]);
     });
   });

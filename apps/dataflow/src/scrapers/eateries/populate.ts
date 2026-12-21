@@ -176,16 +176,30 @@ export async function runEateryJob(
   return exitCode;
 }
 
-if (import.meta.main) {
+async function main(): Promise<number> {
   const { db } = await import("@cmumaps/db/client");
   try {
     const dryRun = process.argv.includes("--dry-run");
     const config = readRefreshConfig(process.argv.includes("--require-refresh"));
-    process.exitCode = await runEateryJob(() => populateEateries(db, { dryRun }), {
+    return await runEateryJob(() => populateEateries(db, { dryRun }), {
       dryRun,
       refresh: config && (() => requestCacheRebuild(config, undefined, undefined, "eateries")),
     });
   } finally {
     await db.$client.end();
+  }
+}
+
+if (import.meta.main) {
+  const { postSlackFailure } = await import("../../utils/slack.ts");
+  try {
+    const status = await main();
+    process.exitCode = status;
+    if (status !== 0) {
+      await postSlackFailure("eateries", status, "Some eateries were omitted. See the job logs.");
+    }
+  } catch (error) {
+    await postSlackFailure("eateries", 1, error);
+    throw error;
   }
 }

@@ -37,4 +37,9 @@ The service requires its own Railway volume at `/profile`; Chromium stores its d
 
 Set `ANDREW_ID`, `ANDREW_PASSWORD`, `S3_BUCKET`, `S3_ENDPOINT`, `S3_ACCESS_KEY`, and `S3_SECRET_KEY` on the scraper service in the separate project. Use the existing private bucket with separate credentials scoped to writing `roomspecs.json` if supported. Confirm crash notifications are enabled for the project. The scraper does not retry failed sign-ins or replace the most recent good snapshot when it cannot obtain a validated inventory.
 
+Set `SLACK_DATAFLOW_WEBHOOK_URL` on that service to a separate incoming webhook for the
+existing anonymous-report Slack channel. The scraper attempts one alert when it fails.
+Railway enforces the `/profile` mount before starting the container, so a missing mount
+does not trigger an in-app Slack alert.
+
 On the first run or after the session expires, watch the deployment logs and approve the Duo push while the job is waiting. If the job already timed out, start a new deployment. The job confirms authentication with the 25Live sign-in status endpoint because the inventory endpoint can return a small anonymous result with HTTP 200.

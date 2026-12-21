@@ -69,6 +69,7 @@ export default defineRailway(() => {
       S3_BUCKET: "${{shared.S3_BUCKET}}",
       S3_ENDPOINT: "${{shared.S3_ENDPOINT}}",
       S3_SECRET_KEY: "${{shared.S3_SECRET_KEY}}",
+      SLACK_DATAFLOW_WEBHOOK_URL: "${{shared.SLACK_DATAFLOW_WEBHOOK_URL}}",
     },
   });
 
@@ -81,7 +82,9 @@ export default defineRailway(() => {
       builder: "DOCKERFILE",
       dockerfilePath: "/apps/dataflow/Dockerfile",
       watchPatterns: [
-        "/apps/dataflow/src/s3/client.ts",
+        "/apps/dataflow/Dockerfile",
+        "/apps/dataflow/src/utils/slack.ts",
+        "/apps/dataflow/src/utils/s3.ts",
         "/apps/dataflow/src/snapshot/**",
         "/apps/dataflow/src/schemas/**",
         "/packages/common/src/utils/floorCodeUtils.ts",
@@ -98,6 +101,7 @@ export default defineRailway(() => {
       S3_BUCKET: "${{shared.S3_BUCKET}}",
       S3_ENDPOINT: "${{shared.S3_ENDPOINT}}",
       S3_SECRET_KEY: "${{shared.S3_SECRET_KEY}}",
+      SLACK_DATAFLOW_WEBHOOK_URL: "${{shared.SLACK_DATAFLOW_WEBHOOK_URL}}",
     },
   });
 
@@ -107,7 +111,9 @@ export default defineRailway(() => {
       builder: "DOCKERFILE",
       dockerfilePath: "/apps/dataflow/Dockerfile",
       watchPatterns: [
-        "/apps/dataflow/src/s3/client.ts",
+        "/apps/dataflow/Dockerfile",
+        "/apps/dataflow/src/utils/slack.ts",
+        "/apps/dataflow/src/utils/s3.ts",
         "/apps/dataflow/src/scrapers/printers/printer.ts",
       ],
     },
@@ -120,6 +126,7 @@ export default defineRailway(() => {
       S3_BUCKET: "${{shared.S3_BUCKET}}",
       S3_ENDPOINT: "${{shared.S3_ENDPOINT}}",
       S3_SECRET_KEY: "${{shared.S3_SECRET_KEY}}",
+      SLACK_DATAFLOW_WEBHOOK_URL: "${{shared.SLACK_DATAFLOW_WEBHOOK_URL}}",
     },
   });
 

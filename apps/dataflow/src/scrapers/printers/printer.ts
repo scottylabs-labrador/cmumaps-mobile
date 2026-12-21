@@ -259,7 +259,7 @@ export async function publishPrinters(
 }
 
 async function run() {
-  const { createS3Client, readS3Env } = await import("../../s3/client.ts");
+  const { createS3Client, readS3Env } = await import("../../utils/s3.ts");
   const { readJson, writeJson } = createS3Client(readS3Env());
   const [rawBuildings, rawPlacements, floorplans] = await Promise.all([
     readJson("buildings.json"),
@@ -294,4 +294,12 @@ async function run() {
   console.log(`Published ${count} printer destinations to ${PRINTERS_KEY}`);
 }
 
-if (import.meta.main) await run();
+if (import.meta.main) {
+  try {
+    await run();
+  } catch (error) {
+    const { postSlackFailure } = await import("../../utils/slack.ts");
+    await postSlackFailure("printers", 1, error);
+    throw error;
+  }
+}

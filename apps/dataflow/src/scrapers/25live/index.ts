@@ -1,5 +1,6 @@
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { postSlackFailure } from "../../utils/slack.ts";
 import { runBrowser } from "./browser.ts";
 import { filename, writeLocal } from "./output.ts";
 import { publishS3 } from "./s3.ts";
@@ -44,5 +45,6 @@ try {
   await main();
 } catch (error) {
   console.error(error instanceof Error ? error.message : "25Live scraper failed.");
+  await postSlackFailure("25live", 1, error);
   process.exitCode = 1;
 }

@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from "vite-plus/test";
-import { createS3Client, readS3Env } from "./client.ts";
+import { createS3Client, readS3Env } from "./s3.ts";
 import { publishS3 } from "../scrapers/25live/s3.ts";
 
 const { mockClient, file, write } = vi.hoisted(() => ({

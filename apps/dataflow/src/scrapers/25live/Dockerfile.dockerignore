@@ -7,9 +7,10 @@
 !apps/*/
 !apps/*/package.json
 !apps/dataflow/src/
-!apps/dataflow/src/s3/
-apps/dataflow/src/s3/**
-!apps/dataflow/src/s3/client.ts
+!apps/dataflow/src/utils/
+apps/dataflow/src/utils/**
+!apps/dataflow/src/utils/slack.ts
+!apps/dataflow/src/utils/s3.ts
 !apps/dataflow/src/schemas/
 !apps/dataflow/src/schemas/roomspecs.ts
 !apps/dataflow/src/scrapers/

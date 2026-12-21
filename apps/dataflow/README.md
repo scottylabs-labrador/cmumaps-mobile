@@ -49,7 +49,7 @@ Printers may not share a map target. `roomName: null` represents a Floor target.
 It requires read access to the map exports and write access to the snapshot, and does not
 connect to Postgres. The separate
 `@cmumaps/printers` Railway service runs once per deployment. Changes to
-`src/scrapers/printers/printer.ts` or the shared `src/s3/client.ts` trigger automatic GitHub deploys.
+`src/scrapers/printers/printer.ts`, `src/utils/s3.ts`, or `src/utils/slack.ts` trigger automatic GitHub deploys.
 
 `support` is an array of `{ type: "text", value }` and `{ type: "link", label, href }` parts
 produced at scrape time. Link protocols are limited to `https:`, `http:`, `mailto:`, and
@@ -160,3 +160,19 @@ already in Postgres. After restoring connectivity or fixing authentication, retr
 account token. A `204` confirms both caches were replaced. No database refill is needed. If the
 log names the Eatery cache, call `POST /admin/caches/eateries/rebuild` instead, which replaces
 only the Eatery cache.
+
+## Railway failure alerts
+
+Set the shared Railway variable `SLACK_DATAFLOW_WEBHOOK_URL` in the main CMU Maps
+environment to an incoming webhook for the existing anonymous-report Slack channel.
+The population pre-deploy and cron runs, snapshot cron run, and printer deployment
+each attempt one Slack alert when a job reports a failure. The separate
+[25Live project](src/scrapers/25live/README.md#railway) needs its own webhook for that
+channel. The alert includes the job, exit status, Railway deployment ID when available,
+and a shortened error message with URLs and known credentials redacted. It does not
+include the stack trace or full job logs.
+
+Slack delivery is best effort and does not change the job's exit status. Local commands
+do not send alerts. Build failures, forced termination, and errors that cannot reach
+the job's failure handler are not covered. An Eatery job can exit nonzero after committing valid rows, so check the
+Railway logs before deciding how to recover.

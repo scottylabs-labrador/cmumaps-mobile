@@ -22,6 +22,7 @@ export default defineRailway(() => {
       S3_BUCKET: preserve(),
       S3_ENDPOINT: preserve(),
       S3_SECRET_KEY: preserve(),
+      SLACK_DATAFLOW_WEBHOOK_URL: preserve(),
     },
   });
   return project("CMU Maps 25Live", { resources: [scraper, profile] });

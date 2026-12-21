@@ -1,12 +1,12 @@
-import { db } from "@cmumaps/db/client";
 import { alias, building, edge, floor, node, printer, room } from "@cmumaps/db/schema";
 import { sql } from "drizzle-orm";
-import { readS3Env } from "../s3/client.ts";
+import { readS3Env } from "../utils/s3.ts";
 import { buildPrinterRows } from "./printers.ts";
 import { readRefreshConfig, refillThenRefresh, requestCacheRebuild } from "./refresh.ts";
 import type { FloorplanFiles } from "./s3.ts";
 import { loadFloorplans, loadFloorplansFromDir } from "./s3.ts";
 import type { RoomFile } from "../schemas/map.ts";
+import { postSlackFailure } from "../utils/slack.ts";
 
 const CHUNK_SIZE = 5000;
 const OUTSIDE = "outside";
@@ -152,7 +152,7 @@ async function insertChunks<T>(rows: T[], insert: (chunk: T[]) => Promise<unknow
   }
 }
 
-async function refill(rows: Rows): Promise<void> {
+async function refill(db: typeof import("@cmumaps/db/client").db, rows: Rows): Promise<void> {
   await db.transaction(async (tx) => {
     await tx.execute(sql.raw(TRUNCATE));
     await insertChunks(rows.buildings, (chunk) => tx.insert(building).values(chunk));
@@ -165,25 +165,31 @@ async function refill(rows: Rows): Promise<void> {
   });
 }
 
-const useLocal = process.argv.includes("--local");
-const refresh = readRefreshConfig(process.argv.includes("--require-refresh"));
-const files = useLocal ? await loadFloorplansFromDir() : await loadFloorplans(readS3Env());
-if (useLocal) {
-  console.log("Loading floorplans from local data/");
-}
-const rows = buildRows(files);
 try {
-  await refillThenRefresh(
-    async () => {
-      await refill(rows);
-      console.log(
-        `Populated ${rows.buildings.length} buildings, ${rows.floors.length} floors, ${rows.rooms.length} rooms, ${rows.aliases.length} aliases, ${rows.nodes.length} nodes, ${rows.edges.length} edges, ${rows.printers.length} printers`,
-      );
-    },
-    refresh && (() => requestCacheRebuild(refresh)),
-  );
-  if (refresh) console.log("Server search and routing caches rebuilt");
-} finally {
-  // A cron run has to exit. The Postgres pool would otherwise keep the process open.
-  await db.$client.end();
+  const { db } = await import("@cmumaps/db/client");
+  try {
+    const useLocal = process.argv.includes("--local");
+    const refresh = readRefreshConfig(process.argv.includes("--require-refresh"));
+    const files = useLocal ? await loadFloorplansFromDir() : await loadFloorplans(readS3Env());
+    if (useLocal) {
+      console.log("Loading floorplans from local data/");
+    }
+    const rows = buildRows(files);
+    await refillThenRefresh(
+      async () => {
+        await refill(db, rows);
+        console.log(
+          `Populated ${rows.buildings.length} buildings, ${rows.floors.length} floors, ${rows.rooms.length} rooms, ${rows.aliases.length} aliases, ${rows.nodes.length} nodes, ${rows.edges.length} edges, ${rows.printers.length} printers`,
+        );
+      },
+      refresh && (() => requestCacheRebuild(refresh)),
+    );
+    if (refresh) console.log("Server search and routing caches rebuilt");
+  } finally {
+    // A cron run has to exit. The Postgres pool would otherwise keep the process open.
+    await db.$client.end();
+  }
+} catch (error) {
+  await postSlackFailure("map refill", 1, error);
+  throw error;
 }

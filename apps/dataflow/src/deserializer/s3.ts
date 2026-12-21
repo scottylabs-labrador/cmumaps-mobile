@@ -1,6 +1,6 @@
 import { access, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { createS3Client, isMissingS3Object, type S3Env } from "../s3/client.ts";
+import { createS3Client, isMissingS3Object, type S3Env } from "../utils/s3.ts";
 import { readFloorplans } from "../schemas/floorplans.ts";
 import { PRINTERS_KEY, type PrinterSnapshot, printersSchema } from "../schemas/printers.ts";
 import {

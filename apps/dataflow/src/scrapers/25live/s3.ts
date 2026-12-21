@@ -1,4 +1,4 @@
-import { createS3Client, readS3Env } from "../../s3/client.ts";
+import { createS3Client, readS3Env } from "../../utils/s3.ts";
 import type { Inventory } from "../../schemas/roomspecs.ts";
 import { snapshotObject } from "./output.ts";
 

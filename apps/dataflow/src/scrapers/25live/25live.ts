@@ -35,11 +35,27 @@ const spacesResponse = z.object({
   }),
 });
 
+// Paths and messages only: values can include private 25Live data.
+function describeIssues(error: z.ZodError) {
+  const shown = error.issues
+    .slice(0, 5)
+    .map(({ path, message }) => `${path.join(".") || "(root)"}: ${message}`);
+  const more =
+    error.issues.length > shown.length ? ` (+${error.issues.length - shown.length} more)` : "";
+  return `${shown.join("; ")}${more}`;
+}
+
 export function refreshRooms(previous: unknown, response: unknown) {
   const existing = twentyFiveLiveRoomsSchema.safeParse(previous);
-  if (!existing.success) throw new Error("The existing S3 25Live room mappings are invalid.");
+  if (!existing.success) {
+    throw new Error(
+      `The existing S3 25Live room mappings are invalid: ${describeIssues(existing.error)}`,
+    );
+  }
   const result = spacesResponse.safeParse(response);
-  if (!result.success) throw new Error("25Live returned invalid or empty space data.");
+  if (!result.success) {
+    throw new Error(`25Live returned invalid or empty space data: ${describeIssues(result.error)}`);
+  }
   const { space: entries, count } = result.data.spaces;
   if (
     (count !== undefined && count !== entries.length) ||

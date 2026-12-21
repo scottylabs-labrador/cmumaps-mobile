@@ -1,4 +1,5 @@
 import { expect, test, vi } from "vite-plus/test";
+import { SPACES_PATH } from "./browser.ts";
 import { calendarPath, groupReservations, refresh25Live, refreshRooms } from "./refresh.ts";
 
 const mapTarget = { buildingCode: "BH", floorLevel: "A", roomId: "A53" };
@@ -10,6 +11,9 @@ const fields = {
   partition_name: "Baker Hall",
   waitlist: "request",
   always_shared: "F",
+  category: [],
+  feature: [],
+  layout: [],
 };
 const previous = {
   "44": { ...fields, mapTarget, building_name: "Old" },
@@ -77,7 +81,7 @@ test("drops space_favorite and preserves other fields, shared IDs, and unmapped 
 });
 
 function dependencies(response: unknown) {
-  const read = vi.fn(async (path: string) => (path === "spaces.json" ? source : response));
+  const read = vi.fn(async (path: string) => (path === SPACES_PATH ? source : response));
   return {
     read,
     withSession: <T>(callback: (endpoint: typeof read) => Promise<T>) => callback(read),
@@ -96,7 +100,7 @@ test("publishes both minified objects even when notifying Slack fails", async ()
   });
   expect(deps.warnUnmapped).toHaveBeenCalledExactlyOnceWith([46]);
   expect(deps.read.mock.calls.map(([path]) => path)).toEqual([
-    "spaces.json",
+    SPACES_PATH,
     calendarPath(new Date(pubdate)),
   ]);
   expect(deps.writeJson.mock.calls).toEqual([

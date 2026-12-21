@@ -4,6 +4,7 @@ import {
   twentyFiveLiveSpaceSourceSchema,
   TWENTY_FIVE_LIVE_ROOMS_KEY,
 } from "../../schemas/25live-rooms.ts";
+import { SPACES_PATH } from "./browser.ts";
 
 export const RESERVATIONS_KEY = "reservations.json";
 
@@ -100,7 +101,7 @@ export async function refresh25Live(
 ) {
   const { withSession, readJson, writeJson, warnUnmapped } = dependencies;
   const { rooms, unmapped, reservations, count } = await withSession(async (read) => {
-    const source = await read("spaces.json", "spaces");
+    const source = await read(SPACES_PATH, "spaces");
     const previous = await readJson(TWENTY_FIVE_LIVE_ROOMS_KEY);
     const refreshed = refreshRooms(previous, source);
     const calendar = groupReservations(await read(calendarPath(now), "reservation calendar"));

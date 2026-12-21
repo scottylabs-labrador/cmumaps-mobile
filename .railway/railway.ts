@@ -6,8 +6,8 @@ export default defineRailway(() => {
     checkSuites: false,
   });
 
-  const Postgres = postgres("Postgres");
-  Postgres.networking = { privateNetworkEndpoint: "postgres" };
+  const db = postgres("@cmumaps/db");
+  db.networking = { privateNetworkEndpoint: "postgres" };
   const postgresVolume = volume("volume", { region: "us-east4-eqdc4a", sizeMB: 50000 });
 
   const server = service("@cmumaps/server", {
@@ -28,7 +28,7 @@ export default defineRailway(() => {
       AUTH_ISSUER: "${{shared.AUTH_ISSUER}}",
       AUTH_JWKS_URI: preserve(),
       BETTER_AUTH_SECRET: preserve(),
-      DATABASE_URL: "${{Postgres.DATABASE_URL}}",
+      DATABASE_URL: "${{@cmumaps/db.DATABASE_URL}}",
       NODE_ENV: "production",
       PASSWORD_SIGN_IN: preserve(),
       SERVER_PORT: "80",
@@ -45,7 +45,7 @@ export default defineRailway(() => {
   // Rooms it points at.
   const populate = "bun run --cwd apps/dataflow populate:daily";
   // Pre-deploy runs on watched pushes. Cron runs the start command at the daily schedule.
-  const dataflow = service("@cmumaps/dataflow", {
+  const deserializer = service("@cmumaps/deserializer", {
     source: repo,
     build: {
       builder: "DOCKERFILE",
@@ -64,7 +64,7 @@ export default defineRailway(() => {
       AUTH_ISSUER: "${{shared.AUTH_ISSUER}}",
       SERVER_URL:
         "http://${{@cmumaps/server.RAILWAY_PRIVATE_DOMAIN}}:${{@cmumaps/server.SERVER_PORT}}",
-      DATABASE_URL: "${{Postgres.DATABASE_URL}}",
+      DATABASE_URL: "${{@cmumaps/db.DATABASE_URL}}",
       S3_ACCESS_KEY: "${{shared.S3_ACCESS_KEY}}",
       S3_BUCKET: "${{shared.S3_BUCKET}}",
       S3_ENDPOINT: "${{shared.S3_ENDPOINT}}",
@@ -131,6 +131,6 @@ export default defineRailway(() => {
   });
 
   return project("CMU Maps", {
-    resources: [Postgres, server, dataflow, snapshot, printer, postgresVolume],
+    resources: [db, server, deserializer, snapshot, printer, postgresVolume],
   });
 });

@@ -47,7 +47,6 @@ export default defineRailway(() => {
       dockerfilePath: "/apps/dataflow/Dockerfile",
       watchPatterns: [
         "/.dockerignore",
-        "/bun.lock",
         "/package.json",
         "/patches/**",
         "/apps/dataflow/Dockerfile",
@@ -94,7 +93,6 @@ export default defineRailway(() => {
       dockerfilePath: "/apps/dataflow/Dockerfile",
       watchPatterns: [
         "/.dockerignore",
-        "/bun.lock",
         "/package.json",
         "/patches/**",
         "/apps/dataflow/Dockerfile",
@@ -127,24 +125,30 @@ export default defineRailway(() => {
   });
 
   // Mirrors the bucket's data files into the cmumaps-data repository at the same time
-  // as the populate job. It is separate so neither job can block the other, and it has no
-  // pre-deploy command because a deploy should not push a commit.
+  // as the populate job. It is separate so neither job can block the other.
   const snapshot = service("@cmumaps/snapshot", {
     source: repo,
     build: {
       builder: "DOCKERFILE",
       dockerfilePath: "/apps/dataflow/Dockerfile",
       watchPatterns: [
+        "/.dockerignore",
+        "/package.json",
+        "/patches/**",
         "/apps/dataflow/Dockerfile",
+        "/apps/dataflow/package.json",
         "/apps/dataflow/src/utils/slack.ts",
         "/apps/dataflow/src/utils/s3.ts",
         "/apps/dataflow/src/snapshot/**",
         "/apps/dataflow/src/schemas/**",
+        "/packages/common/package.json",
         "/packages/common/src/utils/floorCodeUtils.ts",
+        "/packages/db/package.json",
       ],
     },
     deploy: {
       cronSchedule: dailyCron,
+      preDeployCommand: ["bun apps/dataflow/src/snapshot/snapshot.ts"],
       restartPolicyType: "NEVER",
       startCommand: "bun apps/dataflow/src/snapshot/snapshot.ts",
     },
@@ -164,10 +168,16 @@ export default defineRailway(() => {
       builder: "DOCKERFILE",
       dockerfilePath: "/apps/dataflow/Dockerfile",
       watchPatterns: [
+        "/.dockerignore",
+        "/package.json",
+        "/patches/**",
         "/apps/dataflow/Dockerfile",
+        "/apps/dataflow/package.json",
         "/apps/dataflow/src/utils/slack.ts",
         "/apps/dataflow/src/utils/s3.ts",
         "/apps/dataflow/src/scrapers/printers/printer.ts",
+        "/packages/common/package.json",
+        "/packages/db/package.json",
       ],
     },
     deploy: {

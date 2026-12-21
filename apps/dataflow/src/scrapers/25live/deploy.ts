@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -70,6 +70,16 @@ async function main(): Promise<void> {
 
   try {
     runInherited(["git", "worktree", "add", "--detach", worktreeDir, sha], repoRoot);
+
+    const dockerignore = await readFile(
+      join(worktreeDir, "apps/dataflow/src/scrapers/25live/Dockerfile.dockerignore"),
+      "utf8",
+    );
+    await writeFile(
+      join(worktreeDir, ".railwayignore"),
+      `${dockerignore.trimEnd()}\n!apps/dataflow/src/scrapers/25live/Dockerfile\n!apps/dataflow/src/scrapers/25live/Dockerfile.dockerignore\n`,
+    );
+
     runInherited(["railway", "up", ...railwayFlags], worktreeDir);
     runInherited(["railway", "cron", "run", ...railwayFlags], worktreeDir);
   } finally {

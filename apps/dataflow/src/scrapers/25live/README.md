@@ -42,4 +42,6 @@ existing anonymous-report Slack channel. The scraper attempts one alert when it 
 Railway enforces the `/profile` mount before starting the container, so a missing mount
 does not trigger an in-app Slack alert.
 
-On the first run or after the session expires, watch the deployment logs and approve the Duo push while the job is waiting. If the job already timed out, start a new deployment. The job confirms authentication with the 25Live sign-in status endpoint because the inventory endpoint can return a small anonymous result with HTTP 200.
+Watch the deployment logs for `Detected Duo` and approve the push while the job is waiting. A new deployment can require approval even if the previous run just signed in: the Railway volume preserves the Chromium profile, but Chromium drops session-only sign-in cookies when it closes. If the job already timed out, start a new deployment. The job confirms authentication with the 25Live sign-in status endpoint because the inventory endpoint can return a small anonymous result with HTTP 200.
+
+For unattended runs, ask the CMU 25Live administrator whether an approved API or scheduled export can provide the same room inventory. The browser scraper uses the interactive CMU sign-in flow and cannot guarantee that a deployment will run without Duo approval.

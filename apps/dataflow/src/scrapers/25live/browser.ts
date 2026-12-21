@@ -1,4 +1,5 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, stat } from "node:fs/promises";
+import { join } from "node:path";
 import { chromium, type BrowserContext, type Locator, type Page } from "playwright";
 import { z } from "zod";
 import { parseInventory } from "./inventory.ts";
@@ -116,6 +117,7 @@ async function submitCredentials(page: Page, credentials: Credentials | undefine
 export async function waitForSignIn(page: SignInPage, checkSession: () => Promise<boolean>) {
   let deadline = Date.now() + signInTimeout;
   let waitingForDuo = false;
+  let checkedTrustBrowser = false;
   let clickedTrustBrowser = false;
   while (!page.isClosed() && Date.now() < deadline) {
     const url = page.url();
@@ -124,7 +126,7 @@ export async function waitForSignIn(page: SignInPage, checkSession: () => Promis
         console.log(
           clickedTrustBrowser
             ? "25Live session confirmed after Duo device confirmation."
-            : "25Live session confirmed after Duo without a device confirmation prompt.",
+            : "25Live session confirmed after Duo. No device confirmation button was observed.",
         );
       }
       return;
@@ -138,11 +140,16 @@ export async function waitForSignIn(page: SignInPage, checkSession: () => Promis
       for (const frame of page.frames()) {
         const frameUrl = frame.url();
         if (!isDuoUrl(frameUrl) && new URL(frameUrl).origin !== cmuOrigin) continue;
+        if (!checkedTrustBrowser) {
+          console.log("Checking for Duo's device confirmation button.");
+          checkedTrustBrowser = true;
+        }
         const legacyPrompt = frame.locator("#trust-browser-button");
         const trustBrowser = (await legacyPrompt.isVisible())
           ? legacyPrompt
           : frame.getByRole("button", { name: "Yes, this is my device", exact: true });
         if (!(await trustBrowser.isVisible())) continue;
+        console.log("Found Duo's device confirmation button.");
         try {
           await trustBrowser.click({ timeout: 5_000, noWaitAfter: true });
         } catch {
@@ -185,8 +192,25 @@ async function authenticate(context: BrowserContext, requestPage: Page, credenti
   await waitForSignIn(page, () => signedIn(requestPage));
 }
 
+async function logSessionMetadata(context: BrowserContext, stage: "before" | "after") {
+  try {
+    const cookies = await context.cookies([loginStatus, cmuOrigin]);
+    const sessionOnly = cookies.filter(({ expires }) => expires === -1).length;
+    console.log(
+      `25Live profile ${stage} authentication: ${sessionOnly} session-only, ${cookies.length - sessionOnly} persistent 25Live/CMU cookies.`,
+    );
+  } catch {
+    console.log(`25Live profile cookie counts unavailable ${stage} authentication.`);
+  }
+}
+
 export async function runBrowser(options: { profile: string; credentials?: Credentials }) {
   await mkdir(options.profile, { recursive: true, mode: 0o700 });
+  const profileExists = await stat(join(options.profile, "Default")).then(
+    (entry) => entry.isDirectory(),
+    () => false,
+  );
+  console.log(`25Live Chromium profile on disk: ${profileExists ? "existing" : "new"}.`);
   let context: BrowserContext;
   try {
     context = await chromium.launchPersistentContext(options.profile, {
@@ -201,7 +225,9 @@ export async function runBrowser(options: { profile: string; credentials?: Crede
   }
   try {
     const requestPage = await openRequestPage(context);
+    await logSessionMetadata(context, "before");
     await authenticate(context, requestPage, options.credentials);
+    await logSessionMetadata(context, "after");
     const inventory = await readJson(requestPage, spacesUrl, "inventory");
     if (!(await signedIn(requestPage)))
       throw new Error("25Live session expired during extraction.");

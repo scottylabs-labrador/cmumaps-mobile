@@ -51,15 +51,13 @@ export async function postSlackFailure(job: string, status: number, error: unkno
     return;
   }
 
+  // The job name links to the failed deployment. Without project or service IDs, it stays plain text.
   const deploymentUrl = railwayDeploymentUrl();
-  const deploymentId = process.env["RAILWAY_DEPLOYMENT_ID"];
-  const deployment = deploymentUrl
-    ? ` <${escapeSlackMrkdwn(deploymentUrl)}|Railway deployment>`
-    : deploymentId
-      ? ` Railway deployment: ${escapeSlackMrkdwn(deploymentId)}`
-      : "";
+  const jobLabel = deploymentUrl
+    ? `<${escapeSlackMrkdwn(deploymentUrl)}|${escapeSlackMrkdwn(job)}>`
+    : escapeSlackMrkdwn(job);
   const detail = errorMessage(error);
-  const text = `${escapeSlackMrkdwn(job)} exited with status ${status}.${deployment}${
+  const text = `${jobLabel} exited with status ${status}.${
     detail ? `\nError: ${escapeSlackMrkdwn(detail)}` : ""
   }`;
   try {

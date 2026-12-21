@@ -3,7 +3,7 @@ import { postSlackFailure, postSlackWarning } from "../../utils/slack.ts";
 import { with25LiveSession } from "./browser.ts";
 import { refresh25Live } from "./refresh.ts";
 
-const job = "@cmumaps/25live-reservations";
+const job = "@cmumaps/25live";
 
 async function main() {
   const { PROFILE_DIR: profile, ANDREW_ID: username, ANDREW_PASSWORD: password } = Bun.env;

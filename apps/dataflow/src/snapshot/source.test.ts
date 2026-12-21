@@ -14,17 +14,6 @@ const building = {
   hitbox: null,
 };
 
-const roomSpec = {
-  space_id: 42,
-  space_name: "UNMAPPED",
-  formal_name: "",
-  building_name: "",
-  max_capacity: 20,
-  category: [],
-  feature: [],
-  layout: [{ layout_id: 1, layout_name: "Classroom", layout_capacity: 20, default_layout: "T" }],
-};
-
 const mappedRoom = {
   mapTarget: { buildingCode: "WEH", floorLevel: "1", roomId: "100" },
   space_name: "WEH 100",
@@ -34,6 +23,9 @@ const mappedRoom = {
   max_capacity: 20,
   waitlist: "request",
   always_shared: "F",
+  category: [],
+  feature: [],
+  layout: [{ layout_id: 1, layout_name: "Classroom", layout_capacity: 20, default_layout: "T" }],
 };
 
 const objects: Record<string, unknown> = {
@@ -92,7 +84,6 @@ const objects: Record<string, unknown> = {
       roomName: null,
     },
   ],
-  "roomspecs.json": { count: 1, entries: [roomSpec] },
 };
 
 const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
@@ -108,7 +99,7 @@ function reader(overrides: Record<string, Uint8Array | Error> = {}) {
   });
 }
 
-test("lists, reads, and formats all eight required snapshots in alphabetical order", async () => {
+test("lists, reads, and formats all seven required snapshots in alphabetical order", async () => {
   const paths = [
     "25live-rooms.json",
     "buildings.json",
@@ -117,7 +108,6 @@ test("lists, reads, and formats all eight required snapshots in alphabetical ord
     "placements.json",
     "printers.json",
     "rooms.json",
-    "roomspecs.json",
   ];
   expect(SNAPSHOT_SOURCES.map(({ key }) => key)).toEqual(paths);
   const read = reader();
@@ -199,17 +189,6 @@ test.each(Object.keys(objects))("requires %s", async (path) => {
 test("rejects room files with unmatched outlines", async () => {
   await expect(readSnapshotFiles(reader({ "outlines.json": encode({}) }))).rejects.toThrow(
     "Missing floorplan outline: WEH/1/100",
-  );
-});
-
-test.each([
-  { count: 0, entries: [] },
-  { count: 2, entries: [roomSpec] },
-  { count: 2, entries: [roomSpec, roomSpec] },
-  { count: 1, entries: [{ ...roomSpec, layout: roomSpec.layout[0] }] },
-])("rejects invalid stored room specs %#", async (inventory) => {
-  await expect(readSnapshotFiles(reader({ "roomspecs.json": encode(inventory) }))).rejects.toThrow(
-    "Invalid roomspecs.json",
   );
 });
 

@@ -12,4 +12,4 @@ RUN bun install --frozen-lockfile --ignore-scripts --production --filter @cmumap
 CMD set -eu; \
     umask 077; \
     export PROFILE_DIR=/profile/chromium; \
-    exec bun apps/dataflow/src/scrapers/25live/roomspecs.ts --s3
+    exec bun apps/dataflow/src/scrapers/25live/reservations.ts

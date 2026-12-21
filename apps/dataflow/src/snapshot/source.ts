@@ -3,7 +3,6 @@ import { TWENTY_FIVE_LIVE_ROOMS_KEY, twentyFiveLiveRoomsSchema } from "../schema
 import { joinFloorplans, OUTLINES_FILE, ROOMS_FILE } from "../schemas/floorplans.ts";
 import { buildingsSchema, graphSchema, placementsSchema } from "../schemas/map.ts";
 import { PRINTERS_KEY, printersSchema } from "../schemas/printers.ts";
-import { ROOM_SPECS_KEY, roomSpecsSchema } from "../schemas/roomspecs.ts";
 
 interface SnapshotSource {
   /** File name shared by the S3 bucket root and the data repository root. */
@@ -43,10 +42,6 @@ export const SNAPSHOT_SOURCES: readonly SnapshotSource[] = [
     validate: (data) => printersSchema.parse(data),
   },
   { key: ROOMS_FILE, floorOrdered: true },
-  {
-    key: ROOM_SPECS_KEY,
-    validate: (data) => roomSpecsSchema.parse(data),
-  },
 ];
 
 /** Reads one object as raw bytes. */

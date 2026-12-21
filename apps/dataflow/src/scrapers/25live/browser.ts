@@ -2,12 +2,12 @@ import { mkdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium, type BrowserContext, type Locator, type Page } from "playwright";
 import { z } from "zod";
-import { parseInventory } from "./inventory.ts";
 
 const base = "https://25live.collegenet.com/25live/data/cmu/run";
 const loginStatus = `${base}/login.json?caller=AuthDao.getLogin`;
 const signInUrl = `${base}/login.shibboleth`;
-const spacesPath = "spaces.json?scope=extended&include=layouts+features+categories+text+attributes";
+export const SPACES_PATH =
+  "spaces.json?scope=extended&include=layouts+features+categories+text+attributes+hours+contacts+direct_schedule";
 const cmuOrigin = "https://login.cmu.edu";
 const appOrigin = new URL(base).origin;
 const requestPageUrl = `${appOrigin}/cmumaps-25live-request`;
@@ -245,9 +245,4 @@ export async function with25LiveSession<T>(
   } finally {
     await context.close();
   }
-}
-
-export async function runBrowser(options: BrowserOptions) {
-  const inventory = await with25LiveSession(options, (read) => read(spacesPath, "inventory"));
-  return parseInventory(inventory);
 }

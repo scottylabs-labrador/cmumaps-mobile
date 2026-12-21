@@ -1,6 +1,5 @@
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { createS3Client, readS3Env } from "./s3.ts";
-import { publishS3 } from "../scrapers/25live/s3.ts";
 
 const { mockClient, file, write } = vi.hoisted(() => ({
   mockClient: vi.fn(),
@@ -74,30 +73,4 @@ test("reads bytes and JSON without changing the data or swallowing transport err
   await expect(client.readJson("valid.json")).resolves.toEqual({ valid: true });
   await expect(client.readJson("missing.json")).rejects.toBe(failure);
   expect(file.mock.calls).toEqual([["raw.json"], ["valid.json"], ["missing.json"]]);
-});
-
-test("25Live publishes JSON and reports a sanitized write failure", async () => {
-  const inventory = {
-    count: 1,
-    entries: [
-      {
-        space_id: 1,
-        space_name: "TEST",
-        formal_name: "",
-        building_name: "",
-        max_capacity: 0,
-        category: [],
-        feature: [],
-        layout: [],
-      },
-    ],
-  };
-  write.mockResolvedValueOnce(1).mockRejectedValueOnce(new Error("provider error details"));
-  await publishS3(env, inventory);
-  expect(write).toHaveBeenCalledWith("roomspecs.json", JSON.stringify(inventory), {
-    type: "application/json",
-  });
-  await expect(publishS3(env, inventory)).rejects.toThrow(
-    /^Could not publish the 25Live snapshot to S3\.$/,
-  );
 });

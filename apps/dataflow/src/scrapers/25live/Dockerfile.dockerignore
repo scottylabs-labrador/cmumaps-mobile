@@ -16,7 +16,6 @@ apps/dataflow/src/s3/**
 !apps/dataflow/src/scrapers/25live/
 !apps/dataflow/src/scrapers/25live/*.ts
 apps/dataflow/src/scrapers/25live/*.test.ts
-!apps/dataflow/src/scrapers/25live/railway-start.sh
 !packages/
 !packages/*/
 !packages/*/package.json

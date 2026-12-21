@@ -16,7 +16,7 @@ const coordinateTarget = z.strictObject({
 });
 
 const room = z.strictObject({
-  mapTarget: z.union([buildingTarget, coordinateTarget]).nullable(),
+  mapTarget: z.union([buildingTarget, coordinateTarget]),
   space_name: z.string().min(1),
   formal_name: z.string(),
   partition_id: z.union([z.number().int(), z.literal("")]),
@@ -24,6 +24,13 @@ const room = z.strictObject({
   max_capacity: z.number().int().nonnegative(),
   waitlist: z.string(),
   always_shared: z.enum(["T", "F"]),
+  building_id: z.union([z.number().int(), z.literal("")]).optional(),
+  building_name: z.string().optional(),
+  last_mod_dt: z.iso.datetime({ offset: true }).optional(),
+  last_mod_user: z.string().optional(),
+  fill_ratio: z.union([z.number(), z.literal("")]).optional(),
+  crc: z.string().optional(),
+  status: z.string().optional(),
   assign_buffer: z
     .strictObject({
       assign_buffer_perm: z.string(),

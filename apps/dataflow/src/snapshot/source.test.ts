@@ -40,7 +40,16 @@ const objects: Record<string, unknown> = {
   "25live-rooms.json": {
     "42": mappedRoom,
     "43": { ...mappedRoom, mapTarget: geo },
-    "44": { ...mappedRoom, mapTarget: null },
+    "44": {
+      ...mappedRoom,
+      building_id: "",
+      building_name: "",
+      last_mod_dt: "2024-09-05T19:36:48-04:00",
+      last_mod_user: "service25",
+      fill_ratio: 0,
+      crc: "00000062",
+      status: "est",
+    },
     "45": { ...mappedRoom, mapTarget: { buildingCode: "WEH", floorLevel: null, roomId: null } },
   },
   "buildings.json": { WEH: building },
@@ -213,6 +222,7 @@ test("rejects a file that does not match its schema", async () => {
 test.each([
   {},
   { "0": mappedRoom },
+  { "42": { ...mappedRoom, mapTarget: null } },
   { "42": { ...mappedRoom, mapTarget: { ...geo, latitude: 91 } } },
   { "42": { ...mappedRoom, mapTarget: { ...mappedRoom.mapTarget, floorLevel: null } } },
 ])("rejects invalid 25Live room mappings %#", async (rooms) => {

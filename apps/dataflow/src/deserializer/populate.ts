@@ -1,10 +1,13 @@
 import { alias, building, edge, floor, node, printer, room } from "@cmumaps/db/schema";
 import { sql } from "drizzle-orm";
-import { readS3Env } from "../utils/s3.ts";
 import { buildPrinterRows } from "./printers.ts";
-import { readRefreshConfig, refillThenRefresh, requestCacheRebuild } from "./refresh.ts";
+import {
+  readRefreshConfig,
+  refillThenRefresh,
+  requestMapAndEateryCacheRebuild,
+} from "../utils/refresh.ts";
 import type { FloorplanFiles } from "./s3.ts";
-import { loadFloorplans, loadFloorplansFromDir } from "./s3.ts";
+import { lockMapImport, syncMap } from "./sync.ts";
 import type { RoomFile } from "../schemas/map.ts";
 import { postSlackFailure } from "../utils/slack.ts";
 
@@ -12,7 +15,7 @@ const CHUNK_SIZE = 5000;
 const OUTSIDE = "outside";
 const TRUNCATE = `TRUNCATE TABLE "Building", "Floor", "Room", "Alias", "Node", "Edge", "Poi", "Printer", "Eatery" RESTART IDENTITY`;
 
-interface Rows {
+export interface Rows {
   buildings: (typeof building.$inferInsert)[];
   floors: (typeof floor.$inferInsert)[];
   rooms: (typeof room.$inferInsert)[];
@@ -42,7 +45,7 @@ function aliasesFor(buildingCode: string, roomName: string, roomFile: RoomFile):
     }));
 }
 
-function buildRows(files: FloorplanFiles): Rows {
+export function buildRows(files: FloorplanFiles): Rows {
   const buildings: Rows["buildings"] = [];
   for (const [buildingCode, entry] of Object.entries(files.buildings)) {
     buildings.push({
@@ -81,6 +84,11 @@ function buildRows(files: FloorplanFiles): Rows {
     }
   }
 
+  const floorKeys = new Set(
+    floors.map(({ buildingCode, floorLevel }) => JSON.stringify([buildingCode, floorLevel])),
+  );
+  const hasFloor = (buildingCode: string, floorLevel: string) =>
+    floorKeys.has(JSON.stringify([buildingCode, floorLevel]));
   const rooms: Rows["rooms"] = [];
   const aliases: Rows["aliases"] = [];
   for (const [buildingCode, levels] of Object.entries(files.floorplans)) {
@@ -90,6 +98,9 @@ function buildRows(files: FloorplanFiles): Rows {
     const seen = new Set<string>();
     for (const [floorLevel, level] of Object.entries(levels)) {
       for (const [name, roomFile] of Object.entries(level)) {
+        if (!hasFloor(buildingCode, floorLevel)) {
+          throw new Error(`Room ${buildingCode} / ${name} refers to missing Floor ${floorLevel}`);
+        }
         if (seen.has(name)) throw new Error(`Duplicate Room ${buildingCode} / ${name}`);
         seen.add(name);
         rooms.push({
@@ -112,6 +123,10 @@ function buildRows(files: FloorplanFiles): Rows {
     const { buildingCode, level: floorLevel } = entry.floor;
     const outside = buildingCode === OUTSIDE;
     const roomName = entry.roomName ?? null;
+    if (nodeId !== entry.id) throw new Error(`Node key ${nodeId} does not match id ${entry.id}`);
+    if (!outside && !hasFloor(buildingCode, floorLevel)) {
+      throw new Error(`Node ${nodeId} refers to missing Floor ${buildingCode} ${floorLevel}`);
+    }
     if (
       roomName !== null &&
       (outside || !Object.hasOwn(files.floorplans[buildingCode]?.[floorLevel] ?? {}, roomName))
@@ -130,15 +145,14 @@ function buildRows(files: FloorplanFiles): Rows {
     });
 
     for (const outNodeId of Object.keys(entry.neighbors)) {
-      if (files.graph[outNodeId] === undefined) {
-        continue;
+      if (!Object.hasOwn(files.graph, outNodeId)) {
+        throw new Error(`Edge ${nodeId} -> ${outNodeId} refers to a missing Node`);
       }
       edges.push({ inNodeId: nodeId, outNodeId });
     }
   }
 
-  const printers =
-    files.printers === null ? [] : buildPrinterRows(files.printers, { buildings, floors, rooms });
+  const printers = buildPrinterRows(files.printers, { buildings, floors, rooms });
   return { buildings, floors, rooms, aliases, nodes, edges, printers };
 }
 
@@ -152,8 +166,12 @@ async function insertChunks<T>(rows: T[], insert: (chunk: T[]) => Promise<unknow
   }
 }
 
-async function refill(db: typeof import("@cmumaps/db/client").db, rows: Rows): Promise<void> {
+export async function rebuildMap(
+  db: typeof import("@cmumaps/db/client").db,
+  rows: Rows,
+): Promise<void> {
   await db.transaction(async (tx) => {
+    await lockMapImport(tx);
     await tx.execute(sql.raw(TRUNCATE));
     await insertChunks(rows.buildings, (chunk) => tx.insert(building).values(chunk));
     await insertChunks(rows.floors, (chunk) => tx.insert(floor).values(chunk));
@@ -165,11 +183,14 @@ async function refill(db: typeof import("@cmumaps/db/client").db, rows: Rows): P
   });
 }
 
-try {
+async function main() {
   const { db } = await import("@cmumaps/db/client");
   try {
     const useLocal = process.argv.includes("--local");
+    const fullRebuild = process.argv.includes("--full-rebuild");
     const refresh = readRefreshConfig(process.argv.includes("--require-refresh"));
+    const { readS3Env } = await import("../utils/s3.ts");
+    const { loadFloorplans, loadFloorplansFromDir } = await import("./s3.ts");
     const files = useLocal ? await loadFloorplansFromDir() : await loadFloorplans(readS3Env());
     if (useLocal) {
       console.log("Loading floorplans from local data/");
@@ -177,19 +198,30 @@ try {
     const rows = buildRows(files);
     await refillThenRefresh(
       async () => {
-        await refill(db, rows);
+        if (fullRebuild) await rebuildMap(db, rows);
+        else await syncMap(db, rows);
         console.log(
           `Populated ${rows.buildings.length} buildings, ${rows.floors.length} floors, ${rows.rooms.length} rooms, ${rows.aliases.length} aliases, ${rows.nodes.length} nodes, ${rows.edges.length} edges, ${rows.printers.length} printers`,
         );
       },
-      refresh && (() => requestCacheRebuild(refresh)),
+      refresh && (() => requestMapAndEateryCacheRebuild(refresh)),
     );
-    if (refresh) console.log("Server search and routing caches rebuilt");
+    if (refresh) console.log("Server map and Eatery caches rebuilt");
   } finally {
     // A cron run has to exit. The Postgres pool would otherwise keep the process open.
     await db.$client.end();
   }
-} catch (error) {
-  await postSlackFailure("map refill", 1, error);
-  throw error;
+}
+
+if (import.meta.main) {
+  try {
+    await main();
+  } catch (error) {
+    await postSlackFailure(
+      process.argv.includes("--full-rebuild") ? "full map rebuild" : "map sync",
+      1,
+      error,
+    );
+    throw error;
+  }
 }

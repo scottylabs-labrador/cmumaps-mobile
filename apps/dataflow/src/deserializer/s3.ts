@@ -1,4 +1,4 @@
-import { access, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createS3Client, isMissingS3Object, type S3Env } from "../utils/s3.ts";
 import { readFloorplans } from "../schemas/floorplans.ts";
@@ -15,15 +15,6 @@ import {
 
 /** Repository data submodule, relative to `apps/dataflow/src/deserializer`. */
 export const DEFAULT_LOCAL_FLOORPLANS_DIR = join(import.meta.dirname, "../../../../data");
-
-async function localFileExists(path: string): Promise<boolean> {
-  try {
-    await access(path);
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 async function readLocalJson<T>(
   dir: string,
@@ -51,26 +42,22 @@ export interface FloorplanFiles {
   placements: PlacementsFile;
   floorplans: FloorplansFile;
   graph: GraphFile;
-  printers: PrinterSnapshot | null;
+  printers: PrinterSnapshot;
 }
 
 export async function loadPrinterSnapshot(
   readJson: () => Promise<unknown>,
-): Promise<PrinterSnapshot | null> {
+): Promise<PrinterSnapshot> {
   let data: unknown;
   try {
     data = await readJson();
   } catch (error) {
-    if (isMissingS3Object(error)) return null;
+    if (isMissingS3Object(error)) {
+      throw new Error(`Missing required S3 object: ${PRINTERS_KEY}`, { cause: error });
+    }
     throw error;
   }
   return printersSchema.parse(data);
-}
-
-async function loadLocalPrinterSnapshot(dir: string): Promise<PrinterSnapshot | null> {
-  const path = join(dir, "printers.json");
-  if (!(await localFileExists(path))) return null;
-  return printersSchema.parse(JSON.parse(await readFile(path, "utf8")));
 }
 
 export async function loadFloorplans(env: S3Env): Promise<FloorplanFiles> {
@@ -96,7 +83,7 @@ export async function loadFloorplansFromDir(
   );
   const floorplans = await readFloorplans((file) => readLocalJson(dir, file, (data) => data));
   const graph = await readLocalJson(dir, "graph.json", (data) => graphSchema.parse(data));
-  const printers = await loadLocalPrinterSnapshot(dir);
+  const printers = await readLocalJson(dir, PRINTERS_KEY, (data) => printersSchema.parse(data));
 
   return { buildings, placements, floorplans, graph, printers };
 }

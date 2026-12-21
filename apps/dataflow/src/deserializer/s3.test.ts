@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, vi } from "vite-plus/test";
@@ -53,15 +53,33 @@ const graph = {
   },
 };
 
+const printers = [
+  {
+    sourceBuilding: "Wean Hall",
+    destination: "Room 100",
+    buildingCode: "WEH",
+    floorLevel: "1",
+    roomName: "100 ?",
+    blackAndWhite: true,
+    color: false,
+    letter: true,
+    tabloid: false,
+    duplex: true,
+    copyAndScan: false,
+    support: [],
+  },
+];
+
 async function writeRequired(dir: string) {
   await writeFile(join(dir, "buildings.json"), JSON.stringify(buildings));
   await writeFile(join(dir, "placements.json"), JSON.stringify(placements));
   await writeFile(join(dir, "rooms.json"), JSON.stringify(rooms));
   await writeFile(join(dir, "outlines.json"), JSON.stringify(outlines));
   await writeFile(join(dir, "graph.json"), JSON.stringify(graph));
+  await writeFile(join(dir, "printers.json"), JSON.stringify(printers));
 }
 
-test("loadFloorplansFromDir reads required files and treats printers as optional", async () => {
+test("loadFloorplansFromDir reads required files including printers", async () => {
   const dir = await mkdtemp(join(tmpdir(), "floorplans-"));
   try {
     await writeRequired(dir);
@@ -73,7 +91,30 @@ test("loadFloorplansFromDir reads required files and treats printers as optional
       aliases: ["First alias", "Map label"],
       displayAlias: "Map label",
     });
-    expect(files.printers).toBeNull();
+    expect(files.printers).toEqual(printers);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("requires a valid, nonempty printers.json", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "floorplans-"));
+  try {
+    await writeRequired(dir);
+    const path = join(dir, "printers.json");
+    await rm(path);
+    await expect(loadFloorplansFromDir(dir)).rejects.toThrow(
+      `Missing local floorplan file: ${path}`,
+    );
+    await mkdir(path);
+    await expect(loadFloorplansFromDir(dir)).rejects.toMatchObject({ code: "EISDIR" });
+    await rm(path, { recursive: true });
+    await writeFile(path, "{");
+    await expect(loadFloorplansFromDir(dir)).rejects.toThrow(SyntaxError);
+    await writeFile(path, "[]");
+    await expect(loadFloorplansFromDir(dir)).rejects.toMatchObject({
+      issues: [expect.objectContaining({ code: "too_small", minimum: 1 })],
+    });
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

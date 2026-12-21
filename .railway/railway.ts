@@ -40,23 +40,37 @@ export default defineRailway(() => {
   // 08:00 UTC, which is 03:00 or 04:00 in Pittsburgh. Shared by every daily data job.
   const dailyCron = "0 8 * * *";
 
-  // Refill the map and rebuild its server caches, then scrape the eateries and rebuild their own
-  // cache. The eatery step runs last because the refill truncates the Eatery table along with the
-  // Rooms it points at.
-  const populate = "bun run --cwd apps/dataflow populate:daily";
-  // Pre-deploy runs on watched pushes. Cron runs the start command at the daily schedule.
   const deserializer = service("@cmumaps/deserializer", {
     source: repo,
     build: {
       builder: "DOCKERFILE",
       dockerfilePath: "/apps/dataflow/Dockerfile",
-      watchPatterns: ["/apps/dataflow/**", "/packages/db/**"],
+      watchPatterns: [
+        "/.dockerignore",
+        "/bun.lock",
+        "/package.json",
+        "/patches/**",
+        "/apps/dataflow/Dockerfile",
+        "/apps/dataflow/package.json",
+        "/apps/dataflow/src/utils/refresh.ts",
+        "/apps/dataflow/src/utils/slack.ts",
+        "/packages/common/package.json",
+        "/packages/db/package.json",
+        "/packages/db/src/**",
+        "/packages/db/drizzle/**",
+        "/apps/dataflow/src/deserializer/**",
+        "/apps/dataflow/src/schemas/floorplans.ts",
+        "/apps/dataflow/src/schemas/map.ts",
+        "/apps/dataflow/src/schemas/printers.ts",
+        "/apps/dataflow/src/scrapers/eateries/targets.ts",
+        "/apps/dataflow/src/utils/s3.ts",
+      ],
     },
     deploy: {
       cronSchedule: dailyCron,
-      preDeployCommand: [populate],
+      preDeployCommand: ["bun run --cwd apps/dataflow populate:daily"],
       restartPolicyType: "NEVER",
-      startCommand: populate,
+      startCommand: "bun run --cwd apps/dataflow populate:daily",
     },
     env: {
       AUTH_CLIENT_ID: "${{shared.AUTH_CLIENT_ID}}",
@@ -65,10 +79,49 @@ export default defineRailway(() => {
       SERVER_URL:
         "http://${{@cmumaps/server.RAILWAY_PRIVATE_DOMAIN}}:${{@cmumaps/server.SERVER_PORT}}",
       DATABASE_URL: "${{@cmumaps/db.DATABASE_URL}}",
+      SLACK_DATAFLOW_WEBHOOK_URL: "${{shared.SLACK_DATAFLOW_WEBHOOK_URL}}",
       S3_ACCESS_KEY: "${{shared.S3_ACCESS_KEY}}",
       S3_BUCKET: "${{shared.S3_BUCKET}}",
       S3_ENDPOINT: "${{shared.S3_ENDPOINT}}",
       S3_SECRET_KEY: "${{shared.S3_SECRET_KEY}}",
+    },
+  });
+
+  const eateries = service("@cmumaps/eateries", {
+    source: repo,
+    build: {
+      builder: "DOCKERFILE",
+      dockerfilePath: "/apps/dataflow/Dockerfile",
+      watchPatterns: [
+        "/.dockerignore",
+        "/bun.lock",
+        "/package.json",
+        "/patches/**",
+        "/apps/dataflow/Dockerfile",
+        "/apps/dataflow/package.json",
+        "/apps/dataflow/src/deserializer/outsideNode.ts",
+        "/apps/dataflow/src/utils/refresh.ts",
+        "/apps/dataflow/src/utils/slack.ts",
+        "/packages/common/package.json",
+        "/packages/db/package.json",
+        "/packages/db/src/**",
+        "/packages/db/drizzle/**",
+        "/apps/dataflow/src/scrapers/eateries/**",
+      ],
+    },
+    deploy: {
+      cronSchedule: dailyCron,
+      preDeployCommand: ["bun apps/dataflow/src/scrapers/eateries/populate.ts --require-refresh"],
+      restartPolicyType: "NEVER",
+      startCommand: "bun apps/dataflow/src/scrapers/eateries/populate.ts --require-refresh",
+    },
+    env: {
+      AUTH_CLIENT_ID: "${{shared.AUTH_CLIENT_ID}}",
+      AUTH_CLIENT_SECRET: "${{shared.AUTH_CLIENT_SECRET}}",
+      AUTH_ISSUER: "${{shared.AUTH_ISSUER}}",
+      SERVER_URL:
+        "http://${{@cmumaps/server.RAILWAY_PRIVATE_DOMAIN}}:${{@cmumaps/server.SERVER_PORT}}",
+      DATABASE_URL: "${{@cmumaps/db.DATABASE_URL}}",
       SLACK_DATAFLOW_WEBHOOK_URL: "${{shared.SLACK_DATAFLOW_WEBHOOK_URL}}",
     },
   });
@@ -131,6 +184,6 @@ export default defineRailway(() => {
   });
 
   return project("CMU Maps", {
-    resources: [db, server, deserializer, snapshot, printer, postgresVolume],
+    resources: [db, server, deserializer, eateries, snapshot, printer, postgresVolume],
   });
 });

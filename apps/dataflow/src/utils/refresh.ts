@@ -14,6 +14,8 @@ export function readRefreshConfig(required: boolean) {
 type RefreshConfig = z.infer<typeof refreshConfig>;
 type Fetch = (url: URL, options: RequestInit) => Promise<Response>;
 
+const errorMessage = (error: unknown) => (error instanceof Error ? error.message : "unknown error");
+
 export async function refillThenRefresh(
   refill: () => Promise<void>,
   refresh: (() => Promise<void>) | undefined,
@@ -23,9 +25,9 @@ export async function refillThenRefresh(
   try {
     await refresh();
   } catch (error) {
-    throw new Error(
-      `Postgres committed, but server cache refresh failed: ${error instanceof Error ? error.message : "unknown error"}`,
-    );
+    throw new Error(`Postgres committed, but server cache refresh failed: ${errorMessage(error)}`, {
+      cause: error,
+    });
   }
 }
 
@@ -38,7 +40,6 @@ class HttpFailure extends Error {
   }
 }
 
-// The map refill and the Eatery scrape each rebuild only the server cache they changed.
 const rebuildTargets = {
   map: { path: "/admin/caches/rebuild", label: "Map cache rebuild" },
   eateries: { path: "/admin/caches/eateries/rebuild", label: "Eatery cache rebuild" },
@@ -87,5 +88,27 @@ export async function requestCacheRebuild(
       if (!transient || attempt === 2) throw error;
       await delay(500 * 2 ** attempt);
     }
+  }
+}
+
+export async function requestMapAndEateryCacheRebuild(
+  config: RefreshConfig,
+  fetchRequest?: Fetch,
+  delay?: (ms: number) => Promise<void>,
+): Promise<void> {
+  const [map, eateries] = await Promise.allSettled([
+    requestCacheRebuild(config, fetchRequest, delay, "map"),
+    requestCacheRebuild(config, fetchRequest, delay, "eateries"),
+  ]);
+  const results = [
+    [rebuildTargets.map, map],
+    [rebuildTargets.eateries, eateries],
+  ] as const;
+  const failures = results.flatMap(([{ path }, result]) => {
+    if (result.status === "fulfilled") return [];
+    return [new Error(`POST ${path}: ${errorMessage(result.reason)}`, { cause: result.reason })];
+  });
+  if (failures.length) {
+    throw new AggregateError(failures, failures.map((failure) => failure.message).join("; "));
   }
 }

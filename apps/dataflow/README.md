@@ -1,9 +1,12 @@
 # CMU Maps dataflow
 
-Loads campus floorplan JSON from a configured S3 bucket and refills the database.
+Synchronizes the campus map from a configured S3 bucket or from local exports. The default
+import preserves existing Buildings, Floors, Rooms, Points of Interest (`Poi`), and Eatery content.
+
+## Map sync
 
 Local imports do not request a cache refresh and can run without the server. Restart a
-running local server after populating to reload its caches.
+running local server after a successful sync to reload both caches.
 
 ```zsh
 bun run --filter @cmumaps/dataflow populate
@@ -21,20 +24,95 @@ To load from the repo's `data/` submodule instead of S3 (no S3 credentials used)
 bun run --filter @cmumaps/dataflow populate:local
 ```
 
-Required local files: `buildings.json`, `placements.json`, `rooms.json`, `outlines.json`, and `graph.json`.
-`printers.json` is optional (no printers if absent).
+Both sources require `buildings.json`, `placements.json`, `rooms.json`, `outlines.json`,
+`graph.json`, and a valid, nonempty `printers.json`.
 
 Both room files are keyed by building, floor, then room name. `rooms.json` holds `aliases`,
 `displayAlias`, `labelPosition`, and `type`; `outlines.json` holds `coordinates`. A room must appear
 in both. `displayAlias` sets the map label and is also searchable. A room with a nonempty
-`aliases` list must provide `displayAlias`; otherwise population exits with code 1 before
-the database refill.
-Graph nodes use `roomName` with their own building and floor. UUID-based files are rejected
-before the database refill. Apply `0005_room_keys` before the upgraded deserializer and
-repopulate from the matching exports so the database and graph use the same canonical map.
-The database migration backfills existing room targets and preserves map data where possible.
-It merges duplicate rooms, removes unnamed rooms, and leaves their nodes in place without
-a room target until the refill installs the pruned graph.
+`aliases` list must provide `displayAlias`. Graph nodes use `roomName` with their own building and
+floor. UUID-based files are rejected. Apply database migrations before syncing.
+
+After validating the files, the sync checks the proposed changes against the current database in
+one transaction before writing:
+
+- Every existing Building and Floor must appear. Additions and field updates are allowed, and
+  Floor fields not supplied by the export, such as altitude, are preserved.
+- Every existing Room must appear on its current Floor. New Rooms and metadata or geometry
+  updates are allowed. Removing, renaming, or moving a Room requires a manual full rebuild.
+- Aliases, Nodes, Edges, and Printers match the imported snapshot, including intentional
+  removals. An Edge cannot reference a missing Node.
+- `Poi` is untouched. Eatery content and schedules are preserved. If an outdoor Eatery's Node
+  disappears, stops being outside, or moves beyond 30 m from its configured point, the sync
+  must find a replacement outside Node within 30 m in the incoming graph. If none exists, the
+  sync rejects the change.
+
+A rejected import exits `1`, logs the reason, writes nothing, and does not refresh the caches.
+Fix incomplete or invalid exports and rerun the sync. Use the manual rebuild only for a
+reviewed replacement that intentionally drops or changes protected keys.
+
+In Railway, `@cmumaps/deserializer` runs the map-only `populate:daily` script at 08:00 UTC,
+on demand via **Run now**, and in pre-deploy on watched changes. It never fetches CMU Dining.
+After a successful database commit, the job requires a refresh of both server caches.
+
+## Manual full rebuild
+
+The full rebuild is an explicit, destructive replacement of the map in one transaction. It
+also clears `Poi` and `Eatery`; there is no POI import source, and the rebuild does not scrape
+Dining. Save any POI data you need before rebuilding. The scheduled and watched commands do
+not use this mode.
+
+For a local rebuild from S3, use SecretSpec:
+
+```zsh
+bun run --filter @cmumaps/dataflow populate:full
+```
+
+To rebuild from the `data/` submodule without S3 credentials, run the CLI from the repository
+root with the local database profile:
+
+```zsh
+secretspec run -P local -f packages/db/secretspec.toml -- bun apps/dataflow/src/deserializer/populate.ts --full-rebuild --local
+```
+
+### One-time rebuild on Railway
+
+1. Review the commit and the complete S3 snapshot, including Printers. Verify the Railway
+   project and environment, the migrated target database, the S3 bucket, and the private server
+   URL. Confirm the replacement is intended, save any required data, and arrange the run so
+   the regular map and Eatery jobs will not write during the recovery.
+2. Create a temporary service in that environment with no connected GitHub source, cron,
+   pre-deploy command, or public endpoint. Use `/apps/dataflow/Dockerfile`, set the restart
+   policy to **Never**, and set the start command to exactly:
+
+   ```sh
+   bun apps/dataflow/src/deserializer/populate.ts --full-rebuild --require-refresh
+   ```
+
+   Use the same variable references as `@cmumaps/deserializer`: `DATABASE_URL`, `SERVER_URL`
+   (the private server URL), `AUTH_ISSUER`, `AUTH_CLIENT_ID`, `AUTH_CLIENT_SECRET`,
+   `S3_BUCKET`, `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, and
+   `SLACK_DATAFLOW_WEBHOOK_URL`. Do not change the scheduled deserializer's start command.
+
+3. Upload the reviewed commit once from a fresh worktree. Replace the placeholders with the
+   reviewed commit SHA and the verified project, environment, and temporary service IDs:
+
+   ```sh
+   git worktree add --detach ../cmumaps-rebuild-deploy REVIEWED_SHA
+   (
+     cd ../cmumaps-rebuild-deploy &&
+       railway up \
+         --project PROJECT_ID \
+         --environment ENVIRONMENT_ID \
+         --service TEMPORARY_SERVICE_ID
+   )
+   ```
+
+4. Check the deployment logs for a successful database commit and cache refresh. If the commit
+   succeeded but the refresh failed, [retry the cache endpoint](#cache-refresh-rollout-and-recovery)
+   without running the rebuild again. Once the map is ready, use **Run now** on
+   `@cmumaps/eateries` in the same environment. Check its logs for the scrape and Eatery cache
+   refresh, then remove the temporary rebuild service.
 
 ## Printer snapshot
 
@@ -55,14 +133,13 @@ connect to Postgres. The separate
 produced at scrape time. Link protocols are limited to `https:`, `http:`, `mailto:`, and
 `tel:`. Render those parts directly; do not treat them as HTML or Markdown.
 
-The deserializer revalidates the snapshot against the imported map before opening the
-refill transaction. If a Room is no longer mapped, its mapped Floor may be used as long
-as no other Printer targets that Floor. A missing snapshot still allows a map-only refill
-and leaves `Printer` empty. A present but invalid snapshot aborts without replacing data.
+The deserializer revalidates the snapshot against the imported map before writing. If a Room
+is no longer mapped, its mapped Floor may be used as long as no other Printer targets that
+Floor. A missing, empty, or invalid snapshot aborts the map import without writing.
 
 Apply the `Printer` database migration before deploying the deserializer. Republish
 the printer snapshot after this support-parts change (and any older snapshots that still
-contain building-only destinations) before running the stricter refill.
+contain building-only destinations) before running the import.
 The older Intersection Lounge entry is one example. Its replacement targets MMC Floor A,
 the street level shown on the [CMU Housing plan](https://www.cmu.edu/housing/our-communities/residences/floor-plans/margaret-morrison-apartments/mma_101-105_street_level.pdf).
 
@@ -104,9 +181,10 @@ bun run --filter @cmumaps/dataflow snapshot:local
 
 ## Campus eateries
 
-The daily Railway job refills the campus map and rebuilds the server's map caches, then scrapes
-CMU Dining directly into PostgreSQL and rebuilds the server's Eatery cache. Pushes to the watched dataflow and schema files also run this
-sequence. Eatery data is not stored in S3.
+The `@cmumaps/eateries` Railway job scrapes CMU Dining directly into PostgreSQL at 08:00 UTC,
+on demand via **Run now**, and in pre-deploy on watched changes. It uses the private server URL
+and has no S3 variables. It runs independently of the map job, with no dependency on which
+cron runs first. Eatery data is not stored in S3.
 
 To refresh just the eateries against a migrated, populated local database, run:
 
@@ -125,19 +203,14 @@ coordinate (within 30 m, or the eatery is omitted).
 
 A complete scrape replaces the Eatery table in one transaction. If a mapping is missing or its
 Room no longer exists, the job **commits the valid rows**, reports each omitted concept, and
-exits `1`. Fix the mappings and rerun the eatery command. An unreadable source is different:
-the scraper does not start a replacement. The map refill clears eateries along with the other
-map tables, so they are empty after a committed refill until the scraper writes them again. A
-failed standalone fetch leaves the previous rows intact.
+exits `1`. Fix the mappings and rerun the Eatery command. An empty or unreadable scrape exits
+`1`, leaves previous rows intact, and attempts a Slack alert in Railway.
 
-The server keeps Eateries in their own search cache, separate from the map caches, so each job
-rebuilds only the data it changed. The daily job (`populate:daily`) passes `--require-refresh`
-to both steps. The Eatery step rebuilds the Eatery cache (`POST /admin/caches/eateries/rebuild`)
-after the Eatery write commits, including when some concepts were omitted. If the refill commits
-but the scrape cannot read CMU Dining, the job fails and the server keeps serving the previous
-Eateries until you rerun the scrape or restart it. If the Eatery rebuild fails, the rows are
-already committed: retry that endpoint as described below. Local `populate:eateries` runs do not
-rebuild, so restart the local server afterward.
+The Railway Eatery job requires a refresh of only the Eatery search cache
+(`POST /admin/caches/eateries/rebuild`) after its write commits, including when some concepts
+were omitted. Map imports refresh both caches because Eatery search uses Room and Node
+coordinates, which can change without any Eatery row being updated. Local `populate:eateries`
+runs do not refresh the cache, so restart the local server afterward.
 
 Eatery schedules store opening intervals and all Pittsburgh calendar dates published by CMU
 Dining, including dates marked `CLOSED`. An unlisted date is not evidence of closure. Rows
@@ -148,25 +221,33 @@ so deploy the server first.
 
 ## Cache refresh rollout and recovery
 
-Deploy the updated server before enabling the updated Railway dataflow service. An old
-server locks `Printer` first, which can deadlock with the new refill if they overlap. Verify
-its private URL from both the pre-deploy and scheduled environments, including with the
-server asleep. Both Railway commands require a successful refresh. Each endpoint refreshes
-one server process; revisit how refreshes reach every process before adding replicas.
+Deploy the updated server before enabling the Railway writer jobs. An older server that
+locks `Printer` first can deadlock with an overlapping map write. Verify its private URL
+from both the pre-deploy and scheduled environments, including with the server asleep.
+Both jobs require a successful post-commit refresh. Each endpoint refreshes one server
+process; revisit how refreshes reach every process before adding replicas.
 
-If dataflow logs `Postgres committed, but server cache refresh failed`, the new map is
-already in Postgres. After restoring connectivity or fixing authentication, retry
-`POST /admin/caches/rebuild` with a Keycloak admin access token or the existing service
-account token. A `204` confirms both caches were replaced. No database refill is needed. If the
-log names the Eatery cache, call `POST /admin/caches/eateries/rebuild` instead, which replaces
-only the Eatery cache.
+Before relying on the independent Eatery job, verify that `@cmumaps/deserializer` is
+running the map-only command and that no run of the old truncating deployment is still active.
+
+If dataflow logs `Postgres committed, but server cache refresh failed`, the database update
+already committed. After restoring connectivity or fixing authentication, send the appropriate
+`POST` with `Authorization: Bearer <token>` using a Keycloak admin or existing service account
+access token:
+
+- `POST /admin/caches/rebuild` refreshes the map cache.
+- `POST /admin/caches/eateries/rebuild` refreshes the Eatery cache.
+
+For a map sync or full rebuild, retry the endpoints identified in the failure log, or both
+if the log does not identify which failed. For an Eatery scrape, retry only the Eatery
+endpoint. HTTP `204` confirms each refresh. No database write needs to be repeated.
 
 ## Railway failure alerts
 
 Set the shared Railway variable `SLACK_DATAFLOW_WEBHOOK_URL` in the main CMU Maps
 environment to an incoming webhook for the existing anonymous-report Slack channel.
-The population pre-deploy and cron runs, snapshot cron run, and printer deployment
-each attempt one Slack alert when a job reports a failure. The separate
+The map sync, Eatery job, manual rebuild, snapshot cron, and printer deployment each
+attempt one Slack alert when a Railway run reports a failure. The separate
 [25Live project](src/scrapers/25live/README.md#railway) needs its own webhook for that
 channel. The alert includes the job, exit status, Railway deployment ID when available,
 and a shortened error message with URLs and known credentials redacted. It does not

@@ -1,16 +1,10 @@
 import type { Database } from "@cmumaps/db";
 import { eatery, node, room } from "@cmumaps/db/schema";
 import { and, eq, isNull, or, sql } from "drizzle-orm";
-import {
-  readRefreshConfig,
-  refillThenRefresh,
-  requestCacheRebuild,
-} from "../../deserializer/refresh.ts";
+import { MAX_OUTSIDE_METERS, outsideNodeDistance } from "../../deserializer/outsideNode.ts";
+import { readRefreshConfig, refillThenRefresh, requestCacheRebuild } from "../../utils/refresh.ts";
 import { type EateryTarget, eateryMenuUrls, eateryTargets } from "./targets.ts";
 import { fetchEateries, type ScrapedEatery } from "./source.ts";
-
-// An outside pin that is farther than this from every outside node is a mapping mistake.
-const MAX_OUTSIDE_METERS = 30;
 
 type Row = typeof eatery.$inferInsert;
 
@@ -60,12 +54,12 @@ async function resolveRooms(tx: Tx, targets: Iterable<EateryTarget>) {
 }
 
 async function nearestOutsideNode(tx: Tx, latitude: number, longitude: number) {
-  const meters = sql<number>`sqrt(power((${node.latitude} - ${latitude}) * 111000, 2) + power((${node.longitude} - ${longitude}) * 84500, 2))`;
+  const meters = outsideNodeDistance(node.latitude, node.longitude, latitude, longitude);
   const [nearest] = await tx
     .select({ nodeId: node.nodeId, meters })
     .from(node)
     .where(isNull(node.buildingCode))
-    .orderBy(meters)
+    .orderBy(meters, node.nodeId)
     .limit(1);
   return nearest && nearest.meters <= MAX_OUTSIDE_METERS ? nearest.nodeId : null;
 }

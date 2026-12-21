@@ -172,11 +172,21 @@ test("rejects unknown buildings, ambiguous rooms, and duplicate display labels",
   expect(() => buildPrinterRows(collision, map)).toThrow("Duplicate printer label");
 });
 
-test("treats only NoSuchKey as absent and rejects malformed or empty snapshots", async () => {
-  const fail = (code: string) => () => Promise.reject(Object.assign(new Error(code), { code }));
-  await expect(loadPrinterSnapshot(fail("NoSuchKey"))).resolves.toBeNull();
-  await expect(loadPrinterSnapshot(fail("AccessDenied"))).rejects.toThrow("AccessDenied");
+test("reports missing printers.json and preserves other S3 errors", async () => {
+  const missing = Object.assign(new Error("Object not found"), { code: "NoSuchKey" });
+  await expect(loadPrinterSnapshot(() => Promise.reject(missing))).rejects.toMatchObject({
+    message: "Missing required S3 object: printers.json",
+    cause: missing,
+  });
+
+  const denied = Object.assign(new Error("Access denied"), { code: "AccessDenied" });
+  await expect(loadPrinterSnapshot(() => Promise.reject(denied))).rejects.toBe(denied);
+});
+
+test("requires a valid, nonempty S3 printer snapshot", async () => {
   await expect(loadPrinterSnapshot(async () => JSON.parse("{"))).rejects.toThrow(SyntaxError);
-  await expect(loadPrinterSnapshot(async () => [])).rejects.toThrow();
+  await expect(loadPrinterSnapshot(async () => [])).rejects.toMatchObject({
+    issues: [expect.objectContaining({ code: "too_small", minimum: 1 })],
+  });
   await expect(loadPrinterSnapshot(async () => snapshot)).resolves.toEqual(snapshot);
 });

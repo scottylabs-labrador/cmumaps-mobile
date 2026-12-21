@@ -1,0 +1,285 @@
+import { createDb, type Database } from "@cmumaps/db";
+import { alias, eatery, edge, floor, node, poi, printer, room } from "@cmumaps/db/schema";
+import { eq, sql } from "drizzle-orm";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { populateEateries } from "../scrapers/eateries/populate.ts";
+import type { EateryTarget } from "../scrapers/eateries/targets.ts";
+import { buildRows, rebuildMap, type Rows } from "./populate.ts";
+import type { FloorplanFiles } from "./s3.ts";
+import { syncMap } from "./sync.ts";
+
+const point = { latitude: 40.44, longitude: -79.94 };
+const targets: ReadonlyMap<number, EateryTarget> = new Map([
+  [1, { outside: point }],
+  [2, { buildingCode: "TEST", floorLevel: "1", room: "101" }],
+]);
+const listings = [1, 2].map((conceptId) => ({
+  conceptId,
+  name: `Eatery ${conceptId}`,
+  location: "Test",
+  description: null,
+  imageUrl: null,
+  menuUrl: null,
+  hours: [{ start: 1000, end: 2000 }],
+  publishedScheduleDates: ["2026-12-20"],
+}));
+
+function fixture(): FloorplanFiles {
+  const placement = { localCenter: { x: 0, y: 0 }, geoCenter: point, scale: 1, angle: 0 };
+  return {
+    buildings: {
+      TEST: {
+        name: "Test",
+        osmId: "1",
+        floors: ["1", "2"],
+        defaultFloor: "1",
+        labelPosition: point,
+        shapes: [],
+        hitbox: null,
+      },
+    },
+    placements: { TEST: { "1": placement, "2": placement } },
+    floorplans: {
+      TEST: {
+        "1": {
+          "101": {
+            type: "Room",
+            labelPosition: point,
+            coordinates: [],
+            aliases: ["New name", "Obsolete alias"],
+            displayAlias: "Old name",
+          },
+        },
+      },
+    },
+    graph: {
+      pinned: {
+        id: "pinned",
+        coordinate: point,
+        floor: { buildingCode: "outside", level: "0" },
+        neighbors: { indoor: { dist: 2 } },
+      },
+      indoor: {
+        id: "indoor",
+        coordinate: point,
+        floor: { buildingCode: "TEST", level: "1" },
+        roomName: "101",
+        neighbors: {},
+      },
+    },
+    printers: [
+      {
+        sourceBuilding: "Test",
+        destination: "Room 101",
+        buildingCode: "TEST",
+        floorLevel: "1",
+        roomName: "101",
+        blackAndWhite: true,
+        color: false,
+        letter: true,
+        tabloid: false,
+        duplex: false,
+        copyAndScan: false,
+        support: [{ type: "text", value: "Support" }],
+      },
+    ],
+  };
+}
+
+test("rejects dangling edges and unknown indoor floors before staging", () => {
+  const missing = fixture();
+  delete missing.graph["indoor"];
+  expect(() => buildRows(missing)).toThrow("Edge pinned -> indoor refers to a missing Node");
+
+  const invalid = fixture();
+  invalid.graph["indoor"]!.floor.level = "9";
+  expect(() => buildRows(invalid)).toThrow("Node indoor refers to missing Floor TEST 9");
+});
+
+const serverUrl =
+  process.env["TEST_POSTGRES_URL"] ??
+  "postgresql://postgres:donotuseinprod@localhost:5432/postgres";
+const databaseName = `cmumaps_map_sync_${process.pid}_${Date.now()}`;
+const admin = createDb(serverUrl);
+const available = await admin.execute(sql`SELECT 1`).then(
+  () => true,
+  async () => {
+    await admin.$client.end();
+    console.warn("Skipping map sync database tests: no PostgreSQL server is reachable");
+    return false;
+  },
+);
+let db: Database;
+
+describe.skipIf(!available)("map reconciliation in PostgreSQL", () => {
+  beforeAll(async () => {
+    await admin.execute(sql`CREATE DATABASE ${sql.identifier(databaseName)}`);
+    const url = new URL(serverUrl);
+    url.pathname = `/${databaseName}`;
+    db = createDb(url.href);
+    await migrate(db, {
+      migrationsFolder: new URL("../../../../packages/db/drizzle", import.meta.url).pathname,
+    });
+  });
+
+  afterAll(async () => {
+    await db?.$client.end();
+    await admin.execute(sql`DROP DATABASE IF EXISTS ${sql.identifier(databaseName)} WITH (FORCE)`);
+    await admin.$client.end();
+  });
+
+  const scrape = async () => listings;
+  const eateries = () => db.select().from(eatery).orderBy(eatery.conceptId);
+  beforeEach(async () => {
+    await rebuildMap(db, buildRows(fixture()));
+    await db.update(floor).set({ altitude: 10 }).where(eq(floor.floorLevel, "1"));
+    await db
+      .insert(poi)
+      .values({ poiId: "poi", type: "test", ...point, buildingCode: "TEST", floorLevel: "1" });
+    await populateEateries(db, { scrape, targets });
+  });
+
+  test("stages and applies an initial map to empty tables", async () => {
+    const rows = buildRows(fixture());
+    await rebuildMap(db, {
+      buildings: [],
+      floors: [],
+      rooms: [],
+      aliases: [],
+      nodes: [],
+      edges: [],
+      printers: [],
+    });
+    await syncMap(db, rows, targets);
+    expect(await db.select().from(room)).toMatchObject([{ name: "101", floorLevel: "1" }]);
+    expect(await db.select().from(printer)).toMatchObject([
+      { support: [{ type: "text", value: "Support" }] },
+    ]);
+  });
+
+  test.each<[string, (rows: Rows) => void, string]>([
+    [
+      "building",
+      (rows) => {
+        rows.buildings = [];
+      },
+      "Missing Building: TEST",
+    ],
+    [
+      "floor",
+      (rows) => {
+        rows.floors.pop();
+      },
+      "Missing Floor: TEST / 2",
+    ],
+    [
+      "room",
+      (rows) => {
+        rows.rooms = [];
+      },
+      "Missing Room: TEST / 101",
+    ],
+    [
+      "floor move",
+      (rows) => {
+        rows.rooms[0]!.floorLevel = "2";
+      },
+      "Room changed Floors: TEST / 101 (1 to 2)",
+    ],
+  ])("rejects missing protected data (%s) before persistent writes", async (_, change, message) => {
+    const rows = buildRows(fixture());
+    rows.printers = [];
+    change(rows);
+    const before = await eateries();
+    await expect(syncMap(db, rows, targets)).rejects.toThrow(message);
+    expect(await eateries()).toEqual(before);
+    expect(await db.select().from(printer)).toHaveLength(1);
+    expect(await db.select().from(room)).toMatchObject([{ name: "101", floorLevel: "1" }]);
+  });
+
+  test("reconciles aliases, graph keys and Printers while preserving unowned data", async () => {
+    const files = fixture();
+    const details = files.floorplans["TEST"]!["1"]!["101"]!;
+    details.displayAlias = "New name";
+    details.aliases = ["Old name"];
+    const old = files.graph["pinned"]!;
+    delete files.graph["pinned"];
+    files.graph["replacement"] = { ...old, id: "replacement", neighbors: {} };
+    files.graph["indoor"]!.neighbors = { replacement: { dist: 2 } };
+    files.printers[0]!.roomName = null;
+    const rows = buildRows(files);
+    const before = await eateries();
+    await syncMap(db, rows, targets);
+    await syncMap(db, rows, targets);
+    expect(await eateries()).toEqual(
+      before.map((entry) => (entry.conceptId === 1 ? { ...entry, nodeId: "replacement" } : entry)),
+    );
+    expect(await db.select().from(edge)).toEqual([
+      { inNodeId: "indoor", outNodeId: "replacement" },
+    ]);
+    expect(await db.select().from(node).where(eq(node.nodeId, "pinned"))).toEqual([]);
+    expect(await db.select().from(alias).orderBy(alias.alias)).toMatchObject([
+      { alias: "New name", isDisplayAlias: true },
+      { alias: "Old name", isDisplayAlias: false },
+    ]);
+    expect(await db.select().from(printer)).toMatchObject([
+      { displayText: "Test Floor 1 Printer", roomName: null },
+    ]);
+    expect(await db.select().from(floor).where(eq(floor.floorLevel, "1"))).toMatchObject([
+      { altitude: 10 },
+    ]);
+    expect(await db.select().from(poi)).toMatchObject([{ poiId: "poi", floorLevel: "1" }]);
+  });
+
+  test("rejects a moved outdoor Node before writing unless a valid replacement exists", async () => {
+    const files = fixture();
+    files.graph["pinned"]!.coordinate = { ...point, latitude: point.latitude + 0.01 };
+    const before = await eateries();
+    await expect(syncMap(db, buildRows(files), targets)).rejects.toThrow(
+      "Eatery 1 (Eatery 1), Node pinned: no outside Node within 30 m",
+    );
+    expect(await db.select().from(node).where(eq(node.nodeId, "pinned"))).toMatchObject([point]);
+    expect(await eateries()).toEqual(before);
+
+    files.graph["replacement"] = {
+      ...files.graph["pinned"]!,
+      id: "replacement",
+      coordinate: point,
+    };
+    await syncMap(db, buildRows(files), targets);
+    expect(await eateries()).toMatchObject([{ nodeId: "replacement" }, { roomName: "101" }]);
+  });
+
+  test("serializes concurrent syncs and the Eatery writer", async () => {
+    const files = fixture();
+    files.graph["replacement"] = { ...files.graph["pinned"]!, id: "replacement" };
+    delete files.graph["pinned"];
+    const rows = buildRows(files);
+    await Promise.all([
+      syncMap(db, rows, targets),
+      populateEateries(db, { scrape, targets }),
+      syncMap(db, rows, targets),
+    ]);
+    expect(await eateries()).toMatchObject([{ nodeId: "replacement" }, { roomName: "101" }]);
+  }, 15_000);
+
+  test("a late database constraint failure rolls back earlier map writes", async () => {
+    const rows = buildRows(fixture());
+    rows.rooms[0]!.type = "Updated Room";
+    rows.printers[0]!.buildingCode = "INVALID";
+    await expect(syncMap(db, rows, targets)).rejects.toThrow();
+    expect(await db.select().from(room)).toMatchObject([{ type: "Room" }]);
+    expect(await db.select().from(printer)).toMatchObject([{ buildingCode: "TEST" }]);
+  });
+
+  test("full rebuild can remove Rooms and does not repopulate POIs or Eateries", async () => {
+    const files = fixture();
+    files.floorplans = {};
+    delete files.graph["indoor"]!.roomName;
+    await rebuildMap(db, buildRows(files));
+    expect(await db.select().from(room)).toEqual([]);
+    expect(await db.select().from(poi)).toEqual([]);
+    expect(await eateries()).toEqual([]);
+  });
+});

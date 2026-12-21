@@ -15,6 +15,9 @@ _Avoid_: Location, place
 **25Live Location**:
 A space listed in CMU's 25Live inventory. A 25Live Location does not necessarily correspond to a mapped Room.
 
+**Reservation**:
+One scheduled use of a **25Live Location** for a time interval. The same event can reserve multiple locations or time intervals.
+
 **Floor**:
 One level of a building.
 _Avoid_: Story

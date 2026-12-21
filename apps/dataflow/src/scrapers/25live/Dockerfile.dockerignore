@@ -13,6 +13,7 @@ apps/dataflow/src/utils/**
 !apps/dataflow/src/utils/s3.ts
 !apps/dataflow/src/schemas/
 !apps/dataflow/src/schemas/roomspecs.ts
+!apps/dataflow/src/schemas/25live-rooms.ts
 !apps/dataflow/src/scrapers/
 !apps/dataflow/src/scrapers/25live/
 !apps/dataflow/src/scrapers/25live/*.ts

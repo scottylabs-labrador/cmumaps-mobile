@@ -39,6 +39,11 @@ const room = z.strictObject({
     .optional(),
 });
 
+export const twentyFiveLiveSpaceSourceSchema = room
+  .omit({ mapTarget: true })
+  .extend({ space_id: z.number().int().positive() })
+  .strip();
+
 export const twentyFiveLiveRoomsSchema = z
   .record(z.string().regex(/^[1-9]\d*$/), room)
   .refine((rooms) => Object.keys(rooms).length > 0);

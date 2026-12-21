@@ -1,0 +1,123 @@
+import { z } from "zod";
+import {
+  twentyFiveLiveRoomsSchema,
+  twentyFiveLiveSpaceSourceSchema,
+  TWENTY_FIVE_LIVE_ROOMS_KEY,
+} from "../../schemas/25live-rooms.ts";
+
+export const RESERVATIONS_KEY = "reservations.json";
+
+const dateInPittsburgh = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/New_York",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+export function calendarPath(now: Date) {
+  // Do calendar arithmetic in UTC after resolving the local date, so DST cannot shift a day.
+  const date = new Date(`${dateInPittsburgh.format(now)}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
+  const start = date.toISOString().slice(0, 10);
+  date.setUTCDate(date.getUTCDate() + 13);
+  const end = date.toISOString().slice(0, 10);
+  return `home/calendar/calendardata.json?mode=pro&start_dt=${start}&end_dt=${end}&compsubject=location`;
+}
+
+const spacesResponse = z.object({
+  spaces: z.object({
+    space: z.array(twentyFiveLiveSpaceSourceSchema).min(1),
+    count: z.number().int().nonnegative().optional(),
+  }),
+});
+
+export function refreshRooms(previous: unknown, response: unknown) {
+  const existing = twentyFiveLiveRoomsSchema.safeParse(previous);
+  if (!existing.success) throw new Error("The existing S3 25Live room mappings are invalid.");
+  const result = spacesResponse.safeParse(response);
+  if (!result.success) throw new Error("25Live returned invalid or empty space data.");
+  const { space: entries, count } = result.data.spaces;
+  if (
+    (count !== undefined && count !== entries.length) ||
+    new Set(entries.map(({ space_id }) => space_id)).size !== entries.length
+  ) {
+    throw new Error("25Live returned incomplete or duplicate space data.");
+  }
+
+  const rooms: z.infer<typeof twentyFiveLiveRoomsSchema> = {};
+  const unmapped: number[] = [];
+  for (const { space_id, ...fields } of entries) {
+    const id = String(space_id);
+    const match = existing.data[id];
+    if (match) rooms[id] = { mapTarget: match.mapTarget, ...fields };
+    else unmapped.push(space_id);
+  }
+  if (!Object.keys(rooms).length) {
+    throw new Error("No 25Live spaces matched the existing room mappings.");
+  }
+  return { rooms, unmapped: unmapped.sort((a, b) => a - b) };
+}
+
+const timestamp = z.iso.datetime({ offset: true });
+const reservation = z.looseObject({
+  reservation_id: z.number().int().positive(),
+  reservation_start_dt: timestamp,
+  reservation_end_dt: timestamp,
+  spaces: z.looseObject({ space_id: z.number().int().positive() }),
+  event: z.looseObject({ event_id: z.number().int().positive() }),
+});
+const calendarResponse = z.object({
+  space_reservations: z.object({
+    engine: z.literal("accl"),
+    pubdate: timestamp,
+    space_reservation: z.array(reservation).optional(),
+  }),
+});
+
+export function groupReservations(response: unknown) {
+  const result = calendarResponse.safeParse(response);
+  if (!result.success) throw new Error("25Live returned an unrecognized reservation calendar.");
+  const rows = result.data.space_reservations.space_reservation ?? [];
+  const reservations: Record<string, z.infer<typeof reservation>[]> = {};
+  for (const row of rows) {
+    const spaces = { ...row.spaces };
+    delete spaces["space_favorite"];
+    (reservations[String(spaces.space_id)] ??= []).push({ ...row, spaces });
+  }
+  return { reservations, count: rows.length };
+}
+
+type ReadEndpoint = (path: string, operation: string) => Promise<unknown>;
+
+export async function refresh25Live(
+  dependencies: {
+    withSession: <T>(read: (endpoint: ReadEndpoint) => Promise<T>) => Promise<T>;
+    readJson: (key: string) => Promise<unknown>;
+    writeJson: (key: string, body: string) => Promise<unknown>;
+    warnUnmapped: (ids: number[]) => Promise<void>;
+  },
+  now: Date,
+) {
+  const { withSession, readJson, writeJson, warnUnmapped } = dependencies;
+  const { rooms, unmapped, reservations, count } = await withSession(async (read) => {
+    const source = await read("spaces.json", "spaces");
+    const previous = await readJson(TWENTY_FIVE_LIVE_ROOMS_KEY);
+    const refreshed = refreshRooms(previous, source);
+    const calendar = groupReservations(await read(calendarPath(now), "reservation calendar"));
+    return { ...refreshed, ...calendar };
+  });
+  if (unmapped.length) {
+    try {
+      await warnUnmapped(unmapped);
+    } catch {
+      console.error("Could not send the unmapped 25Live location alert.");
+    }
+  }
+  await writeJson(TWENTY_FIVE_LIVE_ROOMS_KEY, JSON.stringify(rooms));
+  try {
+    await writeJson(RESERVATIONS_KEY, JSON.stringify(reservations));
+  } catch {
+    throw new Error("Published 25live-rooms.json, but could not publish reservations.json to S3.");
+  }
+  return { roomCount: Object.keys(rooms).length, reservationCount: count };
+}

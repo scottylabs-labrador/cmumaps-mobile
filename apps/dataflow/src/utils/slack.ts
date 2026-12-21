@@ -24,8 +24,7 @@ function escapeSlackMrkdwn(text: string): string {
   return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 
-// Builds a link to the failed deployment in the Railway dashboard. Falls back to the raw
-// deployment ID when the project or service IDs are not available.
+// Builds a link to the current deployment in the Railway dashboard.
 function railwayDeploymentUrl(): string | undefined {
   const projectId = process.env["RAILWAY_PROJECT_ID"];
   const serviceId = process.env["RAILWAY_SERVICE_ID"];
@@ -38,7 +37,7 @@ function railwayDeploymentUrl(): string | undefined {
   return `https://railway.com/project/${projectId}/service/${serviceId}?${params.toString()}`;
 }
 
-export async function postSlackFailure(job: string, status: number, error: unknown): Promise<void> {
+async function postSlackAlert(job: string, message: string): Promise<void> {
   if (!process.env["RAILWAY_ENVIRONMENT_ID"]) return;
 
   const url = process.env["SLACK_DATAFLOW_WEBHOOK_URL"]?.trim();
@@ -51,15 +50,11 @@ export async function postSlackFailure(job: string, status: number, error: unkno
     return;
   }
 
-  // The job name links to the failed deployment. Without project or service IDs, it stays plain text.
   const deploymentUrl = railwayDeploymentUrl();
   const jobLabel = deploymentUrl
     ? `<${escapeSlackMrkdwn(deploymentUrl)}|${escapeSlackMrkdwn(job)}>`
     : escapeSlackMrkdwn(job);
-  const detail = errorMessage(error);
-  const text = `${jobLabel} exited with status ${status}.${
-    detail ? `\nError: ${escapeSlackMrkdwn(detail)}` : ""
-  }`;
+  const text = `${jobLabel} ${message}`;
   try {
     const response = await fetch(url, {
       method: "POST",
@@ -74,4 +69,16 @@ export async function postSlackFailure(job: string, status: number, error: unkno
     // Fetch errors can include the webhook URL.
     console.error("Dataflow Slack alert delivery failed.");
   }
+}
+
+export function postSlackFailure(job: string, status: number, error: unknown): Promise<void> {
+  const detail = errorMessage(error);
+  return postSlackAlert(
+    job,
+    `exited with status ${status}.${detail ? `\nError: ${escapeSlackMrkdwn(detail)}` : ""}`,
+  );
+}
+
+export function postSlackWarning(job: string, warning: string): Promise<void> {
+  return postSlackAlert(job, `warning: ${escapeSlackMrkdwn(errorMessage(warning))}`);
 }

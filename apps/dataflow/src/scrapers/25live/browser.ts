@@ -7,7 +7,7 @@ import { parseInventory } from "./inventory.ts";
 const base = "https://25live.collegenet.com/25live/data/cmu/run";
 const loginStatus = `${base}/login.json?caller=AuthDao.getLogin`;
 const signInUrl = `${base}/login.shibboleth`;
-const spacesUrl = `${base}/spaces.json?scope=extended&include=layouts+features+categories+text+attributes`;
+const spacesPath = "spaces.json?scope=extended&include=layouts+features+categories+text+attributes";
 const cmuOrigin = "https://login.cmu.edu";
 const appOrigin = new URL(base).origin;
 const requestPageUrl = `${appOrigin}/cmumaps-25live-request`;
@@ -204,7 +204,15 @@ async function logSessionMetadata(context: BrowserContext, stage: "before" | "af
   }
 }
 
-export async function runBrowser(options: { profile: string; credentials?: Credentials }) {
+interface BrowserOptions {
+  profile: string;
+  credentials?: Credentials;
+}
+
+export async function with25LiveSession<T>(
+  options: BrowserOptions,
+  read: (readEndpoint: (path: string, operation: string) => Promise<unknown>) => Promise<T>,
+): Promise<T> {
   await mkdir(options.profile, { recursive: true, mode: 0o700 });
   const profileExists = await stat(join(options.profile, "Default")).then(
     (entry) => entry.isDirectory(),
@@ -228,11 +236,18 @@ export async function runBrowser(options: { profile: string; credentials?: Crede
     await logSessionMetadata(context, "before");
     await authenticate(context, requestPage, options.credentials);
     await logSessionMetadata(context, "after");
-    const inventory = await readJson(requestPage, spacesUrl, "inventory");
+    const result = await read((path, operation) =>
+      readJson(requestPage, `${base}/${path}`, operation),
+    );
     if (!(await signedIn(requestPage)))
       throw new Error("25Live session expired during extraction.");
-    return parseInventory(inventory);
+    return result;
   } finally {
     await context.close();
   }
+}
+
+export async function runBrowser(options: BrowserOptions) {
+  const inventory = await with25LiveSession(options, (read) => read(spacesPath, "inventory"));
+  return parseInventory(inventory);
 }

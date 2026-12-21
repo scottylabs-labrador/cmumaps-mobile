@@ -1,6 +1,16 @@
-import { defineRailway, preserve, project, service, volume } from "railway/iac";
+import { defineRailway, project, service, volume } from "railway/iac";
 
 export default defineRailway(() => {
+  const scraperEnv = {
+    ANDREW_ID: "${{shared.ANDREW_ID}}",
+    ANDREW_PASSWORD: "${{shared.ANDREW_PASSWORD}}",
+    S3_ACCESS_KEY: "${{shared.S3_ACCESS_KEY}}",
+    S3_BUCKET: "${{shared.S3_BUCKET}}",
+    S3_ENDPOINT: "${{shared.S3_ENDPOINT}}",
+    S3_SECRET_KEY: "${{shared.S3_SECRET_KEY}}",
+    SLACK_DATAFLOW_WEBHOOK_URL: "${{shared.SLACK_DATAFLOW_WEBHOOK_URL}}",
+  };
+
   const profile = volume("25live-profile", { region: "ams", sizeMB: 500 });
   const scraper = service("@cmumaps/25live", {
     // Manual uploads only. Do not connect this service to a GitHub repository.
@@ -15,15 +25,28 @@ export default defineRailway(() => {
     },
     replicas: 1,
     volumeMounts: { "/profile": profile },
-    env: {
-      ANDREW_ID: preserve(),
-      ANDREW_PASSWORD: preserve(),
-      S3_ACCESS_KEY: preserve(),
-      S3_BUCKET: preserve(),
-      S3_ENDPOINT: preserve(),
-      S3_SECRET_KEY: preserve(),
-      SLACK_DATAFLOW_WEBHOOK_URL: preserve(),
-    },
+    env: { ...scraperEnv },
   });
-  return project("CMU Maps 25Live", { resources: [scraper, profile] });
+
+  const dailyProfile = volume("25live-daily-profile", { region: "ams", sizeMB: 500 });
+  const daily = service("@cmumaps/25live-daily", {
+    // Manual uploads only, like the inventory scraper.
+    build: {
+      builder: "DOCKERFILE",
+      dockerfilePath: "/apps/dataflow/src/scrapers/25live/Dockerfile",
+    },
+    deploy: {
+      // Daily at 07:00 UTC (2:00 a.m. EST, 3:00 a.m. EDT), one hour before the deserializer.
+      // After a manual upload, trigger a cron run to use the mounted Chromium profile.
+      cronSchedule: "0 7 * * *",
+      requiredMountPath: "/profile",
+      restartPolicyType: "NEVER",
+      startCommand:
+        "sh -c 'umask 077; PROFILE_DIR=/profile/chromium exec bun apps/dataflow/src/scrapers/25live/daily.ts'",
+    },
+    replicas: 1,
+    volumeMounts: { "/profile": dailyProfile },
+    env: { ...scraperEnv },
+  });
+  return project("CMU Maps 25Live", { resources: [scraper, profile, daily, dailyProfile] });
 });

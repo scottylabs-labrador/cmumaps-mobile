@@ -80,8 +80,8 @@ async function main(): Promise<void> {
       `${dockerignore.trimEnd()}\n!apps/dataflow/src/scrapers/25live/Dockerfile\n!apps/dataflow/src/scrapers/25live/Dockerfile.dockerignore\n`,
     );
 
-    runInherited(["railway", "up", ...railwayFlags], worktreeDir);
-    runInherited(["railway", "cron", "run", ...railwayFlags], worktreeDir);
+    runInherited(["railway", "up", "--ci", ...railwayFlags], worktreeDir);
+    runInherited(["railway", "cron", "run", "--yes", ...railwayFlags], worktreeDir);
   } finally {
     Bun.spawnSync(["git", "worktree", "remove", "--force", worktreeDir], {
       cwd: repoRoot,

@@ -81,38 +81,31 @@ secretspec run -P local -f packages/db/secretspec.toml -- bun apps/dataflow/src/
    project and environment, the migrated target database, the S3 bucket, and the private server
    URL. Confirm the replacement is intended, save any required data, and arrange the run so
    the regular map and Eatery jobs will not write during the recovery.
-2. Create a temporary service in that environment with no connected GitHub source, cron,
-   pre-deploy command, or public endpoint. Use `/apps/dataflow/Dockerfile`, set the restart
-   policy to **Never**, and set the start command to exactly:
+2. In the `@cmumaps/deserializer` service settings, change the pre-deploy command to exactly:
 
    ```sh
    bun apps/dataflow/src/deserializer/populate.ts --full-rebuild --require-refresh
    ```
 
-   Use the same variable references as `@cmumaps/deserializer`: `DATABASE_URL`, `SERVER_URL`
-   (the private server URL), `AUTH_ISSUER`, `AUTH_CLIENT_ID`, `AUTH_CLIENT_SECRET`,
-   `S3_BUCKET`, `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, and
-   `SLACK_DATAFLOW_WEBHOOK_URL`. Do not change the scheduled deserializer's start command.
+   Leave the start command and cron schedule unchanged. Deploy the change (or use **Redeploy**
+   on the latest deployment) so the pre-deploy step runs the rebuild. The start command then
+   runs the regular sync against the rebuilt map.
 
-3. Upload the reviewed commit once from a fresh worktree. Replace the placeholders with the
-   reviewed commit SHA and the verified project, environment, and temporary service IDs:
+3. Check the deployment logs for a successful database commit and cache refresh. If the commit
+   succeeded but the refresh failed, [retry the cache endpoint](#cache-refresh-rollout-and-recovery)
+   without running the rebuild again.
+
+4. Change the pre-deploy command back right away. It must match `.railway/railway.ts`:
 
    ```sh
-   git worktree add --detach ../cmumaps-rebuild-deploy REVIEWED_SHA
-   (
-     cd ../cmumaps-rebuild-deploy &&
-       railway up \
-         --project PROJECT_ID \
-         --environment ENVIRONMENT_ID \
-         --service TEMPORARY_SERVICE_ID
-   )
+   bun run --cwd apps/dataflow populate:daily
    ```
 
-4. Check the deployment logs for a successful database commit and cache refresh. If the commit
-   succeeded but the refresh failed, [retry the cache endpoint](#cache-refresh-rollout-and-recovery)
-   without running the rebuild again. Once the map is ready, use **Run now** on
-   `@cmumaps/eateries` in the same environment. Check its logs for the scrape and Eatery cache
-   refresh, then remove the temporary rebuild service.
+   Until it is restored, every deploy (including automatic deploys from watched paths) repeats
+   the destructive rebuild, and the service drifts from the infrastructure-as-code config.
+
+5. Once the map is ready, use **Run now** on `@cmumaps/eateries` in the same environment.
+   Check its logs for the scrape and Eatery cache refresh.
 
 ## Printer snapshot
 

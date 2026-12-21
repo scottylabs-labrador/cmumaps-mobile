@@ -11,19 +11,48 @@ afterEach(() => {
 
 test("posts job metadata and the error message without credentials", async () => {
   vi.stubEnv("RAILWAY_ENVIRONMENT_ID", "test-env");
+  vi.stubEnv("RAILWAY_PROJECT_ID", "test-project");
+  vi.stubEnv("RAILWAY_SERVICE_ID", "test-service");
   vi.stubEnv("RAILWAY_DEPLOYMENT_ID", "test-deployment");
   vi.stubEnv("SLACK_DATAFLOW_WEBHOOK_URL", url);
   vi.stubEnv("GH_DATA_TOKEN", "test-secret-token");
   const post = vi.fn().mockResolvedValue(new Response("ok"));
   vi.stubGlobal("fetch", post);
 
-  await postSlackFailure("snapshot", 1, new Error(`Push rejected for test-secret-token at ${url}`));
+  await postSlackFailure(
+    "@cmumaps/snapshot",
+    1,
+    new Error(`Push rejected for test-secret-token at ${url}`),
+  );
 
   expect(post).toHaveBeenCalledExactlyOnceWith(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      text: "Dataflow job snapshot exited with status 1. Railway deployment: test-deployment.\nError: Push rejected for [redacted] at [redacted URL]",
+      text: "@cmumaps/snapshot exited with status 1.\nRailway deployment: https://railway.com/project/test-project/service/test-service?id=test-deployment&environmentId=test-env\nError: Push rejected for [redacted] at [redacted URL]",
+      mrkdwn: false,
+    }),
+    redirect: "error",
+    signal: expect.any(AbortSignal),
+  });
+});
+
+test("falls back to the raw deployment ID when project or service IDs are missing", async () => {
+  vi.stubEnv("RAILWAY_ENVIRONMENT_ID", "test-env");
+  vi.stubEnv("RAILWAY_PROJECT_ID", undefined);
+  vi.stubEnv("RAILWAY_SERVICE_ID", "test-service");
+  vi.stubEnv("RAILWAY_DEPLOYMENT_ID", "test-deployment");
+  vi.stubEnv("SLACK_DATAFLOW_WEBHOOK_URL", url);
+  const post = vi.fn().mockResolvedValue(new Response("ok"));
+  vi.stubGlobal("fetch", post);
+
+  await postSlackFailure("@cmumaps/printers", 1, "Printer page unavailable");
+
+  expect(post).toHaveBeenCalledExactlyOnceWith(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      text: "@cmumaps/printers exited with status 1.\nRailway deployment: test-deployment\nError: Printer page unavailable",
       mrkdwn: false,
     }),
     redirect: "error",

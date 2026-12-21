@@ -299,7 +299,7 @@ if (import.meta.main) {
     await run();
   } catch (error) {
     const { postSlackFailure } = await import("../../utils/slack.ts");
-    await postSlackFailure("printers", 1, error);
+    await postSlackFailure("@cmumaps/printers", 1, error);
     throw error;
   }
 }

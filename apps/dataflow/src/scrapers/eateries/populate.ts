@@ -190,10 +190,14 @@ if (import.meta.main) {
     const status = await main();
     process.exitCode = status;
     if (status !== 0) {
-      await postSlackFailure("eateries", status, "Some eateries were omitted. See the job logs.");
+      await postSlackFailure(
+        "@cmumaps/eateries",
+        status,
+        "Some eateries were omitted. See the job logs.",
+      );
     }
   } catch (error) {
-    await postSlackFailure("eateries", 1, error);
+    await postSlackFailure("@cmumaps/eateries", 1, error);
     throw error;
   }
 }

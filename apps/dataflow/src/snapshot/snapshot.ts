@@ -24,6 +24,6 @@ try {
     console.log(`Committed ${commit.paths.join(", ")}: ${commit.url}`);
   }
 } catch (error) {
-  await postSlackFailure("snapshot", 1, error);
+  await postSlackFailure("@cmumaps/snapshot", 1, error);
   throw error;
 }

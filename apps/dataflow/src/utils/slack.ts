@@ -20,6 +20,20 @@ function errorMessage(error: unknown): string {
   return message.trim().slice(0, 1_500);
 }
 
+// Builds a link to the failed deployment in the Railway dashboard. Falls back to the raw
+// deployment ID when the project or service IDs are not available.
+function railwayDeploymentUrl(): string | undefined {
+  const projectId = process.env["RAILWAY_PROJECT_ID"];
+  const serviceId = process.env["RAILWAY_SERVICE_ID"];
+  const deploymentId = process.env["RAILWAY_DEPLOYMENT_ID"];
+  if (!projectId || !serviceId || !deploymentId) return undefined;
+
+  const params = new URLSearchParams({ id: deploymentId });
+  const environmentId = process.env["RAILWAY_ENVIRONMENT_ID"];
+  if (environmentId) params.set("environmentId", environmentId);
+  return `https://railway.com/project/${projectId}/service/${serviceId}?${params.toString()}`;
+}
+
 export async function postSlackFailure(job: string, status: number, error: unknown): Promise<void> {
   if (!process.env["RAILWAY_ENVIRONMENT_ID"]) return;
 
@@ -33,10 +47,10 @@ export async function postSlackFailure(job: string, status: number, error: unkno
     return;
   }
 
-  const deploymentId = process.env["RAILWAY_DEPLOYMENT_ID"];
+  const deployment = railwayDeploymentUrl() ?? process.env["RAILWAY_DEPLOYMENT_ID"];
   const detail = errorMessage(error);
-  const text = `Dataflow job ${job} exited with status ${status}.${
-    deploymentId ? ` Railway deployment: ${deploymentId}.` : ""
+  const text = `${job} exited with status ${status}.${
+    deployment ? `\nRailway deployment: ${deployment}` : ""
   }${detail ? `\nError: ${detail}` : ""}`;
   try {
     const response = await fetch(url, {

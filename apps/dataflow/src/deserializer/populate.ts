@@ -217,11 +217,7 @@ if (import.meta.main) {
   try {
     await main();
   } catch (error) {
-    await postSlackFailure(
-      process.argv.includes("--full-rebuild") ? "full map rebuild" : "map sync",
-      1,
-      error,
-    );
+    await postSlackFailure("@cmumaps/deserializer", 1, error);
     throw error;
   }
 }

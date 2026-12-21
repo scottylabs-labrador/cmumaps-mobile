@@ -45,6 +45,6 @@ try {
   await main();
 } catch (error) {
   console.error(error instanceof Error ? error.message : "25Live scraper failed.");
-  await postSlackFailure("25live", 1, error);
+  await postSlackFailure("@cmumaps/25live", 1, error);
   process.exitCode = 1;
 }

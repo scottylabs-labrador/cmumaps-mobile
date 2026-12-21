@@ -1,4 +1,5 @@
 import { FLOOR_LEVEL_ORDER } from "@cmumaps/common";
+import { TWENTY_FIVE_LIVE_ROOMS_KEY, twentyFiveLiveRoomsSchema } from "../schemas/25live-rooms.ts";
 import { joinFloorplans, OUTLINES_FILE, ROOMS_FILE } from "../schemas/floorplans.ts";
 import { buildingsSchema, graphSchema, placementsSchema } from "../schemas/map.ts";
 import { PRINTERS_KEY, printersSchema } from "../schemas/printers.ts";
@@ -19,6 +20,10 @@ export interface SnapshotFile {
 }
 
 export const SNAPSHOT_SOURCES: readonly SnapshotSource[] = [
+  {
+    key: TWENTY_FIVE_LIVE_ROOMS_KEY,
+    validate: (data) => twentyFiveLiveRoomsSchema.parse(data),
+  },
   {
     key: "buildings.json",
     validate: (data) => buildingsSchema.parse(data),

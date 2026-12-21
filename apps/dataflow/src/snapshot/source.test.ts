@@ -25,7 +25,24 @@ const roomSpec = {
   layout: [{ layout_id: 1, layout_name: "Classroom", layout_capacity: 20, default_layout: "T" }],
 };
 
+const mappedRoom = {
+  mapTarget: { buildingCode: "WEH", floorLevel: "1", roomId: "100" },
+  space_name: "WEH 100",
+  formal_name: "Wean Hall 100",
+  partition_id: "",
+  partition_name: "",
+  max_capacity: 20,
+  waitlist: "request",
+  always_shared: "F",
+};
+
 const objects: Record<string, unknown> = {
+  "25live-rooms.json": {
+    "42": mappedRoom,
+    "43": { ...mappedRoom, mapTarget: geo },
+    "44": { ...mappedRoom, mapTarget: null },
+    "45": { ...mappedRoom, mapTarget: { buildingCode: "WEH", floorLevel: null, roomId: null } },
+  },
   "buildings.json": { WEH: building },
   "placements.json": {
     WEH: { "1": placement },
@@ -82,8 +99,9 @@ function reader(overrides: Record<string, Uint8Array | Error> = {}) {
   });
 }
 
-test("lists, reads, and formats all seven required snapshots in alphabetical order", async () => {
+test("lists, reads, and formats all eight required snapshots in alphabetical order", async () => {
   const paths = [
+    "25live-rooms.json",
     "buildings.json",
     "graph.json",
     "outlines.json",
@@ -190,6 +208,17 @@ test("rejects a file that does not match its schema", async () => {
   await expect(
     readSnapshotFiles(reader({ "buildings.json": encode({ WEH: { name: 1 } }) })),
   ).rejects.toThrow("Invalid buildings.json");
+});
+
+test.each([
+  {},
+  { "0": mappedRoom },
+  { "42": { ...mappedRoom, mapTarget: { ...geo, latitude: 91 } } },
+  { "42": { ...mappedRoom, mapTarget: { ...mappedRoom.mapTarget, floorLevel: null } } },
+])("rejects invalid 25Live room mappings %#", async (rooms) => {
+  await expect(readSnapshotFiles(reader({ "25live-rooms.json": encode(rooms) }))).rejects.toThrow(
+    "Invalid 25live-rooms.json",
+  );
 });
 
 test("rejects graph entries that still use UUID room references", async () => {

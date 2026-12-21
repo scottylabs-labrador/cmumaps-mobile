@@ -75,8 +75,9 @@ const layoutItem = z.strictObject({
   layout_photo_name: z.string().optional(),
   layout_photo_type: intOrEmpty.optional(),
   layout_ratio: numberOrEmpty.optional(),
-  layout_setup_tm: intOrEmpty.optional(),
-  layout_tdown_tm: intOrEmpty.optional(),
+  // ISO 8601 durations such as "PT30M", or "" when unset.
+  layout_setup_tm: z.string().optional(),
+  layout_tdown_tm: z.string().optional(),
   crc: z.string().optional(),
   status: z.string().optional(),
 });

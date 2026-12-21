@@ -35,13 +35,21 @@ const spacesResponse = z.object({
   }),
 });
 
+function leafIssues(issues: readonly z.core.$ZodIssue[], prefix: PropertyKey[] = []): string[] {
+  return issues.flatMap((issue) => {
+    const path = [...prefix, ...issue.path];
+    if (issue.code === "invalid_union" && issue.errors.length > 0) {
+      return issue.errors.flatMap((branch) => leafIssues(branch, path));
+    }
+    return [`${path.map(String).join(".") || "(root)"}: ${issue.message}`];
+  });
+}
+
 // Paths and messages only: values can include private 25Live data.
 function describeIssues(error: z.ZodError) {
-  const shown = error.issues
-    .slice(0, 5)
-    .map(({ path, message }) => `${path.join(".") || "(root)"}: ${message}`);
-  const more =
-    error.issues.length > shown.length ? ` (+${error.issues.length - shown.length} more)` : "";
+  const issues = [...new Set(leafIssues(error.issues))];
+  const shown = issues.slice(0, 8);
+  const more = issues.length > shown.length ? ` (+${issues.length - shown.length} more)` : "";
   return `${shown.join("; ")}${more}`;
 }
 

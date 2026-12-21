@@ -16,7 +16,7 @@
     "populate:eateries": "secretspec run -P local -f ../../packages/db/secretspec.toml -- bun src/scrapers/eateries/populate.ts",
     "populate:full": "secretspec run -P local -f src/deserializer/secretspec.toml -- bun src/deserializer/populate.ts --full-rebuild",
     "populate:local": "secretspec run -P local -f src/deserializer/secretspec.toml -- bun src/deserializer/populate.ts --local",
-    "scrape:25live": "bun src/scrapers/25live/index.ts",
+    "scrape:25live": "bun src/scrapers/25live/spaces.ts",
     "scrape:printers": "secretspec run -P local -- bun src/scrapers/printers/printer.ts",
     "snapshot:local": "secretspec run -P local -f src/snapshot/secretspec.toml -- bun src/snapshot/snapshot.ts"
   },

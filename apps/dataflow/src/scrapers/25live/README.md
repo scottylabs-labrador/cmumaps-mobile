@@ -48,20 +48,20 @@ For unattended runs, ask the CMU 25Live administrator whether an approved API or
 
 ## Daily room and reservation refresh
 
-The separate `@cmumaps/25live-daily` service in `.railway/personal.ts` runs at
+The separate `@cmumaps/25live-reservations` service in `.railway/personal.ts` runs at
 07:00 UTC (2:00 a.m. EST, 3:00 a.m. EDT), one hour before the deserializer and
 snapshot jobs. It uses the same Dockerfile and sign-in flow with a separate profile
-volume. Upload reviewed code manually. The daily service uses the same shared
+volume. Upload reviewed code manually. The reservations service uses the same shared
 Railway variables as the inventory service.
 
-To run the daily scraper as part of a manual deploy, upload from the reviewed
+To run the reservations scraper as part of a manual deploy, upload from the reviewed
 worktree. Once Railway shows the new deployment is ready, trigger it without
 waiting for the 07:00 UTC schedule.
 
 ```sh
 project=15205a35-b555-4a97-bff8-98feb778b6a9
 environment=48bf6cfb-47fc-4bd0-aff9-8baacc98bc16
-service=@cmumaps/25live-daily
+service=@cmumaps/25live-reservations
 railway up --project "$project" --environment "$environment" --service "$service"
 # Wait for the new deployment to be ready before triggering a run.
 railway cron run --project "$project" --environment "$environment" --service "$service"
@@ -85,7 +85,7 @@ next run can retry it; the two writes are not atomic.
 For a manual run with S3 credentials configured:
 
 ```sh
-bun apps/dataflow/src/scrapers/25live/daily.ts
+bun apps/dataflow/src/scrapers/25live/reservations.ts
 ```
 
 Set `PROFILE_DIR` to a dedicated Chromium profile directory for this command.

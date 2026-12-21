@@ -3,11 +3,11 @@ import { postSlackFailure, postSlackWarning } from "../../utils/slack.ts";
 import { with25LiveSession } from "./browser.ts";
 import { refresh25Live } from "./refresh.ts";
 
-const job = "@cmumaps/25live-daily";
+const job = "@cmumaps/25live-reservations";
 
 async function main() {
   const { PROFILE_DIR: profile, ANDREW_ID: username, ANDREW_PASSWORD: password } = Bun.env;
-  if (!profile) throw new Error("The daily 25Live scraper requires PROFILE_DIR.");
+  if (!profile) throw new Error("The 25Live reservations scraper requires PROFILE_DIR.");
   const credentials = username && password ? { username, password } : undefined;
   const { readJson, writeJson } = createS3Client(readS3Env());
   const { roomCount, reservationCount } = await refresh25Live(
@@ -33,7 +33,7 @@ async function main() {
 try {
   await main();
 } catch (error) {
-  console.error(error instanceof Error ? error.message : "Daily 25Live scraper failed.");
+  console.error(error instanceof Error ? error.message : "25Live reservations scraper failed.");
   await postSlackFailure(job, 1, error);
   process.exitCode = 1;
 }

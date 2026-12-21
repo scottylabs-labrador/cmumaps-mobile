@@ -11,8 +11,8 @@ export default defineRailway(() => {
     SLACK_DATAFLOW_WEBHOOK_URL: "${{shared.SLACK_DATAFLOW_WEBHOOK_URL}}",
   };
 
-  const profile = volume("25live-profile", { region: "ams", sizeMB: 500 });
-  const scraper = service("@cmumaps/25live", {
+  const spacesProfile = volume("25live-spaces-profile", { region: "ams", sizeMB: 500 });
+  const spaces = service("@cmumaps/25live-spaces", {
     // Manual uploads only. Do not connect this service to a GitHub repository.
     // This prevents a malicious code change from stealing the service's secrets.
     build: {
@@ -24,12 +24,12 @@ export default defineRailway(() => {
       restartPolicyType: "NEVER",
     },
     replicas: 1,
-    volumeMounts: { "/profile": profile },
+    volumeMounts: { "/profile": spacesProfile },
     env: { ...scraperEnv },
   });
 
-  const dailyProfile = volume("25live-daily-profile", { region: "ams", sizeMB: 500 });
-  const daily = service("@cmumaps/25live-daily", {
+  const reservationsProfile = volume("25live-reservations-profile", { region: "ams", sizeMB: 500 });
+  const reservations = service("@cmumaps/25live-reservations", {
     // Manual uploads only, like the inventory scraper.
     build: {
       builder: "DOCKERFILE",
@@ -42,11 +42,13 @@ export default defineRailway(() => {
       requiredMountPath: "/profile",
       restartPolicyType: "NEVER",
       startCommand:
-        "sh -c 'umask 077; PROFILE_DIR=/profile/chromium exec bun apps/dataflow/src/scrapers/25live/daily.ts'",
+        "sh -c 'umask 077; PROFILE_DIR=/profile/chromium exec bun apps/dataflow/src/scrapers/25live/reservations.ts'",
     },
     replicas: 1,
-    volumeMounts: { "/profile": dailyProfile },
+    volumeMounts: { "/profile": reservationsProfile },
     env: { ...scraperEnv },
   });
-  return project("CMU Maps 25Live", { resources: [scraper, profile, daily, dailyProfile] });
+  return project("CMU Maps 25Live", {
+    resources: [spaces, spacesProfile, reservations, reservationsProfile],
+  });
 });

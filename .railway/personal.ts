@@ -26,7 +26,7 @@ export default defineRailway(() => {
       requiredMountPath: "/profile",
       restartPolicyType: "NEVER",
       startCommand:
-        "sh -c 'umask 077; PROFILE_DIR=/profile/chromium exec bun apps/dataflow/src/scrapers/25live/reservations.ts'",
+        "sh -c 'umask 077; PROFILE_DIR=/profile/chromium exec bun apps/dataflow/src/scrapers/25live/25live.ts'",
     },
     replicas: 1,
     volumeMounts: { "/profile": profile },

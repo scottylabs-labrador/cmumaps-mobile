@@ -62,6 +62,7 @@ const objects: Record<string, unknown> = {
   "placements.json": {
     WEH: { "1": placement },
   },
+  "room-types.json": { Food: [], Office: ["Office", "Office-Workspace"], Unassigned: [""] },
   "rooms.json": {
     WEH: {
       "1": {
@@ -125,6 +126,7 @@ test("lists, reads, and formats all required snapshots in alphabetical order", a
     "outlines.json",
     "placements.json",
     "printers.json",
+    "room-types.json",
     "rooms.json",
   ];
   expect(SNAPSHOT_SOURCES.map(({ key }) => key)).toEqual(paths);
@@ -138,6 +140,13 @@ test("lists, reads, and formats all required snapshots in alphabetical order", a
     expect(data).toEqual(objects[path]);
     expect(text).toBe(`${JSON.stringify(data, null, 2)}\n`);
   }
+});
+
+test("rejects duplicate FMS descriptions in the room type snapshot", async () => {
+  const key = "room-types.json";
+  await expect(
+    readSnapshotFiles(reader({ [key]: encode({ Office: ["Office"], Operational: ["Office"] }) })),
+  ).rejects.toThrow(`Invalid ${key}`);
 });
 
 test("requires a valid connections snapshot", async () => {

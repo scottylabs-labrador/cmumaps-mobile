@@ -4,6 +4,7 @@ export const BUILDINGS_FILE = "buildings.json";
 export const CONNECTIONS_FILE = "connections.json";
 export const GRAPH_FILE = "graph.json";
 export const PLACEMENTS_FILE = "placements.json";
+export const ROOM_TYPES_FILE = "room-types.json";
 
 const geoCoordinate = z.strictObject({
   latitude: z.number(),
@@ -56,6 +57,14 @@ const roomMetadataSchema = z.strictObject({
   aliases: z.array(z.string()).nullish(),
   displayAlias: z.string().min(1).optional(),
 });
+
+export const roomTypesSchema = z.record(z.string().min(1), z.array(z.string())).refine(
+  (mapping) => {
+    const descriptions = Object.values(mapping).flat();
+    return new Set(descriptions).size === descriptions.length;
+  },
+  { message: "Each FMS description must map to only one room type" },
+);
 
 const roomOutlineSchema = z.strictObject({
   coordinates: z.array(z.array(geoCoordinate)),

@@ -21,6 +21,8 @@ import {
   graphSchema,
   PLACEMENTS_FILE,
   placementsSchema,
+  ROOM_TYPES_FILE,
+  roomTypesSchema,
 } from "../schemas/map.ts";
 import { PRINTERS_KEY, printersSchema } from "../schemas/printers.ts";
 
@@ -48,6 +50,7 @@ export const SNAPSHOT_SOURCES: readonly SnapshotSource[] = [
   { key: OUTLINES_FILE, schema: floorplanOutlinesSchema, floorOrdered: true },
   { key: PLACEMENTS_FILE, schema: placementsSchema, floorOrdered: true },
   { key: PRINTERS_KEY, schema: printersSchema },
+  { key: ROOM_TYPES_FILE, schema: roomTypesSchema },
   { key: ROOMS_FILE, schema: floorplanMetadataSchema, floorOrdered: true },
 ];
 

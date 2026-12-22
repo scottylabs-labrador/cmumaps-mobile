@@ -8,11 +8,11 @@ the reservation calendar, then writes `25live-rooms.json` and
 
 Use [.railway/personal.ts](../../../../../.railway/personal.ts) only with a **separate** Railway project. Confirm the linked project and environment before using `railway config plan --file <absolute-path-to-.railway/personal.ts>`. Never target the existing CMU Maps project with this file. Keep access to the project restricted to trusted operators.
 
-The `@cmumaps/25live` service runs daily at 04:00 UTC (11:00 p.m. EST, midnight EDT),
+The `@cmumaps/25live` service runs daily at 05:00 UTC (midnight EST, 1 a.m. EDT),
 one hour before the deserializer and snapshot jobs. It is manual-deploy only, with no
 connected GitHub source, public domain, or TCP proxy. A push does not deploy anything.
 
-Review the commit, including build and dependency changes, before deploying. Deployed code can access the service credentials and saved Chromium session. From the repository root, run the deploy script to upload `HEAD` from a temporary detached worktree and trigger a cron run without waiting for the 04:00 UTC schedule:
+Review the commit, including build and dependency changes, before deploying. Deployed code can access the service credentials and saved Chromium session. From the repository root, run the deploy script to upload `HEAD` from a temporary detached worktree and trigger a cron run without waiting for the 05:00 UTC schedule:
 
 ```sh
 bun run --filter @cmumaps/dataflow deploy:25live

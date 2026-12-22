@@ -3,7 +3,7 @@ import { alias, eatery, edge, floor, node, poi, printer, room } from "@cmumaps/d
 import { eq, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
-import { populateEateries } from "../scrapers/eateries/populate.ts";
+import { buildEateryRows } from "./eateries.ts";
 import type { EateryTarget } from "../scrapers/eateries/targets.ts";
 import { buildRows, rebuildMap, type Rows } from "./populate.ts";
 import type { FloorplanFiles } from "./s3.ts";
@@ -21,8 +21,7 @@ const listings = [1, 2].map((conceptId) => ({
   description: null,
   imageUrl: null,
   menuUrl: null,
-  hours: [{ start: 1000, end: 2000 }],
-  publishedScheduleDates: ["2026-12-20"],
+  schedule: { "2026-12-20": [{ start: 1000, end: 2000 }] },
 }));
 
 function fixture(): FloorplanFiles {
@@ -129,15 +128,17 @@ describe.skipIf(!available)("map reconciliation in PostgreSQL", () => {
     await admin.$client.end();
   });
 
-  const scrape = async () => listings;
   const eateries = () => db.select().from(eatery).orderBy(eatery.conceptId);
+  const diningRows = (rows: Rows, selected = listings) =>
+    buildEateryRows({ scrapedAt: "2026-12-20T05:00:00Z", listings: selected }, rows.rooms, targets)
+      .rows;
   beforeEach(async () => {
-    await rebuildMap(db, buildRows(fixture()));
+    const rows = buildRows(fixture());
+    await rebuildMap(db, { ...rows, eateries: diningRows(rows) });
     await db.update(floor).set({ altitude: 10 }).where(eq(floor.floorLevel, "1"));
     await db
       .insert(poi)
       .values({ poiId: "poi", type: "test", ...point, buildingCode: "TEST", floorLevel: "1" });
-    await populateEateries(db, { scrape, targets });
   });
 
   test("stages and applies an initial map to empty tables", async () => {
@@ -240,26 +241,54 @@ describe.skipIf(!available)("map reconciliation in PostgreSQL", () => {
     expect(await eateries()).toEqual(before);
   });
 
-  test("serializes concurrent syncs and the Eatery writer", async () => {
+  test("serializes concurrent imports that reconcile both map and dining data", async () => {
     const files = fixture();
     files.graph["replacement"] = { ...files.graph["pinned"]!, id: "replacement" };
     delete files.graph["pinned"];
     const rows = buildRows(files);
-    await Promise.all([
-      syncMap(db, rows),
-      populateEateries(db, { scrape, targets }),
-      syncMap(db, rows),
-    ]);
+    rows.eateries = diningRows(rows);
+    await Promise.all([syncMap(db, rows), syncMap(db, rows)]);
     expect(await eateries()).toMatchObject([point, { roomName: "101" }]);
   }, 15_000);
+
+  test("reconciles dining with the map, removing retired listings and keeping the scrape timestamp", async () => {
+    const rows = buildRows({
+      ...fixture(),
+      eateries: {
+        scrapedAt: "2026-12-20T05:00:00Z",
+        listings: [{ ...listings[1]!, name: "New name" }],
+      },
+      eateryTargets: targets,
+    });
+    expect(rows.omittedEateries).toEqual([]);
+    await syncMap(db, rows);
+    expect(await eateries()).toMatchObject([
+      {
+        conceptId: 2,
+        name: "New name",
+        roomName: "101",
+        scrapedAt: new Date("2026-12-20T05:00:00Z"),
+      },
+    ]);
+  });
+
+  test("full rebuild restores dining against the rebuilt map", async () => {
+    const rows = buildRows(fixture());
+    await rebuildMap(db, { ...rows, eateries: diningRows(rows) });
+    expect(await eateries()).toMatchObject([point, { buildingCode: "TEST", roomName: "101" }]);
+    expect(await db.select().from(poi)).toEqual([]);
+  });
 
   test("a late database constraint failure rolls back earlier map writes", async () => {
     const rows = buildRows(fixture());
     rows.rooms[0]!.type = "Updated Room";
-    rows.printers[0]!.buildingCode = "INVALID";
+    const before = await eateries();
+    rows.eateries = diningRows(rows);
+    rows.eateries[1]!.roomName = "INVALID";
     await expect(syncMap(db, rows)).rejects.toThrow();
     expect(await db.select().from(room)).toMatchObject([{ type: "Room" }]);
     expect(await db.select().from(printer)).toMatchObject([{ buildingCode: "TEST" }]);
+    expect(await eateries()).toEqual(before);
   });
 
   test("full rebuild can remove Rooms and does not repopulate POIs or Eateries", async () => {

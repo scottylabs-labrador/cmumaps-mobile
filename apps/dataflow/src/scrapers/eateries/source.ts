@@ -1,15 +1,6 @@
 import { load } from "cheerio";
 
-export interface ScrapedEatery {
-  conceptId: number;
-  name: string;
-  location: string;
-  description: string | null;
-  imageUrl: string | null;
-  menuUrl: string | null;
-  hours: { start: number; end: number }[];
-  publishedScheduleDates: string[];
-}
+import type { ScrapedEatery } from "../../schemas/eateries.ts";
 
 const base = "https://apps.studentaffairs.cmu.edu/dining/conceptinfo/";
 const months =
@@ -53,8 +44,7 @@ function clock(text: string) {
 
 function parseSchedule(rows: string[], now: number) {
   if (!rows.length) throw new Error("Missing dining schedule");
-  const hours: ScrapedEatery["hours"] = [];
-  const dates = new Set<string>();
+  const schedule: ScrapedEatery["schedule"] = {};
   for (const row of rows) {
     const match = /^\w+ (\w+) (\d{1,2}),\s*(.+)$/.exec(clean(row));
     const month = months.indexOf(match?.[1] ?? "");
@@ -67,7 +57,7 @@ function parseSchedule(rows: string[], now: number) {
       .reduce((a, b) => (Math.abs(a - now) <= Math.abs(b - now) ? a : b));
     if (new Date(midnight).getUTCMonth() !== month) throw new Error(`Invalid dining date: ${row}`);
     // The UTC fields here represent the published Pittsburgh calendar date.
-    dates.add(new Date(midnight).toISOString().slice(0, 10));
+    const hours = (schedule[new Date(midnight).toISOString().slice(0, 10)] ??= []);
     for (const part of match[3].split(/[,;]/).map((s) => s.trim())) {
       if (/^closed$/i.test(part)) continue;
       let start = 0;
@@ -85,14 +75,7 @@ function parseSchedule(rows: string[], now: number) {
       });
     }
   }
-  // Touching intervals are one stretch of open time, such as a 24 hour day followed by another.
-  const merged: ScrapedEatery["hours"] = [];
-  for (const interval of hours.sort((a, b) => a.start - b.start)) {
-    const last = merged.at(-1);
-    if (last && interval.start <= last.end) last.end = Math.max(last.end, interval.end);
-    else merged.push({ ...interval });
-  }
-  return { hours: merged, publishedScheduleDates: [...dates].sort() };
+  return schedule;
 }
 
 async function getPage(url: string) {
@@ -147,7 +130,7 @@ export async function fetchEateries(): Promise<ScrapedEatery[]> {
       description: clean(description.text()) || null,
       imageUrl: optionalUrl(root.find(".conceptImage img").attr("src"), pageBase),
       menuUrl: optionalUrl(root.find("a#getMenu").attr("href"), pageBase),
-      ...parseSchedule(
+      schedule: parseSchedule(
         root
           .find(".nextSevenSchedule .schedule li")
           .map((_, e) => detail(e).text())

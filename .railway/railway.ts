@@ -36,8 +36,8 @@ export default defineRailway(() => {
     },
   });
 
-  // Daily at 05:00 UTC (midnight EST, 1:00 a.m. EDT). Shared by the main project's daily jobs.
-  const dailyCron = "0 5 * * *";
+  // Daily at 06:00 UTC (1:00 a.m. EST, 2:00 a.m. EDT).
+  const dailyCron = "0 6 * * *";
 
   const deserializer = service("@cmumaps/deserializer", {
     source: repo,
@@ -57,6 +57,8 @@ export default defineRailway(() => {
         "/packages/db/src/**",
         "/packages/db/drizzle/**",
         "/apps/dataflow/src/deserializer/**",
+        "/apps/dataflow/src/scrapers/eateries/targets.ts",
+        "/apps/dataflow/src/schemas/eateries.ts",
         "/apps/dataflow/src/schemas/floorplans.ts",
         "/apps/dataflow/src/schemas/map.ts",
         "/apps/dataflow/src/schemas/printers.ts",
@@ -94,34 +96,26 @@ export default defineRailway(() => {
         "/patches/**",
         "/apps/dataflow/Dockerfile",
         "/apps/dataflow/package.json",
-        "/apps/dataflow/src/utils/refresh.ts",
         "/apps/dataflow/src/utils/slack.ts",
+        "/apps/dataflow/src/utils/s3.ts",
+        "/apps/dataflow/src/schemas/eateries.ts",
         "/packages/common/package.json",
         "/packages/db/package.json",
-        "/packages/db/src/**",
-        "/packages/db/drizzle/**",
-        "/apps/dataflow/src/schemas/eateries.ts",
         "/apps/dataflow/src/scrapers/eateries/**",
-        "/apps/dataflow/src/utils/s3.ts",
       ],
     },
     deploy: {
-      cronSchedule: dailyCron,
+      // Daily at 05:00 UTC (midnight EST, 1:00 a.m. EDT), before the deserializer.
+      cronSchedule: "0 5 * * *",
       restartPolicyType: "NEVER",
-      startCommand: "bun apps/dataflow/src/scrapers/eateries/populate.ts --require-refresh",
+      startCommand: "bun apps/dataflow/src/scrapers/eateries/snapshot.ts",
     },
     env: {
-      AUTH_CLIENT_ID: "${{shared.AUTH_CLIENT_ID}}",
-      AUTH_CLIENT_SECRET: "${{shared.AUTH_CLIENT_SECRET}}",
-      AUTH_ISSUER: "${{shared.AUTH_ISSUER}}",
-      SERVER_URL:
-        "http://${{@cmumaps/server.RAILWAY_PRIVATE_DOMAIN}}:${{@cmumaps/server.SERVER_PORT}}",
-      DATABASE_URL: "${{@cmumaps/db.DATABASE_URL}}",
-      SLACK_DATAFLOW_WEBHOOK_URL: "${{shared.SLACK_DATAFLOW_WEBHOOK_URL}}",
       S3_ACCESS_KEY: "${{shared.S3_ACCESS_KEY}}",
       S3_BUCKET: "${{shared.S3_BUCKET}}",
       S3_ENDPOINT: "${{shared.S3_ENDPOINT}}",
       S3_SECRET_KEY: "${{shared.S3_SECRET_KEY}}",
+      SLACK_DATAFLOW_WEBHOOK_URL: "${{shared.SLACK_DATAFLOW_WEBHOOK_URL}}",
     },
   });
 

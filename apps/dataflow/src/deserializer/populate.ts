@@ -1,5 +1,6 @@
-import { alias, building, edge, floor, node, printer, room } from "@cmumaps/db/schema";
+import { alias, building, eatery, edge, floor, node, printer, room } from "@cmumaps/db/schema";
 import { sql } from "drizzle-orm";
+import { buildEateryRows } from "./eateries.ts";
 import { buildPrinterRows } from "./printers.ts";
 import {
   readRefreshConfig,
@@ -23,8 +24,12 @@ export interface Rows {
   nodes: (typeof node.$inferInsert)[];
   edges: (typeof edge.$inferInsert)[];
   printers: (typeof printer.$inferInsert)[];
+  eateries?: (typeof eatery.$inferInsert)[];
 }
 
+export interface ImportRows extends Rows {
+  omittedEateries: string[];
+}
 function aliasesFor(buildingCode: string, roomName: string, roomFile: RoomFile): Rows["aliases"] {
   const names = roomFile.aliases ?? [];
   const display = roomFile.displayAlias;
@@ -45,7 +50,7 @@ function aliasesFor(buildingCode: string, roomName: string, roomFile: RoomFile):
     }));
 }
 
-export function buildRows(files: FloorplanFiles): Rows {
+export function buildRows(files: FloorplanFiles): ImportRows {
   const buildings: Rows["buildings"] = [];
   for (const [buildingCode, entry] of Object.entries(files.buildings)) {
     buildings.push({
@@ -153,7 +158,18 @@ export function buildRows(files: FloorplanFiles): Rows {
   }
 
   const printers = buildPrinterRows(files.printers, { buildings, floors, rooms });
-  return { buildings, floors, rooms, aliases, nodes, edges, printers };
+  const dining = files.eateries && buildEateryRows(files.eateries, rooms, files.eateryTargets);
+  return {
+    buildings,
+    floors,
+    rooms,
+    aliases,
+    nodes,
+    edges,
+    printers,
+    ...(dining && { eateries: dining.rows }),
+    omittedEateries: dining?.omitted ?? [],
+  };
 }
 
 async function insertChunks<T>(rows: T[], insert: (chunk: T[]) => Promise<unknown>): Promise<void> {
@@ -180,6 +196,7 @@ export async function rebuildMap(
     await insertChunks(rows.nodes, (chunk) => tx.insert(node).values(chunk));
     await insertChunks(rows.edges, (chunk) => tx.insert(edge).values(chunk));
     await insertChunks(rows.printers, (chunk) => tx.insert(printer).values(chunk));
+    await insertChunks(rows.eateries ?? [], (chunk) => tx.insert(eatery).values(chunk));
   });
 }
 
@@ -201,12 +218,16 @@ async function main() {
         if (fullRebuild) await rebuildMap(db, rows);
         else await syncMap(db, rows);
         console.log(
-          `Populated ${rows.buildings.length} buildings, ${rows.floors.length} floors, ${rows.rooms.length} rooms, ${rows.aliases.length} aliases, ${rows.nodes.length} nodes, ${rows.edges.length} edges, ${rows.printers.length} printers`,
+          `Populated ${rows.buildings.length} buildings, ${rows.floors.length} floors, ${rows.rooms.length} rooms, ${rows.aliases.length} aliases, ${rows.nodes.length} nodes, ${rows.edges.length} edges, ${rows.printers.length} printers${rows.eateries ? `, ${rows.eateries.length} eateries` : ""}`,
         );
       },
       refresh && (() => requestMapAndEateryCacheRebuild(refresh)),
     );
     if (refresh) console.log("Server map and Eatery caches rebuilt");
+    if (rows.omittedEateries.length) {
+      for (const omission of rows.omittedEateries) console.error(`Omitted ${omission}`);
+      throw new Error(`Map committed, but ${rows.omittedEateries.length} eateries were omitted`);
+    }
   } finally {
     // A cron run has to exit. The Postgres pool would otherwise keep the process open.
     await db.$client.end();

@@ -92,6 +92,43 @@ test("loadFloorplansFromDir reads required files including printers", async () =
       displayAlias: "Map label",
     });
     expect(files.printers).toEqual(printers);
+    expect(files.eateries).toBeUndefined();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("local import validates and reads the dining snapshot and its targets together", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "floorplans-"));
+  try {
+    await writeRequired(dir);
+    const path = join(dir, "eateries.json");
+    const snapshot = {
+      scrapedAt: "2026-12-20T05:00:00Z",
+      listings: [
+        {
+          conceptId: 94,
+          name: "La Prima",
+          location: "Wean",
+          description: null,
+          imageUrl: null,
+          menuUrl: null,
+          schedule: { "2026-12-20": [] },
+        },
+      ],
+    };
+    await writeFile(path, JSON.stringify(snapshot));
+    const targetsPath = join(dir, "eatery-targets.json");
+    await expect(loadFloorplansFromDir(dir)).rejects.toThrow("eatery-targets.json");
+    await writeFile(targetsPath, "{}");
+    await expect(loadFloorplansFromDir(dir)).rejects.toThrow("eatery-targets.json");
+    const target = { buildingCode: "WEH", floorLevel: "1", room: "100 ?" };
+    await writeFile(targetsPath, JSON.stringify({ "94": target }));
+    const files = await loadFloorplansFromDir(dir);
+    expect(files.eateries).toEqual(snapshot);
+    expect(files.eateryTargets).toEqual(new Map([[94, target]]));
+    await writeFile(path, JSON.stringify({ ...snapshot, listings: [] }));
+    await expect(loadFloorplansFromDir(dir)).rejects.toThrow();
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

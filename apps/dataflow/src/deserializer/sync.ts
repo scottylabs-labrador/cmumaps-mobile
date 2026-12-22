@@ -1,4 +1,5 @@
 import type { Database } from "@cmumaps/db";
+import { eatery } from "@cmumaps/db/schema";
 import { sql } from "drizzle-orm";
 import type { Rows } from "./populate.ts";
 
@@ -143,12 +144,6 @@ export async function syncMap(db: Database, rows: Rows) {
     await edges.stage(tx, rows.edges);
     await printers.stage(tx, rows.printers);
 
-    // Serialize map writers. Eatery population takes a conflicting lock on Room.
-    // Cache readers can still read the prior committed snapshot.
-    await tx.execute(sql`
-      LOCK TABLE "Building", "Floor", "Room", "Alias", "Node", "Edge", "Poi", "Printer"
-      IN SHARE ROW EXCLUSIVE MODE
-    `);
     await assertMapCoverage(tx);
 
     await buildings.upsert(tx);
@@ -171,5 +166,9 @@ export async function syncMap(db: Database, rows: Rows) {
     await nodes.prune(tx);
     await printers.prune(tx);
     await printers.upsert(tx);
+    if (rows.eateries) {
+      await tx.delete(eatery);
+      await tx.insert(eatery).values(rows.eateries);
+    }
   });
 }

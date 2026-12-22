@@ -14,10 +14,10 @@
     "deploy:25live": "secretspec run -P local -f src/scrapers/25live/secretspec.toml -- bun src/scrapers/25live/deploy.ts",
     "populate": "secretspec run -P local -f src/deserializer/secretspec.toml -- bun src/deserializer/populate.ts",
     "populate:daily": "bun src/deserializer/populate.ts --require-refresh",
-    "populate:eateries": "secretspec run -P local -f src/scrapers/eateries/secretspec.toml -- bun src/scrapers/eateries/populate.ts",
     "populate:full": "secretspec run -P local -f src/deserializer/secretspec.toml -- bun src/deserializer/populate.ts --full-rebuild",
     "populate:local": "secretspec run -P local -f src/deserializer/secretspec.toml -- bun src/deserializer/populate.ts --local",
     "scrape:25live": "bun src/scrapers/25live/25live.ts",
+    "scrape:eateries": "secretspec run -P local -- bun src/scrapers/eateries/snapshot.ts",
     "scrape:printers": "secretspec run -P local -- bun src/scrapers/printers/printer.ts",
     "snapshot:local": "secretspec run -P local -f src/snapshot/secretspec.toml -- bun src/snapshot/snapshot.ts"
   },

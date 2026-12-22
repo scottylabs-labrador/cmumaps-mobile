@@ -55,3 +55,5 @@ export const eateryTargetsSchema = z
   .refine((targets) => Object.keys(targets).length > 0, "Expected at least one eatery target");
 
 export type EateryTarget = z.infer<typeof eateryTargetSchema>;
+export type ScrapedEatery = z.infer<typeof listingSchema>;
+export type EaterySnapshot = z.infer<typeof eateriesSchema>;

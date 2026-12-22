@@ -74,8 +74,7 @@ test("reads name, location, description, image, and menu from the official pages
       description: "Authentic Chinese cuisine. Boba tea too.",
       imageUrl: "https://img.example/pics/110.jpg",
       menuUrl: "https://menus.example/110.pdf",
-      hours: [{ start: ny("2026-12-16T11:00"), end: ny("2026-12-16T19:00") }],
-      publishedScheduleDates: ["2026-12-16"],
+      schedule: { "2026-12-16": [{ start: ny("2026-12-16T11:00"), end: ny("2026-12-16T19:00") }] },
     },
   ]);
 });
@@ -87,8 +86,7 @@ test("has no menu link when CMU Dining publishes none", async () => {
   });
   const [eatery] = await fetchEateries();
   expect(eatery?.menuUrl).toBeNull();
-  expect(eatery?.hours).toEqual([]);
-  expect(eatery?.publishedScheduleDates).toEqual(["2026-12-16"]);
+  expect(eatery?.schedule).toEqual({ "2026-12-16": [] });
 });
 
 test("handles closed days, overnight hours, and several ranges in one day", async () => {
@@ -105,13 +103,14 @@ test("handles closed days, overnight hours, and several ranges in one day", asyn
     ),
   });
   const [eatery] = await fetchEateries();
-  expect(eatery?.hours).toEqual([
-    { start: ny("2026-12-16T08:00"), end: ny("2026-12-16T14:00") },
-    // Closing at 2:00 AM ends on Thursday, which is otherwise closed.
-    { start: ny("2026-12-16T17:00"), end: ny("2026-12-17T02:00") },
-    { start: ny("2026-12-18T11:30"), end: ny("2026-12-18T13:00") },
-  ]);
-  expect(eatery?.publishedScheduleDates).toEqual(["2026-12-16", "2026-12-17", "2026-12-18"]);
+  expect(eatery?.schedule).toEqual({
+    "2026-12-16": [
+      { start: ny("2026-12-16T08:00"), end: ny("2026-12-16T14:00") },
+      { start: ny("2026-12-16T17:00"), end: ny("2026-12-17T02:00") },
+    ],
+    "2026-12-17": [],
+    "2026-12-18": [{ start: ny("2026-12-18T11:30"), end: ny("2026-12-18T13:00") }],
+  });
 });
 
 test("does not infer published dates from gaps or overnight hours", async () => {
@@ -124,11 +123,13 @@ test("does not infer published dates from gaps or overnight hours", async () => 
     ),
   });
   const [eatery] = await fetchEateries();
-  expect(eatery?.hours).toEqual([{ start: ny("2026-12-16T21:00"), end: ny("2026-12-17T02:00") }]);
-  expect(eatery?.publishedScheduleDates).toEqual(["2026-12-16", "2026-12-19"]);
+  expect(eatery?.schedule).toEqual({
+    "2026-12-16": [{ start: ny("2026-12-16T21:00"), end: ny("2026-12-17T02:00") }],
+    "2026-12-19": [],
+  });
 });
 
-test("merges back-to-back 24 hour days into one interval", async () => {
+test("keeps back-to-back 24 hour days under their published dates", async () => {
   serve({
     [LIST]: html(list([1])),
     [concept(1)]: html(
@@ -138,7 +139,10 @@ test("merges back-to-back 24 hour days into one interval", async () => {
     ),
   });
   const [eatery] = await fetchEateries();
-  expect(eatery?.hours).toEqual([{ start: ny("2026-12-16T00:00"), end: ny("2026-12-18T00:00") }]);
+  expect(eatery?.schedule).toEqual({
+    "2026-12-16": [{ start: ny("2026-12-16T00:00"), end: ny("2026-12-17T00:00") }],
+    "2026-12-17": [{ start: ny("2026-12-17T00:00"), end: ny("2026-12-18T00:00") }],
+  });
 });
 
 test("uses Pittsburgh time across a daylight saving change", async () => {
@@ -153,7 +157,7 @@ test("uses Pittsburgh time across a daylight saving change", async () => {
   });
   const [eatery] = await fetchEateries();
   // Clocks moved forward at 2:00 AM on March 8, so the same wall clock is an hour earlier in UTC.
-  expect(eatery?.hours).toEqual([
+  expect(Object.values(eatery?.schedule ?? {}).flat()).toEqual([
     {
       start: Date.parse("2026-03-07T09:00:00-05:00"),
       end: Date.parse("2026-03-07T17:00:00-05:00"),
@@ -179,11 +183,12 @@ test("reads the year from the page date when the week crosses New Year", async (
     ),
   });
   const [eatery] = await fetchEateries();
-  expect(eatery?.hours.map((h) => h.start)).toEqual([
-    ny("2026-12-31T09:00"),
-    ny("2027-01-01T09:00"),
-  ]);
-  expect(eatery?.publishedScheduleDates).toEqual(["2026-12-31", "2027-01-01"]);
+  expect(
+    Object.values(eatery?.schedule ?? {})
+      .flat()
+      .map((h) => h.start),
+  ).toEqual([ny("2026-12-31T09:00"), ny("2027-01-01T09:00")]);
+  expect(Object.keys(eatery?.schedule ?? {})).toEqual(["2026-12-31", "2027-01-01"]);
 });
 
 test("fails rather than publishing a partial list", async () => {

@@ -2,7 +2,7 @@ import type { Database } from "@cmumaps/db";
 import { eatery, room } from "@cmumaps/db/schema";
 import { and, eq, or, sql } from "drizzle-orm";
 import { readRefreshConfig, refillThenRefresh, requestCacheRebuild } from "../../utils/refresh.ts";
-import { type EateryTarget, eateryMenuUrls, loadEateryTargets } from "./targets.ts";
+import { type EateryTarget, loadEateryTargets } from "./targets.ts";
 import { fetchEateries, type ScrapedEatery } from "./source.ts";
 
 type Row = typeof eatery.$inferInsert;
@@ -64,12 +64,10 @@ export async function populateEateries(
   {
     scrape = fetchEateries,
     targets,
-    menuUrls = eateryMenuUrls,
     dryRun = false,
   }: {
     scrape?: () => Promise<ScrapedEatery[]>;
     targets: ReadonlyMap<number, EateryTarget>;
-    menuUrls?: ReadonlyMap<number, string>;
     dryRun?: boolean;
   },
 ): Promise<PopulateResult> {
@@ -112,8 +110,7 @@ export async function populateEateries(
         }
       }
       if (destination) {
-        const menuUrl = listing.menuUrl ?? menuUrls.get(listing.conceptId) ?? null;
-        rows.push({ ...listing, ...destination, menuUrl, scrapedAt });
+        rows.push({ ...listing, ...destination, scrapedAt });
       }
     }
     if (!dryRun) {

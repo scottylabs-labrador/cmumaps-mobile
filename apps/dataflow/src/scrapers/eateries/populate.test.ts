@@ -270,20 +270,20 @@ describe.skipIf(!admin)("populateEateries", () => {
     expect(row?.scrapedAt).toBeInstanceOf(Date);
   });
 
-  test("fills a missing menu link from the override, but never replaces a published one", async () => {
-    const menuUrls = new Map([
-      [1, "https://override.example/1.pdf"],
-      [2, "https://override.example/2.pdf"],
-    ]);
+  test("stores only published menu links and clears links when no longer published", async () => {
+    const menuUrl = "https://cmu.example/2.pdf";
     await populateEateries(db, {
-      scrape: async () => [listing(1), { ...listing(2), menuUrl: "https://cmu.example/2.pdf" }],
+      scrape: async () => [{ ...listing(1), menuUrl: "https://cmu.example/1.pdf" }],
       targets,
-      menuUrls,
+    });
+    await populateEateries(db, {
+      scrape: async () => [listing(1), { ...listing(2), menuUrl }],
+      targets,
     });
     const menus = await db.select({ id: eatery.conceptId, menu: eatery.menuUrl }).from(eatery);
     expect(menus.toSorted((a, b) => a.id - b.id)).toEqual([
-      { id: 1, menu: "https://override.example/1.pdf" },
-      { id: 2, menu: "https://cmu.example/2.pdf" },
+      { id: 1, menu: null },
+      { id: 2, menu: menuUrl },
     ]);
   });
 

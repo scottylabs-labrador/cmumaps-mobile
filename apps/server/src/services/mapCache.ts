@@ -1,5 +1,4 @@
 import { db } from "@cmumaps/db/client";
-import { sql } from "drizzle-orm";
 import { getSearchContext } from "../utils/search/build.ts";
 import { buildGraph } from "./pathService.ts";
 import { createRefreshableSnapshot } from "./refreshableSnapshot.ts";
@@ -7,11 +6,6 @@ import { createRefreshableSnapshot } from "./refreshableSnapshot.ts";
 export const mapCache = createRefreshableSnapshot(async () => {
   return db.transaction(
     async (tx) => {
-      // Lock the tables we read in dataflow's TRUNCATE order before taking a
-      // snapshot. TRUNCATE is not MVCC-safe.
-      await tx.execute(
-        sql`LOCK TABLE "Building", "Floor", "Room", "Alias", "Node", "Edge", "Printer" IN ACCESS SHARE MODE`,
-      );
       const graph = await buildGraph(tx);
       const search = await getSearchContext(tx, graph);
       const buildings = await tx.query.building.findMany();

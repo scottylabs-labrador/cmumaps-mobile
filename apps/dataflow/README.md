@@ -48,7 +48,7 @@ A rejected import exits `1`, logs the reason, writes nothing, and does not refre
 Fix incomplete or invalid exports and rerun the sync. Use the manual rebuild only for a
 reviewed replacement that intentionally drops or changes protected keys.
 
-In Railway, `@cmumaps/deserializer` runs the map-only `populate:daily` script at 08:00 UTC,
+In Railway, `@cmumaps/deserializer` runs the map-only `populate:daily` script at 05:00 UTC,
 on demand via **Run now**, and in pre-deploy on watched changes. It never fetches CMU Dining.
 After a successful database commit, the job requires a refresh of both server caches.
 
@@ -135,7 +135,7 @@ the street level shown on the [CMU Housing plan](https://www.cmu.edu/housing/our
 
 ## Data snapshot
 
-The `@cmumaps/snapshot` Railway job runs daily at 08:00 UTC, the same time as the
+The `@cmumaps/snapshot` Railway job runs daily at 05:00 UTC, the same time as the
 deserializer. It reads `buildings.json`, `placements.json`, `rooms.json`, `outlines.json`,
 `graph.json`, `printers.json`, and `25live-rooms.json` from the S3 bucket root and mirrors them into the root of the
 `scottylabs-labrador/cmumaps-data` repository (the `data` submodule). It validates the
@@ -170,7 +170,7 @@ bun run --filter @cmumaps/dataflow snapshot:local
 
 ## Campus eateries
 
-The `@cmumaps/eateries` Railway job scrapes CMU Dining directly into PostgreSQL at 08:00 UTC,
+The `@cmumaps/eateries` Railway job scrapes CMU Dining directly into PostgreSQL at 05:00 UTC,
 on demand via **Run now**, and in pre-deploy on watched changes. It uses the private server URL
 and has no S3 variables. It runs independently of the map job, with no dependency on which
 cron runs first. Eatery data is not stored in S3.

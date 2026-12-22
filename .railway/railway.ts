@@ -37,8 +37,8 @@ export default defineRailway(() => {
     },
   });
 
-  // 08:00 UTC, which is 03:00 or 04:00 in Pittsburgh. Shared by every daily data job.
-  const dailyCron = "0 8 * * *";
+  // Daily at 05:00 UTC (midnight EST, 1:00 a.m. EDT). Shared by the main project's daily jobs.
+  const dailyCron = "0 5 * * *";
 
   const deserializer = service("@cmumaps/deserializer", {
     source: repo,

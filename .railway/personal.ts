@@ -20,9 +20,9 @@ export default defineRailway(() => {
       dockerfilePath: "/apps/dataflow/src/scrapers/25live/Dockerfile",
     },
     deploy: {
-      // Daily at 07:00 UTC (2:00 a.m. EST, 3:00 a.m. EDT), one hour before the deserializer.
+      // Daily at 04:00 UTC (11:00 p.m. EST, midnight EDT), one hour before the deserializer.
       // After a manual upload, trigger a cron run to use the mounted Chromium profile.
-      cronSchedule: "0 7 * * *",
+      cronSchedule: "0 4 * * *",
       requiredMountPath: "/profile",
       restartPolicyType: "NEVER",
       startCommand:

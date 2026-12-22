@@ -189,7 +189,22 @@ export default defineRailway(() => {
     },
   });
 
+  const media = service("@cmumaps/media", {
+    source: repo,
+    build: {
+      builder: "DOCKERFILE",
+      dockerfilePath: "/apps/media/Dockerfile",
+      watchPatterns: [
+        "/.dockerignore",
+        "/apps/media/**",
+        "/apps/mobile/assets/location_images/building_room_images/**",
+      ],
+    },
+    deploy: { healthcheckPath: "/health" },
+    env: { PORT: "8080" },
+  });
+
   return project("CMU Maps", {
-    resources: [db, server, deserializer, eateries, snapshot, printer, postgresVolume],
+    resources: [db, server, deserializer, eateries, snapshot, printer, media, postgresVolume],
   });
 });

@@ -17,6 +17,9 @@ insert_final_newline = true
 # Drizzle Kit writes migration SQL with tabs.
 indent_style = tab
 
+[Caddyfile]
+indent_style = tab
+
 [*.md]
 # Disable indentation for Markdown files, since
 # for an unordered list nested inside an ordered list,

@@ -1,7 +1,12 @@
 import { type CheerioAPI, load } from "cheerio";
 import { buildPrinterRows } from "../../deserializer/printers.ts";
 import { readRoomMetadata } from "../../schemas/floorplans.ts";
-import { buildingsSchema, placementsSchema } from "../../schemas/map.ts";
+import {
+  BUILDINGS_FILE,
+  buildingsSchema,
+  PLACEMENTS_FILE,
+  placementsSchema,
+} from "../../schemas/map.ts";
 import {
   PRINTERS_KEY,
   type PrinterListing,
@@ -262,8 +267,8 @@ async function run() {
   const { createS3Client, readS3Env } = await import("../../utils/s3.ts");
   const { readJson, writeJson } = createS3Client(readS3Env());
   const [rawBuildings, rawPlacements, floorplans] = await Promise.all([
-    readJson("buildings.json"),
-    readJson("placements.json"),
+    readJson(BUILDINGS_FILE),
+    readJson(PLACEMENTS_FILE),
     readRoomMetadata(readJson),
   ]);
   const map: PrinterMap = {

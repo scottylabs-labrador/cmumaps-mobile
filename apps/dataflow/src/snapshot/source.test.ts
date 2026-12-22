@@ -133,6 +133,7 @@ test("ignores 25Live object key moves, including inside array entries", async ()
   const after = {
     "42": {
       ...mappedRoom,
+      mapTarget: { roomId: "100", floorLevel: "1", buildingCode: "WEH" },
       layout: layout.map(({ default_layout, ...entry }) => ({ default_layout, ...entry })),
       assign_buffer: { assign_buffer_duration: "P60D", assign_buffer_perm: "assign" },
     },
@@ -141,11 +142,75 @@ test("ignores 25Live object key moves, including inside array entries", async ()
   const files = await readSnapshotFiles(reader({ [key]: encode(before) }));
   await expect(readSnapshotFiles(reader({ [key]: encode(after) }))).resolves.toEqual(files);
   const text = new TextDecoder().decode(files.find(({ path }) => path === key)?.bytes);
-  expect(JSON.parse(text)).toEqual(before);
-  expect(Object.keys(JSON.parse(text)["42"].assign_buffer)).toEqual([
-    "assign_buffer_duration",
-    "assign_buffer_perm",
+  const room = JSON.parse(text)["42"];
+  expect(room).toEqual(before["42"]);
+  expect(Object.keys(room)).toEqual([
+    "mapTarget",
+    "space_name",
+    "formal_name",
+    "partition_id",
+    "partition_name",
+    "max_capacity",
+    "waitlist",
+    "always_shared",
+    "assign_buffer",
+    "category",
+    "feature",
+    "layout",
   ]);
+  expect(Object.keys(room.mapTarget)).toEqual(["buildingCode", "floorLevel", "roomId"]);
+  expect(Object.keys(room.assign_buffer)).toEqual(["assign_buffer_perm", "assign_buffer_duration"]);
+  expect(Object.keys(room.layout[0])).toEqual([
+    "layout_id",
+    "layout_name",
+    "layout_capacity",
+    "default_layout",
+  ]);
+});
+
+test("uses schema order without applying transformations to printer values", async () => {
+  const key = "printers.json";
+  const support = [{ href: " https://example.com ", label: " Help ", type: "link" }];
+  const printer = {
+    roomName: null,
+    floorLevel: "1",
+    buildingCode: "WEH",
+    support,
+    copyAndScan: false,
+    duplex: true,
+    tabloid: false,
+    letter: true,
+    color: false,
+    blackAndWhite: true,
+    destination: "Floor 1",
+    sourceBuilding: " Wean Hall ",
+  };
+  const files = await readSnapshotFiles(reader({ [key]: encode([printer]) }));
+  const text = new TextDecoder().decode(files.find(({ path }) => path === key)?.bytes);
+  const [result] = JSON.parse(text);
+  expect(result).toEqual(printer);
+  expect(Object.keys(result)).toEqual(Object.keys(printer).reverse());
+  expect(Object.keys(result.support[0])).toEqual(["type", "label", "href"]);
+});
+
+test("sorts dynamic keys and untyped objects while preserving schema order around them", async () => {
+  const key = "graph.json";
+  const node = (id: string) => ({
+    id,
+    floor: { level: "1", buildingCode: "WEH" },
+    coordinate: { longitude: -79.94, latitude: 40.44 },
+    neighbors: { z: { toFloorInfo: { z: 1, a: { z: 2, a: 3 } }, dist: 5 }, a: { dist: 6 } },
+  });
+  const input = { z: node("z"), a: node("a") };
+  const files = await readSnapshotFiles(reader({ [key]: encode(input) }));
+  const text = new TextDecoder().decode(files.find(({ path }) => path === key)?.bytes);
+  const result = JSON.parse(text);
+  expect(result).toEqual(input);
+  expect(Object.keys(result)).toEqual(["a", "z"]);
+  expect(Object.keys(result.z)).toEqual(["neighbors", "coordinate", "floor", "id"]);
+  expect(Object.keys(result.z.neighbors)).toEqual(["a", "z"]);
+  expect(Object.keys(result.z.neighbors.z)).toEqual(["dist", "toFloorInfo"]);
+  expect(Object.keys(result.z.neighbors.z.toFloorInfo.a)).toEqual(["a", "z"]);
 });
 
 test("produces identical GitHub files for compact and formatted bucket JSON", async () => {
@@ -194,6 +259,14 @@ test("writes all floor-keyed snapshots in shared floor order without dropping fl
     const keys = [...text.matchAll(/^    "([^"]+)":/gm)].map((match) => match[1]);
     expect(keys).toEqual(["B", "BM", "A", "AM", "L", "G", "1", "1M", "M", "2", "4M", "B.5", "12"]);
     expect(JSON.parse(text)).toEqual(JSON.parse(decoder.decode(input[path])));
+    if (path === "placements.json") {
+      expect(Object.keys(JSON.parse(text).WEH.B)).toEqual([
+        "geoCenter",
+        "scale",
+        "angle",
+        "localCenter",
+      ]);
+    }
   }
   await expect(readSnapshotFiles(reader(overrides([...inputLevels].reverse())))).resolves.toEqual(
     files,

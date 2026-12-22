@@ -1,14 +1,23 @@
 import { FLOOR_LEVEL_ORDER } from "@cmumaps/common";
+import { z } from "zod";
 import { TWENTY_FIVE_LIVE_ROOMS_KEY, twentyFiveLiveRoomsSchema } from "../schemas/25live-rooms.ts";
 import { joinFloorplans, OUTLINES_FILE, ROOMS_FILE } from "../schemas/floorplans.ts";
-import { buildingsSchema, graphSchema, placementsSchema } from "../schemas/map.ts";
+import {
+  BUILDINGS_FILE,
+  buildingsSchema,
+  floorplanMetadataSchema,
+  floorplanOutlinesSchema,
+  GRAPH_FILE,
+  graphSchema,
+  PLACEMENTS_FILE,
+  placementsSchema,
+} from "../schemas/map.ts";
 import { PRINTERS_KEY, printersSchema } from "../schemas/printers.ts";
 
 interface SnapshotSource {
   /** File name shared by the S3 bucket root and the data repository root. */
   key: string;
-  /** Room metadata and outlines are validated together by joinFloorplans. */
-  validate?: (data: unknown) => void;
+  schema: z.ZodType;
   /** Rejects unknown floor keys and writes each building's floors in FLOOR_LEVEL_ORDER. */
   floorOrdered?: boolean;
 }
@@ -19,29 +28,13 @@ export interface SnapshotFile {
 }
 
 export const SNAPSHOT_SOURCES: readonly SnapshotSource[] = [
-  {
-    key: TWENTY_FIVE_LIVE_ROOMS_KEY,
-    validate: (data) => twentyFiveLiveRoomsSchema.parse(data),
-  },
-  {
-    key: "buildings.json",
-    validate: (data) => buildingsSchema.parse(data),
-  },
-  {
-    key: "graph.json",
-    validate: (data) => graphSchema.parse(data),
-  },
-  { key: OUTLINES_FILE, floorOrdered: true },
-  {
-    key: "placements.json",
-    validate: (data) => placementsSchema.parse(data),
-    floorOrdered: true,
-  },
-  {
-    key: PRINTERS_KEY,
-    validate: (data) => printersSchema.parse(data),
-  },
-  { key: ROOMS_FILE, floorOrdered: true },
+  { key: TWENTY_FIVE_LIVE_ROOMS_KEY, schema: twentyFiveLiveRoomsSchema },
+  { key: BUILDINGS_FILE, schema: buildingsSchema },
+  { key: GRAPH_FILE, schema: graphSchema },
+  { key: OUTLINES_FILE, schema: floorplanOutlinesSchema, floorOrdered: true },
+  { key: PLACEMENTS_FILE, schema: placementsSchema, floorOrdered: true },
+  { key: PRINTERS_KEY, schema: printersSchema },
+  { key: ROOMS_FILE, schema: floorplanMetadataSchema, floorOrdered: true },
 ];
 
 /** Reads one object as raw bytes. */
@@ -64,24 +57,55 @@ function checkFloorKeys(path: string, data: unknown): void {
   }
 }
 
-/** Formats validated JSON independently of input key order, without reordering arrays. */
-function format(data: unknown, floorOrdered?: boolean): Uint8Array {
+type SchemaHint = z.core.$ZodType;
+
+function resolveSchema(schema: SchemaHint | undefined, value: object): SchemaHint | undefined {
+  if (schema instanceof z.ZodOptional || schema instanceof z.ZodNullable) {
+    return resolveSchema(schema.unwrap(), value);
+  }
+  if (schema instanceof z.ZodUnion) {
+    const branch = schema.options.find((option) => z.safeParse(option, value).success);
+    return resolveSchema(branch, value);
+  }
+  return schema;
+}
+
+/** Uses schemas for ordering only. Serializes the original values, including untyped fields. */
+function format(data: unknown, { schema, floorOrdered }: SnapshotSource): Uint8Array {
   const floorMaps = floorOrdered ? new Set(Object.values(data as Record<string, object>)) : null;
+  const schemas = new WeakMap<object, SchemaHint>();
+  function track(value: unknown, hint: SchemaHint | undefined) {
+    if (hint && value !== null && typeof value === "object") schemas.set(value, hint);
+  }
+  track(data, schema);
+
   const json = JSON.stringify(
     data,
     (_key, value: unknown) => {
-      if (value === null || typeof value !== "object" || Array.isArray(value)) return value;
-      if (floorMaps?.has(value)) {
-        const ordered = FLOOR_LEVEL_ORDER.filter((floor) => Object.hasOwn(value, floor));
-        // A normal object would move numeric keys to the front, even if inserted last.
-        return new Proxy(value, { ownKeys: () => ordered });
+      if (value === null || typeof value !== "object") return value;
+      const hint = resolveSchema(schemas.get(value), value);
+      if (Array.isArray(value)) {
+        if (hint instanceof z.ZodArray) {
+          for (const entry of value) track(entry, hint.element);
+        }
+        return value;
       }
       const record = value as Record<string, unknown>;
-      return Object.fromEntries(
-        Object.keys(record)
-          .sort()
-          .map((key) => [key, record[key]]),
-      );
+      let ordered = Object.keys(record).sort();
+      if (hint instanceof z.ZodObject) {
+        const shape = hint.shape;
+        const declared = Object.keys(shape).filter((key) => Object.hasOwn(record, key));
+        ordered = [...declared, ...ordered.filter((key) => !Object.hasOwn(shape, key))];
+        for (const key of declared) track(record[key], shape[key]);
+      } else if (hint instanceof z.ZodRecord) {
+        for (const key of ordered) track(record[key], hint.valueType);
+      }
+      if (floorMaps?.has(value)) {
+        const levels = FLOOR_LEVEL_ORDER.filter((floor) => Object.hasOwn(value, floor));
+        // A normal object would move numeric keys to the front, even if inserted last.
+        return new Proxy(value, { ownKeys: () => levels });
+      }
+      return Object.fromEntries(ordered.map((key) => [key, record[key]]));
     },
     2,
   );
@@ -91,7 +115,7 @@ function format(data: unknown, floorOrdered?: boolean): Uint8Array {
 /** Validates all files and formats their JSON for the data repository. */
 export async function readSnapshotFiles(read: ReadObject): Promise<SnapshotFile[]> {
   const dataByKey = new Map<string, unknown>();
-  for (const { key, validate, floorOrdered } of SNAPSHOT_SOURCES) {
+  for (const { key, schema, floorOrdered } of SNAPSHOT_SOURCES) {
     let bytes: Uint8Array;
     try {
       bytes = await read(key);
@@ -102,7 +126,8 @@ export async function readSnapshotFiles(read: ReadObject): Promise<SnapshotFile[
     let data: unknown;
     try {
       data = decode(bytes);
-      validate?.(data);
+      // joinFloorplans validates these two files together below.
+      if (key !== ROOMS_FILE && key !== OUTLINES_FILE) schema.parse(data);
     } catch (error) {
       throw new Error(`Invalid ${key}`, { cause: error });
     }
@@ -115,8 +140,8 @@ export async function readSnapshotFiles(read: ReadObject): Promise<SnapshotFile[
     const reason = error instanceof Error ? error.message : String(error);
     throw new Error(`Cannot validate room snapshot: ${reason}`, { cause: error });
   }
-  return SNAPSHOT_SOURCES.map(({ key, floorOrdered }) => ({
-    path: key,
-    bytes: format(dataByKey.get(key), floorOrdered),
+  return SNAPSHOT_SOURCES.map((source) => ({
+    path: source.key,
+    bytes: format(dataByKey.get(source.key), source),
   }));
 }

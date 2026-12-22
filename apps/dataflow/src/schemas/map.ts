@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+export const BUILDINGS_FILE = "buildings.json";
+export const GRAPH_FILE = "graph.json";
+export const PLACEMENTS_FILE = "placements.json";
+
 const geoCoordinate = z.strictObject({
   latitude: z.number(),
   longitude: z.number(),

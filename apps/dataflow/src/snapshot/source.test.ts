@@ -115,8 +115,37 @@ test("lists, reads, and formats all seven required snapshots in alphabetical ord
   expect(read.mock.calls.map(([key]) => key)).toEqual(paths);
   expect(files.map((file) => file.path)).toEqual(paths);
   for (const { path, bytes } of files) {
-    expect(new TextDecoder().decode(bytes)).toBe(`${JSON.stringify(objects[path], null, 2)}\n`);
+    const text = new TextDecoder().decode(bytes);
+    const data: unknown = JSON.parse(text);
+    expect(data).toEqual(objects[path]);
+    expect(text).toBe(`${JSON.stringify(data, null, 2)}\n`);
   }
+});
+
+test("ignores 25Live object key moves, including inside array entries", async () => {
+  const key = "25live-rooms.json";
+  const assign_buffer = { assign_buffer_perm: "assign", assign_buffer_duration: "P60D" };
+  const layout = [
+    { layout_id: 2, layout_name: "Seminar", layout_capacity: 12, default_layout: "F" },
+    ...mappedRoom.layout,
+  ];
+  const before = { "42": { assign_buffer, ...mappedRoom, layout } };
+  const after = {
+    "42": {
+      ...mappedRoom,
+      layout: layout.map(({ default_layout, ...entry }) => ({ default_layout, ...entry })),
+      assign_buffer: { assign_buffer_duration: "P60D", assign_buffer_perm: "assign" },
+    },
+  };
+
+  const files = await readSnapshotFiles(reader({ [key]: encode(before) }));
+  await expect(readSnapshotFiles(reader({ [key]: encode(after) }))).resolves.toEqual(files);
+  const text = new TextDecoder().decode(files.find(({ path }) => path === key)?.bytes);
+  expect(JSON.parse(text)).toEqual(before);
+  expect(Object.keys(JSON.parse(text)["42"].assign_buffer)).toEqual([
+    "assign_buffer_duration",
+    "assign_buffer_perm",
+  ]);
 });
 
 test("produces identical GitHub files for compact and formatted bucket JSON", async () => {

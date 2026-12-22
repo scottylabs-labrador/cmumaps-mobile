@@ -140,8 +140,10 @@ deserializer. It reads `buildings.json`, `placements.json`, `rooms.json`, `outli
 `graph.json`, `printers.json`, and `25live-rooms.json` from the S3 bucket root and mirrors them into the root of the
 `scottylabs-labrador/cmumaps-data` repository (the `data` submodule). It validates the
 files before committing and writes them with two-space indentation and a trailing newline,
-regardless of the input formatting. In `placements.json`, `rooms.json`, and `outlines.json`,
-each building's floor keys follow `FLOOR_LEVEL_ORDER` in `@cmumaps/common`. If any
+regardless of the input formatting. It sorts object keys at every depth so changes in key
+order alone do not produce commits. Integer index keys retain JavaScript's numeric order,
+and array order is unchanged. In `placements.json`, `rooms.json`, and `outlines.json`,
+each building's floor keys instead follow `FLOOR_LEVEL_ORDER` in `@cmumaps/common`. If any
 floor key is unlisted, the job reports the file, building, and floor and exits with
 code 1 before committing anything. All seven files are required for the snapshot job. A
 missing or invalid file aborts the sync before any commit. `25live-rooms.json` stores the

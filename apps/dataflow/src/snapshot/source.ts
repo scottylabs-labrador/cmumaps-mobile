@@ -50,7 +50,6 @@ export type ReadObject = (key: string) => Promise<Uint8Array>;
 const decoder = new TextDecoder();
 const encoder = new TextEncoder();
 const decode = (bytes: Uint8Array): unknown => JSON.parse(decoder.decode(bytes));
-const format = (data: unknown) => encoder.encode(`${JSON.stringify(data, null, 2)}\n`);
 const knownFloorLevels = new Set(FLOOR_LEVEL_ORDER);
 
 function checkFloorKeys(path: string, data: unknown): void {
@@ -65,19 +64,28 @@ function checkFloorKeys(path: string, data: unknown): void {
   }
 }
 
-/** Formats a validated building-to-floor map without changing its values. */
-function formatFloorSnapshot(data: unknown): Uint8Array {
-  const floorMaps = data as Record<string, object>;
-  return format(
-    Object.fromEntries(
-      Object.entries(floorMaps).map(([building, floors]) => {
-        const ordered = FLOOR_LEVEL_ORDER.filter((floor) => Object.hasOwn(floors, floor));
-
+/** Formats validated JSON independently of input key order, without reordering arrays. */
+function format(data: unknown, floorOrdered?: boolean): Uint8Array {
+  const floorMaps = floorOrdered ? new Set(Object.values(data as Record<string, object>)) : null;
+  const json = JSON.stringify(
+    data,
+    (_key, value: unknown) => {
+      if (value === null || typeof value !== "object" || Array.isArray(value)) return value;
+      if (floorMaps?.has(value)) {
+        const ordered = FLOOR_LEVEL_ORDER.filter((floor) => Object.hasOwn(value, floor));
         // A normal object would move numeric keys to the front, even if inserted last.
-        return [building, new Proxy(floors, { ownKeys: () => ordered })];
-      }),
-    ),
+        return new Proxy(value, { ownKeys: () => ordered });
+      }
+      const record = value as Record<string, unknown>;
+      return Object.fromEntries(
+        Object.keys(record)
+          .sort()
+          .map((key) => [key, record[key]]),
+      );
+    },
+    2,
   );
+  return encoder.encode(`${json}\n`);
 }
 
 /** Validates all files and formats their JSON for the data repository. */
@@ -107,8 +115,8 @@ export async function readSnapshotFiles(read: ReadObject): Promise<SnapshotFile[
     const reason = error instanceof Error ? error.message : String(error);
     throw new Error(`Cannot validate room snapshot: ${reason}`, { cause: error });
   }
-  return SNAPSHOT_SOURCES.map(({ key, floorOrdered }) => {
-    const data = dataByKey.get(key);
-    return { path: key, bytes: floorOrdered ? formatFloorSnapshot(data) : format(data) };
-  });
+  return SNAPSHOT_SOURCES.map(({ key, floorOrdered }) => ({
+    path: key,
+    bytes: format(dataByKey.get(key), floorOrdered),
+  }));
 }

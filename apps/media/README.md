@@ -24,10 +24,13 @@ Verify the public hostname and manifest before releasing the mobile cutover.
 That mobile release needs a native build with `expo-image`; do not send it as an
 OTA update to older binaries that do not include the module.
 
-Build and run from the repository root:
+Run `bun run dev` from the repository root to start Caddy with the rest of the
+local stack. Development builds fetch photos from the Expo host on port 8082.
+Restart the media task after changing photos to regenerate the manifest.
+
+To run just the media service:
 
 ```sh
-docker build -f apps/media/Dockerfile -t cmumaps-media .
-docker run --rm -p 8080:8080 cmumaps-media
-curl -fsS http://localhost:8080/manifest.json
+bun run --filter @cmumaps/media dev
+curl -fsS http://localhost:8082/manifest.json
 ```

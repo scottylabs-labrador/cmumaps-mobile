@@ -1,0 +1,9 @@
+{
+  "name": "@cmumaps/media",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "docker build -f Dockerfile -t cmumaps-media-dev ../.. && docker run --rm -p 8082:8080 cmumaps-media-dev"
+  },
+  "type": "module"
+}

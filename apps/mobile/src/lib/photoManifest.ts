@@ -44,11 +44,12 @@ export function photoCandidates(
   manifest?: PhotoManifest,
   buildingCode?: string,
   roomName?: string,
+  origin = mediaOrigin,
 ): string[] {
   if (!manifest || !buildingCode) return [];
   const room = roomName ? own(own(manifest.rooms, buildingCode), roomName) : undefined;
   const building = own(manifest.buildings, buildingCode);
-  return [...new Set([room, building].filter(Boolean))].map((path) => `${mediaOrigin}${path}`);
+  return [...new Set([room, building].filter(Boolean))].map((path) => `${origin}${path}`);
 }
 
 type ManifestIO = {

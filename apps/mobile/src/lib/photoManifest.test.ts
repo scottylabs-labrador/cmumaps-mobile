@@ -24,6 +24,14 @@ test("orders room and building photos and skips missing or inherited keys", () =
   expect(photoCandidates(undefined, "CUC")).toEqual([]);
 });
 
+test("resolves photo paths against the same local origin as the dev manifest", () => {
+  const origin = "http://192.168.1.10:8082";
+  expect(photoCandidates(manifest, "CUC", "233", origin)).toEqual([
+    origin + room,
+    origin + building,
+  ]);
+});
+
 test("uses cached photos while sharing one refresh, then persists valid results", async () => {
   const response = Promise.withResolvers<unknown>();
   const cached = { ...manifest, rooms: {} };

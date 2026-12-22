@@ -8,7 +8,7 @@ Never use em dashes in responses, documentation, code comments, or UI copy. Use 
 
 ### Overview
 
-CMU Maps is a Turborepo monorepo with apps under `apps/` (`mobile`, `server`, `dataflow`) and packages under `packages/` (`common`, `db`, `openapi-codegen`). See `README.md` for general project info. Domain language lives in `docs/GLOSSARY.md`. ADRs live in `docs/adr/`.
+CMU Maps is a Turborepo monorepo with apps under `apps/` (`mobile`, `server`, `dataflow`, `media`) and packages under `packages/` (`common`, `db`, `openapi-codegen`). See `README.md` for general project info. Domain language lives in `docs/GLOSSARY.md`. ADRs live in `docs/adr/`.
 
 ### Design reference
 
@@ -30,9 +30,10 @@ Use Inter for mobile UI text in Figma and the app. For React Native `Text` and `
 | ------------------------------ | ---- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | PostgreSQL (`@cmumaps/db`)     | 5432 | `bun run --filter @cmumaps/db dev` from the repo root. Database `cmumaps` at `postgresql://postgres:donotuseinprod@localhost:5432/cmumaps`. |
 | Server (`@cmumaps/server`)     | 8080 | `bun run --filter @cmumaps/server dev` from the repo root (also starts Cloudflare Tunnel → `https://local.cmumaps.com`)                     |
-| Mobile app (`@cmumaps/mobile`) | 8081 | `turbo dev` from the repo root (starts the full project)                                                                                    |
+| Mobile app (`@cmumaps/mobile`) | 8081 | `bun run --filter @cmumaps/mobile dev` from the repo root                                                                                   |
+| Media (`@cmumaps/media`)       | 8082 | `bun run --filter @cmumaps/media dev` from the repo root. Check `http://localhost:8082/health`.                                             |
 
-**Default startup:** Run `unset DATABASE_URL && turbo dev` from the repo root to start the full project (Postgres compose, server+tunnel, Expo). `bun run dev` is equivalent. Use filtered or service-only commands only when explicitly requested or when restarting a failed service while the rest of the stack is already running.
+**Default startup:** Run `bun run dev` from the repo root. It should start everything needed for local development: PostgreSQL, the API and Cloudflare Tunnel, Expo, and Caddy for campus photos. When adding a required local service, wire it into this command. Use filtered commands only when explicitly requested or when restarting a failed service while the rest of the stack is running.
 
 ### Key gotchas
 

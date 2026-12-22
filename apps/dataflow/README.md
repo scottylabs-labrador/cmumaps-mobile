@@ -167,9 +167,9 @@ bun run --filter @cmumaps/dataflow snapshot:local
 ## Campus eateries
 
 The `@cmumaps/eateries` Railway job scrapes CMU Dining directly into PostgreSQL at 05:00 UTC,
-or on demand via **Run now**. It uses the private server URL
-and has no S3 variables. It runs independently of the map job, with no dependency on which
-cron runs first. Eatery data is not stored in S3.
+or on demand via **Run now**. It uses the private server URL and reads `eatery-targets.json`
+from the S3 bucket root. It runs independently of the map job, with no dependency on which
+cron runs first. The job does not store scraped listings in S3.
 
 To refresh just the eateries against a migrated, populated local database, run:
 
@@ -177,12 +177,17 @@ To refresh just the eateries against a migrated, populated local database, run:
 bun run --filter @cmumaps/dataflow populate:eateries
 ```
 
-Append `--dry-run` to print the proposed rows and omissions as JSON without changing the
-database. Both modes check the live dining list against the explicit mapping in
-`src/scrapers/eateries/targets.ts`. CMU Dining does not publish Rooms, so a person picks each
-one. Entries use the building code, floor, and room name. The floor is checked before storing
-the Room's `(buildingCode, roomName)` target. When a new concept appears, find its Room in the
-floorplan and add a line with the evidence. More than one concept can share a Room. An eatery
+Local runs use the same `eatery-targets.json` object at the S3 bucket root as Railway.
+The local command loads the database URL and S3 settings through SecretSpec. Append
+`--dry-run` to print the proposed rows and omissions as JSON without changing the database;
+S3 access is still required. Keep the bucket object in sync with `data/eatery-targets.json`
+in the data submodule. A missing or invalid target file stops either run before it modifies
+the database.
+
+CMU Dining does not publish Rooms, so a person picks each one. Entries use the building code,
+floor, and room name. The floor is checked before storing the Room's `(buildingCode, roomName)`
+target. When a new concept appears, find its Room in the floorplan and add an entry to the
+JSON file. More than one concept can share a Room. An eatery
 with no Room, such as a food truck, can instead store its configured latitude and longitude
 directly, without requiring a nearby routing node.
 

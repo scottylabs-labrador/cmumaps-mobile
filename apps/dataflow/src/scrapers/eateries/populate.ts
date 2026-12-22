@@ -2,7 +2,7 @@ import type { Database } from "@cmumaps/db";
 import { eatery, room } from "@cmumaps/db/schema";
 import { and, eq, or, sql } from "drizzle-orm";
 import { readRefreshConfig, refillThenRefresh, requestCacheRebuild } from "../../utils/refresh.ts";
-import { type EateryTarget, eateryMenuUrls, eateryTargets } from "./targets.ts";
+import { type EateryTarget, eateryMenuUrls, loadEateryTargets } from "./targets.ts";
 import { fetchEateries, type ScrapedEatery } from "./source.ts";
 
 type Row = typeof eatery.$inferInsert;
@@ -63,15 +63,15 @@ export async function populateEateries(
   db: Database,
   {
     scrape = fetchEateries,
-    targets = eateryTargets,
+    targets,
     menuUrls = eateryMenuUrls,
     dryRun = false,
   }: {
     scrape?: () => Promise<ScrapedEatery[]>;
-    targets?: ReadonlyMap<number, EateryTarget>;
+    targets: ReadonlyMap<number, EateryTarget>;
     menuUrls?: ReadonlyMap<number, string>;
     dryRun?: boolean;
-  } = {},
+  },
 ): Promise<PopulateResult> {
   const listings = await scrape();
   if (
@@ -163,7 +163,9 @@ async function main(): Promise<number> {
   try {
     const dryRun = process.argv.includes("--dry-run");
     const config = readRefreshConfig(process.argv.includes("--require-refresh"));
-    return await runEateryJob(() => populateEateries(db, { dryRun }), {
+    const { createS3Client, readS3Env } = await import("../../utils/s3.ts");
+    const targets = await loadEateryTargets(createS3Client(readS3Env()).readJson);
+    return await runEateryJob(() => populateEateries(db, { dryRun, targets }), {
       dryRun,
       refresh: config && (() => requestCacheRebuild(config, undefined, undefined, "eateries")),
     });

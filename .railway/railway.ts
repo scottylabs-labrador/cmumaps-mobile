@@ -101,6 +101,7 @@ export default defineRailway(() => {
         "/packages/db/src/**",
         "/packages/db/drizzle/**",
         "/apps/dataflow/src/scrapers/eateries/**",
+        "/apps/dataflow/src/utils/s3.ts",
       ],
     },
     deploy: {
@@ -116,6 +117,10 @@ export default defineRailway(() => {
         "http://${{@cmumaps/server.RAILWAY_PRIVATE_DOMAIN}}:${{@cmumaps/server.SERVER_PORT}}",
       DATABASE_URL: "${{@cmumaps/db.DATABASE_URL}}",
       SLACK_DATAFLOW_WEBHOOK_URL: "${{shared.SLACK_DATAFLOW_WEBHOOK_URL}}",
+      S3_ACCESS_KEY: "${{shared.S3_ACCESS_KEY}}",
+      S3_BUCKET: "${{shared.S3_BUCKET}}",
+      S3_ENDPOINT: "${{shared.S3_ENDPOINT}}",
+      S3_SECRET_KEY: "${{shared.S3_SECRET_KEY}}",
     },
   });
 

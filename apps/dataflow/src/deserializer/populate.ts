@@ -1,5 +1,4 @@
-import { alias, building, eatery, edge, floor, node, printer, room } from "@cmumaps/db/schema";
-import { sql } from "drizzle-orm";
+import { alias, building, eatery, edge, floor, node, poi, printer, room } from "@cmumaps/db/schema";
 import { buildEateryRows } from "./eateries.ts";
 import { buildPrinterRows } from "./printers.ts";
 import {
@@ -8,13 +7,12 @@ import {
   requestMapAndEateryCacheRebuild,
 } from "../utils/refresh.ts";
 import type { FloorplanFiles } from "./s3.ts";
-import { lockMapImport, syncMap } from "./sync.ts";
+import { syncMap } from "./sync.ts";
 import type { RoomFile } from "../schemas/map.ts";
 import { postSlackFailure } from "../utils/slack.ts";
 
 const CHUNK_SIZE = 5000;
 const OUTSIDE = "outside";
-const TRUNCATE = `TRUNCATE TABLE "Building", "Floor", "Room", "Alias", "Node", "Edge", "Poi", "Printer", "Eatery" RESTART IDENTITY`;
 
 export interface Rows {
   buildings: (typeof building.$inferInsert)[];
@@ -187,8 +185,16 @@ export async function rebuildMap(
   rows: Rows,
 ): Promise<void> {
   await db.transaction(async (tx) => {
-    await lockMapImport(tx);
-    await tx.execute(sql.raw(TRUNCATE));
+    // Delete dependents first. Ordinary reads can still see the previous committed map.
+    await tx.delete(edge);
+    await tx.delete(node);
+    await tx.delete(alias);
+    await tx.delete(poi);
+    await tx.delete(printer);
+    await tx.delete(eatery);
+    await tx.delete(room);
+    await tx.delete(floor);
+    await tx.delete(building);
     await insertChunks(rows.buildings, (chunk) => tx.insert(building).values(chunk));
     await insertChunks(rows.floors, (chunk) => tx.insert(floor).values(chunk));
     await insertChunks(rows.rooms, (chunk) => tx.insert(room).values(chunk));

@@ -1,8 +1,8 @@
 import { createDb, type Database } from "@cmumaps/db";
-import { alias, eatery, edge, floor, node, poi, printer, room } from "@cmumaps/db/schema";
+import { alias, building, eatery, edge, floor, node, poi, printer, room } from "@cmumaps/db/schema";
 import { eq, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { buildEateryRows } from "./eateries.ts";
 import type { EateryTarget } from "../scrapers/eateries/targets.ts";
 import { buildRows, rebuildMap, type Rows } from "./populate.ts";
@@ -241,16 +241,6 @@ describe.skipIf(!available)("map reconciliation in PostgreSQL", () => {
     expect(await eateries()).toEqual(before);
   });
 
-  test("serializes concurrent imports that reconcile both map and dining data", async () => {
-    const files = fixture();
-    files.graph["replacement"] = { ...files.graph["pinned"]!, id: "replacement" };
-    delete files.graph["pinned"];
-    const rows = buildRows(files);
-    rows.eateries = diningRows(rows);
-    await Promise.all([syncMap(db, rows), syncMap(db, rows)]);
-    expect(await eateries()).toMatchObject([point, { roomName: "101" }]);
-  }, 15_000);
-
   test("reconciles dining with the map, removing retired listings and keeping the scrape timestamp", async () => {
     const rows = buildRows({
       ...fixture(),
@@ -277,6 +267,55 @@ describe.skipIf(!available)("map reconciliation in PostgreSQL", () => {
     await rebuildMap(db, { ...rows, eateries: diningRows(rows) });
     expect(await eateries()).toMatchObject([point, { buildingCode: "TEST", roomName: "101" }]);
     expect(await db.select().from(poi)).toEqual([]);
+  });
+
+  test("ordinary reads see the committed map while a full rebuild is in progress", async () => {
+    const rows = buildRows(fixture());
+    rows.buildings[0]!.name = "Rebuilt";
+    let rebuild: Promise<void> | undefined;
+    try {
+      await db.transaction(async (blocker) => {
+        // Pause the rebuild on its Building delete, after it has deleted dependent rows.
+        const { rows: locked } = await blocker.execute<{ pid: number }>(
+          sql`SELECT pg_backend_pid() AS pid FROM "Building" FOR UPDATE`,
+        );
+        rebuild = rebuildMap(db, rows);
+        await vi.waitFor(async () => {
+          const { rows: waiting } = await db.execute(sql`
+            SELECT pid FROM pg_stat_activity
+            WHERE datname = current_database()
+              AND ${locked[0]!.pid} = ANY(pg_blocking_pids(pid))
+          `);
+          expect(waiting).toHaveLength(1);
+        });
+
+        await db.transaction(
+          async (reader) => {
+            await reader.execute(sql`SET LOCAL statement_timeout = '1s'`);
+            expect(await reader.select().from(building)).toMatchObject([{ name: "Test" }]);
+            expect(await reader.select().from(poi)).toMatchObject([{ poiId: "poi" }]);
+          },
+          { isolationLevel: "repeatable read", accessMode: "read only" },
+        );
+      });
+    } finally {
+      await rebuild;
+    }
+    expect(await db.select().from(building)).toMatchObject([{ name: "Rebuilt" }]);
+    expect(await db.select().from(poi)).toEqual([]);
+  }, 15_000);
+
+  test("a late full rebuild failure leaves the previous map intact", async () => {
+    const rows = buildRows(fixture());
+    rows.buildings[0]!.name = "Rebuilt";
+    rows.eateries = diningRows(rows);
+    rows.eateries[1]!.roomName = "INVALID";
+    const before = await eateries();
+
+    await expect(rebuildMap(db, rows)).rejects.toThrow();
+    expect(await db.select().from(building)).toMatchObject([{ name: "Test" }]);
+    expect(await db.select().from(poi)).toMatchObject([{ poiId: "poi" }]);
+    expect(await eateries()).toEqual(before);
   });
 
   test("a late database constraint failure rolls back earlier map writes", async () => {

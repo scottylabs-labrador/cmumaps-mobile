@@ -5,11 +5,6 @@ import type { Rows } from "./populate.ts";
 
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
-export async function lockMapImport(tx: Tx) {
-  // Both the regular sync and the manual TRUNCATE must enter before taking table locks.
-  await tx.execute(sql`SELECT pg_advisory_xact_lock(1129141575, 1)`);
-}
-
 function snapshot<Row extends object>(
   tableName: string,
   keys: readonly (keyof Row & string)[],
@@ -135,7 +130,6 @@ async function assertMapCoverage(tx: Tx) {
 
 export async function syncMap(db: Database, rows: Rows) {
   await db.transaction(async (tx) => {
-    await lockMapImport(tx);
     await buildings.stage(tx, rows.buildings);
     await floors.stage(tx, rows.floors);
     await rooms.stage(tx, rows.rooms);

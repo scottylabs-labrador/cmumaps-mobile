@@ -69,6 +69,8 @@ export default defineRailway(() => {
       cronSchedule: dailyCron,
       restartPolicyType: "NEVER",
       startCommand: "bun run --cwd apps/dataflow populate:daily",
+      // One-time rebuild: follow apps/dataflow/README.md, then comment this out again.
+      // preDeployCommand: ["bun apps/dataflow/src/deserializer/populate.ts --full-rebuild --require-refresh"],
     },
     env: {
       AUTH_CLIENT_ID: "${{shared.AUTH_CLIENT_ID}}",

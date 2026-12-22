@@ -56,10 +56,23 @@ In Railway, `@cmumaps/deserializer` runs `populate:daily` at 06:00 UTC (1 a.m. E
 2 a.m. EDT). It reads dining from S3 and never fetches CMU Dining directly.
 After a successful database commit, the job requires a refresh of both server caches.
 
+Production map imports follow two non-overlap guarantees:
+
+- **Two regular syncs do not overlap.** The Railway `@cmumaps/deserializer` cron is the
+  only regular sync against the production database. Do not launch a second sync separately.
+- **A regular sync and a full rebuild do not overlap.** Use the same Railway deserializer
+  service for the one-time rebuild. Wait for any active sync to finish before running the
+  rebuild, and do not start a regular sync until the rebuild finishes.
+
+These are operational guarantees, not database locks. Do not run imports or retries
+concurrently against the same database.
+
 ## Manual full rebuild
 
-The full rebuild is an explicit, destructive replacement of the map in one transaction. It
-also clears `Poi` and `Eatery`, then restores `Eatery` from the dining snapshot if present.
+The full rebuild is an explicit, destructive replacement of the map in one transaction.
+It deletes and reinserts rows, so ordinary reads can still see the committed map during
+the rebuild. It also clears `Poi` and `Eatery`, then restores `Eatery` from the dining snapshot
+if present.
 There is no POI import source. Save any POI data you need before rebuilding. The scheduled
 command does not use this mode.
 
@@ -82,7 +95,9 @@ secretspec run -P local -f packages/db/secretspec.toml -- bun apps/dataflow/src/
    project and environment, the migrated target database, the S3 bucket, and the private server
    URL. Confirm the replacement is intended, save any required data, and arrange the run so
    the regular deserializer will not write to PostgreSQL during the recovery.
-2. In the `@cmumaps/deserializer` service settings, temporarily set the pre-deploy command to:
+2. Temporarily uncomment `preDeployCommand` for `@cmumaps/deserializer` in
+   [`.railway/railway.ts`](../../.railway/railway.ts) and apply the config, or temporarily set
+   the same pre-deploy command in the Railway service settings:
 
    ```sh
    bun apps/dataflow/src/deserializer/populate.ts --full-rebuild --require-refresh
@@ -95,7 +110,8 @@ secretspec run -P local -f packages/db/secretspec.toml -- bun apps/dataflow/src/
    succeeded but the refresh failed, [retry the cache endpoint](#cache-refresh-rollout-and-recovery)
    without running the rebuild again.
 
-4. Remove the temporary pre-deploy command right away to match `.railway/railway.ts`.
+4. Remove the temporary pre-deploy command right away. If enabled in `.railway/railway.ts`,
+   comment it out again and verify that the live service no longer has a pre-deploy command.
    Until it is removed, every deploy repeats the destructive rebuild.
 
 ## Printer snapshot

@@ -7,7 +7,8 @@
 	root * /srv
 	header X-Content-Type-Options nosniff
 
-	handle /health {
+	@health path / /health
+	handle @health {
 		respond "ok" 200
 	}
 

@@ -27,7 +27,7 @@ WORKDIR /app
 RUN groupadd --system --gid 1001 nodejs && \
     useradd --system --uid 1001 --gid 1001 server
 
-# Pre-deploy runs drizzle-kit in this image, before the server process starts.
+# Keep drizzle-kit available for manual database migrations.
 # Versions match the lockfile. Journal version 7 needs drizzle-kit 0.31.
 RUN bun install drizzle-kit@0.31.11 drizzle-orm@0.45.4 pg@8.23.1
 

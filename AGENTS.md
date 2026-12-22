@@ -46,6 +46,10 @@ Use Inter for mobile UI text in Figma and the app. For React Native `Text` and `
 
 `bun run --filter @cmumaps/dataflow populate` refills the map database from S3. See the [Dataflow README](apps/dataflow/README.md) for S3 settings, input files, and the `populate:local` workflow. Populate reads `DATABASE_URL` through `@cmumaps/db`. The server can stay stopped during a local refill. Restart it if it was running so its search index and graph cache rebuild.
 
+### Railway cron verification
+
+After commits affecting a cron job are pushed and the updated deployment is ready, suggest running `railway cron run --service <service> --environment <environment>`. Ask for the user's permission before triggering the run yourself. Use `railway cron list` for the same service and environment to verify completion, and review the run logs.
+
 ### S3 JSON uploads
 
 Upload all JSON objects to the map data bucket as minified JSON, including manual uploads. Preserve all data values and verify the uploaded object. Keep GitHub snapshots pretty-printed for review.

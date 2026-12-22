@@ -49,15 +49,15 @@ Fix incomplete or invalid exports and rerun the sync. Use the manual rebuild onl
 reviewed replacement that intentionally drops or changes protected keys.
 
 In Railway, `@cmumaps/deserializer` runs the map-only `populate:daily` script at 05:00 UTC,
-on demand via **Run now**, and in pre-deploy on watched changes. It never fetches CMU Dining.
+or on demand via **Run now**. It never fetches CMU Dining.
 After a successful database commit, the job requires a refresh of both server caches.
 
 ## Manual full rebuild
 
 The full rebuild is an explicit, destructive replacement of the map in one transaction. It
 also clears `Poi` and `Eatery`; there is no POI import source, and the rebuild does not scrape
-Dining. Save any POI data you need before rebuilding. The scheduled and watched commands do
-not use this mode.
+Dining. Save any POI data you need before rebuilding. The scheduled command does not use
+this mode.
 
 For a local rebuild from S3, use SecretSpec:
 
@@ -78,28 +78,21 @@ secretspec run -P local -f packages/db/secretspec.toml -- bun apps/dataflow/src/
    project and environment, the migrated target database, the S3 bucket, and the private server
    URL. Confirm the replacement is intended, save any required data, and arrange the run so
    the regular map and Eatery jobs will not write during the recovery.
-2. In the `@cmumaps/deserializer` service settings, change the pre-deploy command to exactly:
+2. In the `@cmumaps/deserializer` service settings, temporarily set the pre-deploy command to:
 
    ```sh
    bun apps/dataflow/src/deserializer/populate.ts --full-rebuild --require-refresh
    ```
 
    Leave the start command and cron schedule unchanged. Deploy the change (or use **Redeploy**
-   on the latest deployment) so the pre-deploy step runs the rebuild. The start command then
-   runs the regular sync against the rebuilt map.
+   on the latest deployment) so the pre-deploy step runs the rebuild.
 
 3. Check the deployment logs for a successful database commit and cache refresh. If the commit
    succeeded but the refresh failed, [retry the cache endpoint](#cache-refresh-rollout-and-recovery)
    without running the rebuild again.
 
-4. Change the pre-deploy command back right away. It must match `.railway/railway.ts`:
-
-   ```sh
-   bun run --cwd apps/dataflow populate:daily
-   ```
-
-   Until it is restored, every deploy (including automatic deploys from watched paths) repeats
-   the destructive rebuild, and the service drifts from the infrastructure-as-code config.
+4. Remove the temporary pre-deploy command right away to match `.railway/railway.ts`.
+   Until it is removed, every deploy repeats the destructive rebuild.
 
 5. Once the map is ready, use **Run now** on `@cmumaps/eateries` in the same environment.
    Check its logs for the scrape and Eatery cache refresh.
@@ -174,7 +167,7 @@ bun run --filter @cmumaps/dataflow snapshot:local
 ## Campus eateries
 
 The `@cmumaps/eateries` Railway job scrapes CMU Dining directly into PostgreSQL at 05:00 UTC,
-on demand via **Run now**, and in pre-deploy on watched changes. It uses the private server URL
+or on demand via **Run now**. It uses the private server URL
 and has no S3 variables. It runs independently of the map job, with no dependency on which
 cron runs first. Eatery data is not stored in S3.
 
@@ -208,14 +201,16 @@ Eatery schedules store opening intervals and all Pittsburgh calendar dates publi
 Dining, including dates marked `CLOSED`. An unlisted date is not evidence of closure. Rows
 written before the schedule migration have no published dates until the next scrape.
 
-Apply database migrations before the eatery job runs. The server's pre-deploy applies them,
-so deploy the server first.
+Railway deployments do not apply database migrations automatically. Apply pending migrations
+against the target database before running a server or job that needs them. The server image
+includes the migration files and supports `bunx drizzle-kit migrate --config=/app/apps/server/drizzle.config.ts`
+with the target `DATABASE_URL`.
 
 ## Cache refresh rollout and recovery
 
 Deploy the updated server before enabling the Railway writer jobs. An older server that
 locks `Printer` first can deadlock with an overlapping map write. Verify its private URL
-from both the pre-deploy and scheduled environments, including with the server asleep.
+from the Railway jobs, including with the server asleep.
 Both jobs require a successful post-commit refresh. Each endpoint refreshes one server
 process; revisit how refreshes reach every process before adding replicas.
 

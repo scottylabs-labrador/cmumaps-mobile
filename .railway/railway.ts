@@ -18,7 +18,6 @@ export default defineRailway(() => {
       watchPatterns: ["/apps/server/**", "/packages/common/**", "/packages/db/**"],
     },
     deploy: {
-      preDeployCommand: ["bunx drizzle-kit migrate --config=/app/apps/server/drizzle.config.ts"],
       sleepApplication: true,
     },
     networking: { privateNetworkEndpoint: "cmumaps" },
@@ -66,7 +65,6 @@ export default defineRailway(() => {
     },
     deploy: {
       cronSchedule: dailyCron,
-      preDeployCommand: ["bun run --cwd apps/dataflow populate:daily"],
       restartPolicyType: "NEVER",
       startCommand: "bun run --cwd apps/dataflow populate:daily",
     },
@@ -107,7 +105,6 @@ export default defineRailway(() => {
     },
     deploy: {
       cronSchedule: dailyCron,
-      preDeployCommand: ["bun apps/dataflow/src/scrapers/eateries/populate.ts --require-refresh"],
       restartPolicyType: "NEVER",
       startCommand: "bun apps/dataflow/src/scrapers/eateries/populate.ts --require-refresh",
     },
@@ -146,7 +143,6 @@ export default defineRailway(() => {
     },
     deploy: {
       cronSchedule: dailyCron,
-      preDeployCommand: ["bun apps/dataflow/src/snapshot/snapshot.ts"],
       restartPolicyType: "NEVER",
       startCommand: "bun apps/dataflow/src/snapshot/snapshot.ts",
     },

@@ -1,7 +1,7 @@
 FROM oven/bun:1.3.5 AS build
 WORKDIR /build
 COPY apps/media/generate.ts .
-COPY apps/mobile/assets/location_images/building_room_images/ /photos/
+COPY apps/media/photos/ /photos/
 RUN bun generate.ts /photos /site
 
 FROM caddy:2-alpine

@@ -194,11 +194,7 @@ export default defineRailway(() => {
     build: {
       builder: "DOCKERFILE",
       dockerfilePath: "/apps/media/Dockerfile",
-      watchPatterns: [
-        "/.dockerignore",
-        "/apps/media/**",
-        "/apps/mobile/assets/location_images/building_room_images/**",
-      ],
+      watchPatterns: ["/.dockerignore", "/apps/media/**"],
     },
     deploy: { healthcheckPath: "/health" },
     env: { PORT: "8080" },

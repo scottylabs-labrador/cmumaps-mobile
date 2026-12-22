@@ -1,3 +1,4 @@
+import { Image } from "expo-image";
 import { ArrowRight, DoorClosed, Headset, Share } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import Animated, {
@@ -8,7 +9,6 @@ import Animated, {
   useSharedValue,
 } from "react-native-reanimated";
 import {
-  Image,
   Linking,
   Modal,
   Pressable,
@@ -23,7 +23,7 @@ import { BottomSheet } from "@/components/BottomSheet";
 import { PrinterCapabilityTags } from "@/components/PrinterCapabilityChip";
 import { sheetStates, snapHeights } from "@/lib/bottomSheetMotion";
 import { type CampusTarget, targetBuildingCode, targetMappedRoom } from "@/lib/campusTarget";
-import { locationImage } from "@/lib/locationImage";
+import { useLocationImage } from "@/lib/locationImage";
 import { type PrinterSupportContact, printerSupport } from "@/lib/placeSheet";
 import type { SheetState } from "@/store";
 import { theme } from "@/theme";
@@ -143,7 +143,10 @@ export const PlaceSheet = ({
   const printer = isPrinter ? target.details : undefined;
   const directionsDisabled = isPrinter && !printer;
   const support = printer ? printerSupport(printer.support) : null;
-  const photo = locationImage(targetBuildingCode(target), targetMappedRoom(target)?.roomName);
+  const { photo, onPhotoError } = useLocationImage(
+    targetBuildingCode(target),
+    targetMappedRoom(target)?.roomName,
+  );
 
   useEffect(() => {
     if (isPrinter && sheet === "expanded") {
@@ -218,7 +221,16 @@ export const PlaceSheet = ({
             className="relative h-[184px] w-full overflow-hidden"
             style={!measuring ? heroStyle : undefined}
           >
-            <Image source={photo} className="h-full w-full" resizeMode="cover" />
+            {!measuring && (
+              <Image
+                source={photo}
+                style={{ width: "100%", height: "100%" }}
+                contentFit="cover"
+                cachePolicy="memory-disk"
+                recyclingKey={photo}
+                onError={onPhotoError}
+              />
+            )}
           </Animated.View>
         ) : null}
         {!photo ? <View className="h-[21px]" /> : null}

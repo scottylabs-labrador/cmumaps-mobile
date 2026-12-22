@@ -130,7 +130,8 @@ the street level shown on the [CMU Housing plan](https://www.cmu.edu/housing/our
 
 The `@cmumaps/snapshot` Railway job runs daily at 05:00 UTC, the same time as the
 deserializer. It reads `buildings.json`, `placements.json`, `rooms.json`, `outlines.json`,
-`graph.json`, `printers.json`, and `25live-rooms.json` from the S3 bucket root and mirrors them into the root of the
+`graph.json`, `printers.json`, `25live-rooms.json`, `eateries.json`, `eatery-menus.json`,
+and `eatery-targets.json` from the S3 bucket root and mirrors them into the root of the
 `scottylabs-labrador/cmumaps-data` repository (the `data` submodule). It validates the
 files before committing and writes them with two-space indentation and a trailing newline,
 regardless of the input formatting. Fixed object fields follow their schema declaration order.
@@ -139,7 +140,7 @@ commits. Integer index keys retain JavaScript's numeric order, and array order a
 are unchanged. In `placements.json`, `rooms.json`, and `outlines.json`,
 each building's floor keys instead follow `FLOOR_LEVEL_ORDER` in `@cmumaps/common`. If any
 floor key is unlisted, the job reports the file, building, and floor and exits with
-code 1 before committing anything. All seven files are required for the snapshot job. A
+code 1 before committing anything. All ten files are required for the snapshot job. A
 missing or invalid file aborts the sync before any commit. `25live-rooms.json` stores the
 CMU Maps targets and extended 25Live room metadata keyed by 25Live space ID.
 Upload minified JSON to the bucket; the snapshot job does not rewrite S3 objects.
@@ -169,7 +170,9 @@ bun run --filter @cmumaps/dataflow snapshot:local
 The `@cmumaps/eateries` Railway job scrapes CMU Dining directly into PostgreSQL at 05:00 UTC,
 or on demand via **Run now**. It uses the private server URL and reads `eatery-targets.json`
 from the S3 bucket root. It runs independently of the map job, with no dependency on which
-cron runs first. The job does not store scraped listings in S3.
+cron runs first. The job does not store scraped listings in S3. Update the bucket's
+`eateries.json` and `eatery-menus.json` separately when refreshing the published dining
+snapshot.
 
 To refresh just the eateries against a migrated, populated local database, run:
 

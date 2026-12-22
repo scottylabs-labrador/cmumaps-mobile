@@ -28,6 +28,16 @@ const mappedRoom = {
   layout: [{ layout_id: 1, layout_name: "Classroom", layout_capacity: 20, default_layout: "T" }],
 };
 
+const listing = {
+  conceptId: 113,
+  name: "Campus Cafe",
+  location: "Wean Hall",
+  description: null,
+  imageUrl: null,
+  menuUrl: null,
+  schedule: { "2026-12-22": [], "2026-12-23": [{ start: 1798034400000, end: 1798063200000 }] },
+};
+
 const objects: Record<string, unknown> = {
   "25live-rooms.json": {
     "42": mappedRoom,
@@ -45,6 +55,9 @@ const objects: Record<string, unknown> = {
     "45": { ...mappedRoom, mapTarget: { buildingCode: "WEH", floorLevel: null, roomId: null } },
   },
   "buildings.json": { WEH: building },
+  "eateries.json": { scrapedAt: "2026-12-22T01:50:22.294Z", listings: [listing] },
+  "eatery-menus.json": { "113": "https://example.com/menu.pdf" },
+  "eatery-targets.json": { "113": { buildingCode: "WEH", floorLevel: "1", room: "100" } },
   "placements.json": {
     WEH: { "1": placement },
   },
@@ -99,10 +112,13 @@ function reader(overrides: Record<string, Uint8Array | Error> = {}) {
   });
 }
 
-test("lists, reads, and formats all seven required snapshots in alphabetical order", async () => {
+test("lists, reads, and formats all ten required snapshots in alphabetical order", async () => {
   const paths = [
     "25live-rooms.json",
     "buildings.json",
+    "eateries.json",
+    "eatery-menus.json",
+    "eatery-targets.json",
     "graph.json",
     "outlines.json",
     "placements.json",
@@ -120,6 +136,23 @@ test("lists, reads, and formats all seven required snapshots in alphabetical ord
     expect(data).toEqual(objects[path]);
     expect(text).toBe(`${JSON.stringify(data, null, 2)}\n`);
   }
+});
+
+test.each([
+  ["eateries.json", { scrapedAt: "2026-12-22T01:50:22.294Z", listings: [listing, listing] }],
+  [
+    "eateries.json",
+    {
+      scrapedAt: "2026-12-22T01:50:22.294Z",
+      listings: [{ ...listing, schedule: { "2026-12-22": [{ start: 2, end: 1 }] } }],
+    },
+  ],
+  ["eatery-menus.json", { "113": "ftp://example.com/menu.pdf" }],
+  ["eatery-targets.json", { "113": { outside: { latitude: 91, longitude: 0 } } }],
+] as const)("rejects invalid dining data in %s (%#)", async (path, data) => {
+  await expect(readSnapshotFiles(reader({ [path]: encode(data) }))).rejects.toThrow(
+    `Invalid ${path}`,
+  );
 });
 
 test("ignores 25Live object key moves, including inside array entries", async () => {

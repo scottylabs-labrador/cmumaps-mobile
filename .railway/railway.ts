@@ -100,6 +100,7 @@ export default defineRailway(() => {
         "/packages/db/package.json",
         "/packages/db/src/**",
         "/packages/db/drizzle/**",
+        "/apps/dataflow/src/schemas/eateries.ts",
         "/apps/dataflow/src/scrapers/eateries/**",
         "/apps/dataflow/src/utils/s3.ts",
       ],

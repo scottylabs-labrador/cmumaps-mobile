@@ -1,6 +1,14 @@
 import { FLOOR_LEVEL_ORDER } from "@cmumaps/common";
 import { z } from "zod";
 import { TWENTY_FIVE_LIVE_ROOMS_KEY, twentyFiveLiveRoomsSchema } from "../schemas/25live-rooms.ts";
+import {
+  EATERIES_KEY,
+  EATERY_MENUS_KEY,
+  EATERY_TARGETS_KEY,
+  eateriesSchema,
+  eateryMenusSchema,
+  eateryTargetsSchema,
+} from "../schemas/eateries.ts";
 import { joinFloorplans, OUTLINES_FILE, ROOMS_FILE } from "../schemas/floorplans.ts";
 import {
   BUILDINGS_FILE,
@@ -30,6 +38,9 @@ export interface SnapshotFile {
 export const SNAPSHOT_SOURCES: readonly SnapshotSource[] = [
   { key: TWENTY_FIVE_LIVE_ROOMS_KEY, schema: twentyFiveLiveRoomsSchema },
   { key: BUILDINGS_FILE, schema: buildingsSchema },
+  { key: EATERIES_KEY, schema: eateriesSchema },
+  { key: EATERY_MENUS_KEY, schema: eateryMenusSchema },
+  { key: EATERY_TARGETS_KEY, schema: eateryTargetsSchema },
   { key: GRAPH_FILE, schema: graphSchema },
   { key: OUTLINES_FILE, schema: floorplanOutlinesSchema, floorOrdered: true },
   { key: PLACEMENTS_FILE, schema: placementsSchema, floorOrdered: true },

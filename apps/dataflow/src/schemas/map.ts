@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export const BUILDINGS_FILE = "buildings.json";
+export const CONNECTIONS_FILE = "connections.json";
 export const GRAPH_FILE = "graph.json";
 export const PLACEMENTS_FILE = "placements.json";
 
@@ -87,6 +88,14 @@ export const graphSchema = z.record(
     id: z.string(),
     pos: localPosition.nullish(),
     roomName: z.string().min(1).nullish(),
+  }),
+);
+
+export const connectionsSchema = z.array(
+  z.strictObject({
+    room1: z.string().min(1),
+    room2: z.string().min(1),
+    type: z.string().min(1).nullable(),
   }),
 );
 

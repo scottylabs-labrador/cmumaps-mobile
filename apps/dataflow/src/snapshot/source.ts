@@ -13,6 +13,8 @@ import { joinFloorplans, OUTLINES_FILE, ROOMS_FILE } from "../schemas/floorplans
 import {
   BUILDINGS_FILE,
   buildingsSchema,
+  CONNECTIONS_FILE,
+  connectionsSchema,
   floorplanMetadataSchema,
   floorplanOutlinesSchema,
   GRAPH_FILE,
@@ -38,6 +40,7 @@ export interface SnapshotFile {
 export const SNAPSHOT_SOURCES: readonly SnapshotSource[] = [
   { key: TWENTY_FIVE_LIVE_ROOMS_KEY, schema: twentyFiveLiveRoomsSchema },
   { key: BUILDINGS_FILE, schema: buildingsSchema },
+  { key: CONNECTIONS_FILE, schema: connectionsSchema },
   { key: EATERIES_KEY, schema: eateriesSchema },
   { key: EATERY_MENUS_KEY, schema: eateryMenusSchema },
   { key: EATERY_TARGETS_KEY, schema: eateryTargetsSchema },

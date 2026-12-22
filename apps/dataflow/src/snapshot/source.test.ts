@@ -55,6 +55,7 @@ const objects: Record<string, unknown> = {
     "45": { ...mappedRoom, mapTarget: { buildingCode: "WEH", floorLevel: null, roomId: null } },
   },
   "buildings.json": { WEH: building },
+  "connections.json": [{ room1: "WEH-100", room2: "WEH-200", type: null }],
   "eateries.json": { scrapedAt: "2026-12-22T01:50:22.294Z", listings: [listing] },
   "eatery-menus.json": { "113": "https://example.com/menu.pdf" },
   "eatery-targets.json": { "113": { buildingCode: "WEH", floorLevel: "1", room: "100" } },
@@ -112,10 +113,11 @@ function reader(overrides: Record<string, Uint8Array | Error> = {}) {
   });
 }
 
-test("lists, reads, and formats all ten required snapshots in alphabetical order", async () => {
+test("lists, reads, and formats all required snapshots in alphabetical order", async () => {
   const paths = [
     "25live-rooms.json",
     "buildings.json",
+    "connections.json",
     "eateries.json",
     "eatery-menus.json",
     "eatery-targets.json",
@@ -136,6 +138,16 @@ test("lists, reads, and formats all ten required snapshots in alphabetical order
     expect(data).toEqual(objects[path]);
     expect(text).toBe(`${JSON.stringify(data, null, 2)}\n`);
   }
+});
+
+test("requires a valid connections snapshot", async () => {
+  const key = "connections.json";
+  await expect(readSnapshotFiles(reader({ [key]: new Error("missing") }))).rejects.toThrow(
+    `Cannot read ${key}`,
+  );
+  await expect(
+    readSnapshotFiles(reader({ [key]: encode([{ room1: "WEH-100", room2: "WEH-200" }]) })),
+  ).rejects.toThrow(`Invalid ${key}`);
 });
 
 test.each([

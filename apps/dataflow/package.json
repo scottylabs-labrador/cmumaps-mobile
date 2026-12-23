@@ -5,7 +5,9 @@
     "@cmumaps/common": "workspace:*",
     "@cmumaps/db": "workspace:*",
     "cheerio": "^1.2.0",
+    "csv-parse": "^7.0.3",
     "drizzle-orm": "^0.45.2",
+    "fflate": "^0.8.4",
     "playwright": "^1.66.0",
     "zod": "^4.1.12"
   },

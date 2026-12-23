@@ -38,6 +38,15 @@ const listing = {
   schedule: { "2026-12-22": [], "2026-12-23": [{ start: 1798034400000, end: 1798063200000 }] },
 };
 
+const reservation = {
+  reservation_id: 10,
+  reservation_start_dt: "2026-12-23T10:00:00-05:00",
+  reservation_end_dt: "2026-12-23T11:00:00-05:00",
+  spaces: { space_id: 42, formal_name: "Wean Hall 100" },
+  event: { event_id: 20, event_title: { nil: true } },
+  registration_url: "",
+};
+
 const objects: Record<string, unknown> = {
   "25live-rooms.json": {
     "42": mappedRoom,
@@ -61,6 +70,10 @@ const objects: Record<string, unknown> = {
   "eatery-targets.json": { "113": { buildingCode: "WEH", floorLevel: "1", room: "100" } },
   "placements.json": {
     WEH: { "1": placement },
+  },
+  "reservations.json": {
+    "42": [reservation, { ...reservation, reservation_id: 5 }],
+    "99": [{ ...reservation, spaces: { space_id: 99, formal_name: "Unmapped location" } }],
   },
   "room-types.json": { Food: [], Office: ["Office", "Office-Workspace"], Unassigned: [""] },
   "rooms.json": {
@@ -126,6 +139,7 @@ test("lists, reads, and formats all required snapshots in alphabetical order", a
     "outlines.json",
     "placements.json",
     "printers.json",
+    "reservations.json",
     "room-types.json",
     "rooms.json",
   ];
@@ -157,6 +171,18 @@ test("requires a valid connections snapshot", async () => {
   await expect(
     readSnapshotFiles(reader({ [key]: encode([{ room1: "WEH-100", room2: "WEH-200" }]) })),
   ).rejects.toThrow(`Invalid ${key}`);
+});
+
+test("requires the reservations snapshot but accepts an empty calendar", async () => {
+  const key = "reservations.json";
+  await expect(readSnapshotFiles(reader({ [key]: new Error("missing") }))).rejects.toThrow(
+    `Cannot read ${key}`,
+  );
+  await expect(
+    readSnapshotFiles(reader({ [key]: encode({ "99": [reservation] }) })),
+  ).rejects.toThrow(`Invalid ${key}`);
+  const files = await readSnapshotFiles(reader({ [key]: encode({}) }));
+  expect(files.find(({ path }) => path === key)?.bytes).toEqual(new TextEncoder().encode("{}\n"));
 });
 
 test.each([

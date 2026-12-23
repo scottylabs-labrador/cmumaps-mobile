@@ -4,10 +4,13 @@ import {
   twentyFiveLiveSpaceSourceSchema,
   TWENTY_FIVE_LIVE_ROOMS_KEY,
 } from "../../schemas/25live-rooms.ts";
+import {
+  RESERVATIONS_KEY,
+  reservationSchema,
+  reservationTimestampSchema,
+} from "../../schemas/reservations.ts";
 import { postSlackFailure, postSlackWarning } from "../../utils/slack.ts";
 import { SPACES_PATH, with25LiveSession } from "./browser.ts";
-
-export const RESERVATIONS_KEY = "reservations.json";
 
 const job = "@cmumaps/25live";
 
@@ -86,19 +89,11 @@ export function refreshRooms(previous: unknown, response: unknown) {
   return { rooms, unmapped: unmapped.sort((a, b) => a - b) };
 }
 
-const timestamp = z.iso.datetime({ offset: true });
-const reservation = z.looseObject({
-  reservation_id: z.number().int().positive(),
-  reservation_start_dt: timestamp,
-  reservation_end_dt: timestamp,
-  spaces: z.looseObject({ space_id: z.number().int().positive() }),
-  event: z.looseObject({ event_id: z.number().int().positive() }),
-});
 const calendarResponse = z.object({
   space_reservations: z.object({
     engine: z.literal("accl"),
-    pubdate: timestamp,
-    space_reservation: z.array(reservation).optional(),
+    pubdate: reservationTimestampSchema,
+    space_reservation: z.array(reservationSchema).optional(),
   }),
 });
 
@@ -106,7 +101,7 @@ export function groupReservations(response: unknown) {
   const result = calendarResponse.safeParse(response);
   if (!result.success) throw new Error("25Live returned an unrecognized reservation calendar.");
   const rows = result.data.space_reservations.space_reservation ?? [];
-  const reservations: Record<string, z.infer<typeof reservation>[]> = {};
+  const reservations: Record<string, z.infer<typeof reservationSchema>[]> = {};
   for (const row of rows) {
     const spaces = { ...row.spaces };
     delete spaces["space_favorite"];

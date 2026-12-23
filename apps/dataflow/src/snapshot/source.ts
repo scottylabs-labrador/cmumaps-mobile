@@ -25,6 +25,7 @@ import {
   roomTypesSchema,
 } from "../schemas/map.ts";
 import { PRINTERS_KEY, printersSchema } from "../schemas/printers.ts";
+import { RESERVATIONS_KEY, reservationsSchema } from "../schemas/reservations.ts";
 
 interface SnapshotSource {
   /** File name shared by the S3 bucket root and the data repository root. */
@@ -50,6 +51,7 @@ export const SNAPSHOT_SOURCES: readonly SnapshotSource[] = [
   { key: OUTLINES_FILE, schema: floorplanOutlinesSchema, floorOrdered: true },
   { key: PLACEMENTS_FILE, schema: placementsSchema, floorOrdered: true },
   { key: PRINTERS_KEY, schema: printersSchema },
+  { key: RESERVATIONS_KEY, schema: reservationsSchema },
   { key: ROOM_TYPES_FILE, schema: roomTypesSchema },
   { key: ROOMS_FILE, schema: floorplanMetadataSchema, floorOrdered: true },
 ];

@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vite-plus/test";
-import { formatSupportPhone, parsePrinterTable, publishPrinters } from "./printer.ts";
+import { formatSupportPhone, parsePrinterTable, publishPrinters } from "./snapshot.ts";
 
 // Representative rows from the live CMU table, with layout attributes omitted.
 const header = `<tr>

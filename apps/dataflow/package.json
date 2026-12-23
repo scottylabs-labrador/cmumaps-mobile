@@ -18,9 +18,9 @@
     "populate:daily": "bun src/deserializer/populate.ts --require-refresh",
     "populate:full": "secretspec run -P local -f src/deserializer/secretspec.toml -- bun src/deserializer/populate.ts --full-rebuild",
     "populate:local": "secretspec run -P local -f src/deserializer/secretspec.toml -- bun src/deserializer/populate.ts --local",
-    "scrape:25live": "bun src/scrapers/25live/25live.ts",
+    "scrape:25live": "bun src/scrapers/25live/snapshot.ts",
     "scrape:eateries": "secretspec run -P local -- bun src/scrapers/eateries/snapshot.ts",
-    "scrape:printers": "secretspec run -P local -- bun src/scrapers/printers/printer.ts",
+    "scrape:printers": "secretspec run -P local -- bun src/scrapers/printers/snapshot.ts",
     "scrape:shuttles": "secretspec run -P local -- bun src/scrapers/shuttles/snapshot.ts",
     "snapshot:local": "secretspec run -P local -f src/snapshot/secretspec.toml -- bun src/snapshot/snapshot.ts"
   },

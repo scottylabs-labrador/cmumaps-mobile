@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vite-plus/test";
 import { SPACES_PATH } from "./browser.ts";
-import { calendarPath, groupReservations, refresh25Live, refreshRooms } from "./25live.ts";
+import { calendarPath, groupReservations, refresh25Live, refreshRooms } from "./snapshot.ts";
 
 const mapTarget = { buildingCode: "BH", floorLevel: "A", roomId: "A53" };
 const fields = {

@@ -130,14 +130,14 @@ export default defineRailway(() => {
         "/apps/dataflow/package.json",
         "/apps/dataflow/src/utils/slack.ts",
         "/apps/dataflow/src/utils/s3.ts",
-        "/apps/dataflow/src/scrapers/printers/printer.ts",
+        "/apps/dataflow/src/scrapers/printers/snapshot.ts",
         "/packages/common/package.json",
         "/packages/db/package.json",
       ],
     },
     deploy: {
       restartPolicyType: "NEVER",
-      startCommand: "bun apps/dataflow/src/scrapers/printers/printer.ts",
+      startCommand: "bun apps/dataflow/src/scrapers/printers/snapshot.ts",
     },
     env: {
       S3_ACCESS_KEY: "${{shared.S3_ACCESS_KEY}}",

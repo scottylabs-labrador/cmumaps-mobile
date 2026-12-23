@@ -127,7 +127,7 @@ Printers may not share a map target. `roomName: null` represents a Floor target.
 It requires read access to the map exports and write access to the snapshot, and does not
 connect to Postgres. The separate
 `@cmumaps/printers` Railway service runs once per deployment. Changes to
-`src/scrapers/printers/printer.ts`, `src/utils/s3.ts`, or `src/utils/slack.ts` trigger automatic GitHub deploys.
+`src/scrapers/printers/snapshot.ts`, `src/utils/s3.ts`, or `src/utils/slack.ts` trigger automatic GitHub deploys.
 
 `support` is an array of `{ type: "text", value }` and `{ type: "link", label, href }` parts
 produced at scrape time. Link protocols are limited to `https:`, `http:`, `mailto:`, and

@@ -2,16 +2,22 @@
 FROM oven/bun:latest AS base
 WORKDIR /app
 
+# Keep only the server, OpenAPI generator, and their workspace dependencies.
+FROM base AS pruner
+COPY . .
+RUN bunx turbo@2.7.4 prune @cmumaps/server @cmumaps/openapi-codegen \
+  --docker --use-gitignore=false
+
 # Build stage
 FROM base AS builder
-WORKDIR /app
+COPY --from=pruner /app/out/json/ .
 
-# Copy everything
-COPY . .
+# Install from the pruned lockfile without root tooling.
+# Skip lifecycle scripts because the image has no git checkout for hooks.
+RUN bun install --filter @cmumaps/server --filter @cmumaps/openapi-codegen \
+  --frozen-lockfile --ignore-scripts
 
-# Install deps from bun.lock. The root prepare script installs git hooks,
-# and the image has no git checkout.
-RUN bun install --frozen-lockfile --ignore-scripts
+COPY --from=pruner /app/out/full/ .
 
 # Generate the OpenAPI spec
 RUN cd apps/server && bun run tsoa && bun run openapi

@@ -15,7 +15,12 @@ export default defineRailway(() => {
     build: {
       builder: "DOCKERFILE",
       dockerfilePath: "/apps/server/Dockerfile",
-      watchPatterns: ["/apps/server/**", "/packages/common/**", "/packages/db/**", "/bun.lock"],
+      watchPatterns: [
+        "/apps/server/**",
+        "/packages/common/**",
+        "/packages/db/**",
+        "/packages/openapi-codegen/**",
+      ],
     },
     deploy: {
       sleepApplication: true,

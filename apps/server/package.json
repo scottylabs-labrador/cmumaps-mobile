@@ -10,6 +10,7 @@
     "drizzle-orm": "^0.45.2",
     "express": "^5.1.0",
     "express-rate-limit": "^8.7.5",
+    "gtfs-realtime-bindings": "^3.0.0",
     "jsonwebtoken": "^9.0.2",
     "jwks-rsa": "^3.2.0",
     "swagger-ui-dist": "^5.31.0",

@@ -26,6 +26,7 @@ import {
 } from "../schemas/map.ts";
 import { PRINTERS_KEY, printersSchema } from "../schemas/printers.ts";
 import { RESERVATIONS_KEY, reservationsSchema } from "../schemas/reservations.ts";
+import { SHUTTLES_KEY, shuttleStaticSchema } from "../schemas/shuttles.ts";
 
 interface SnapshotSource {
   /** File name shared by the S3 bucket root and the data repository root. */
@@ -54,6 +55,7 @@ export const SNAPSHOT_SOURCES: readonly SnapshotSource[] = [
   { key: RESERVATIONS_KEY, schema: reservationsSchema },
   { key: ROOM_TYPES_FILE, schema: roomTypesSchema },
   { key: ROOMS_FILE, schema: floorplanMetadataSchema, floorOrdered: true },
+  { key: SHUTTLES_KEY, schema: shuttleStaticSchema },
 ];
 
 /** Reads one object as raw bytes. */

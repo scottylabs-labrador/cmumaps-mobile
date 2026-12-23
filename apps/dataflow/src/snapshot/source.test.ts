@@ -47,6 +47,28 @@ const reservation = {
   registration_url: "",
 };
 
+const shuttles = {
+  agency: [{ agency_name: "CMU", agency_timezone: "America/New_York" }],
+  routes: [{ route_id: "r", route_short_name: "A Route", route_color: "0000A0" }],
+  stops: [{ stop_id: "s", stop_name: "Campus", stop_lat: "40.44", stop_lon: "-79.94" }],
+  trips: [{ trip_id: "t", route_id: "r", service_id: "day", shape_id: "shape" }],
+  stop_times: [
+    {
+      trip_id: "t",
+      stop_id: "s",
+      stop_sequence: "1",
+      arrival_time: "24:00:00",
+      departure_time: "24:00:00",
+      drop_off_type: "3",
+    },
+  ],
+  calendar_dates: [{ service_id: "day", date: "20261223", exception_type: "1" }],
+  shapes: [
+    { shape_id: "shape", shape_pt_sequence: "0", shape_pt_lat: "40", shape_pt_lon: "-79" },
+    { shape_id: "shape", shape_pt_sequence: "1", shape_pt_lat: "40.1", shape_pt_lon: "-79.1" },
+  ],
+};
+
 const objects: Record<string, unknown> = {
   "25live-rooms.json": {
     "42": mappedRoom,
@@ -86,6 +108,7 @@ const objects: Record<string, unknown> = {
       },
     },
   },
+  "shuttles.json": shuttles,
   "outlines.json": { WEH: { "1": { "100": { coordinates: [[geo]] } } } },
   "graph.json": {
     n1: {
@@ -142,6 +165,7 @@ test("lists, reads, and formats all required snapshots in alphabetical order", a
     "reservations.json",
     "room-types.json",
     "rooms.json",
+    "shuttles.json",
   ];
   expect(SNAPSHOT_SOURCES.map(({ key }) => key)).toEqual(paths);
   const read = reader();
@@ -154,6 +178,14 @@ test("lists, reads, and formats all required snapshots in alphabetical order", a
     expect(data).toEqual(objects[path]);
     expect(text).toBe(`${JSON.stringify(data, null, 2)}\n`);
   }
+});
+
+test("rejects a shuttle snapshot with a broken stop reference", async () => {
+  const key = "shuttles.json";
+  const invalid = { ...shuttles, stops: [{ ...shuttles.stops[0], stop_id: "other" }] };
+  await expect(readSnapshotFiles(reader({ [key]: encode(invalid) }))).rejects.toThrow(
+    `Invalid ${key}`,
+  );
 });
 
 test("rejects duplicate FMS descriptions in the room type snapshot", async () => {

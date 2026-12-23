@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export const SHUTTLES_KEY = "shuttles.json";
+
 const id = z.string().min(1);
 const integer = z
   .string()

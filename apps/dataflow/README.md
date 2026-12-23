@@ -228,6 +228,22 @@ against the target database before running a server or job that needs them. The 
 includes the migration files and supports `bunx drizzle-kit migrate --config=/app/apps/server/drizzle.config.ts`
 with the target `DATABASE_URL`.
 
+## Campus shuttles
+
+The `@cmumaps/shuttles` Railway job downloads the TripShot static GTFS feed daily at
+05:00 UTC (midnight EST, 1 a.m. EDT). It validates the feed before writing minified
+`shuttles.json` to the configured S3 bucket root, then reads the object back to verify it.
+A download or validation failure leaves the previous snapshot untouched. The job does not
+connect to PostgreSQL or fetch the realtime feed.
+
+To publish manually to the bucket configured in the local SecretSpec profile:
+
+```zsh
+bun run --filter @cmumaps/dataflow scrape:shuttles
+```
+
+Confirm the first successful upload before making the object required by the daily mirror.
+
 ## Cache refresh rollout and recovery
 
 Verify the server's private URL from the deserializer, including with the server asleep.

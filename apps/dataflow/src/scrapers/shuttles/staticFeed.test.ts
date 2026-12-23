@@ -1,5 +1,7 @@
+import { rejects } from "node:assert/strict";
 import { describe, expect, test } from "bun:test";
 import { strToU8, zipSync } from "fflate";
+import { fetchShuttleStaticZip, publishShuttles } from "./snapshot.ts";
 import { parseShuttleStaticFeed } from "./staticFeed.ts";
 
 const tables = {
@@ -109,5 +111,73 @@ describe("parseShuttleStaticFeed", () => {
     ["duplicate headers", { stops: "stop_id,stop_id\ns,t\n" }, "Cannot parse GTFS table stops.txt"],
   ] as const)("rejects %s", (_name, overrides, reason) => {
     expect(() => parseShuttleStaticFeed(archive(overrides))).toThrow(reason);
+  });
+});
+
+describe("publishShuttles", () => {
+  const store = (initial = "") => {
+    let body = initial;
+    const operations: string[] = [];
+    return {
+      operations,
+      body: () => body,
+      writeJson: async (key: string, value: string) => {
+        operations.push(`write ${key}`);
+        body = value;
+        return strToU8(value).byteLength;
+      },
+      readBytes: async (key: string) => {
+        operations.push(`read ${key}`);
+        return strToU8(body);
+      },
+    };
+  };
+
+  test("writes one minified snapshot and verifies the uploaded bytes", async () => {
+    const target = store();
+    const zip = archive();
+    expect(await publishShuttles(target, async () => zip)).toEqual({ routes: 1, stops: 1 });
+    expect(target.operations).toEqual(["write shuttles.json", "read shuttles.json"]);
+    expect(target.body()).toBe(JSON.stringify(parseShuttleStaticFeed(zip)));
+  });
+
+  test("does not replace the last good snapshot when the download or validation fails", async () => {
+    const target = store("last good snapshot");
+    await rejects(
+      publishShuttles(target, async () => archive({ stops: null })),
+      /stops/,
+    );
+    await rejects(
+      publishShuttles(target, async () => {
+        throw new Error("Feed unavailable");
+      }),
+      /Feed unavailable/,
+    );
+    expect(target.operations).toEqual([]);
+    expect(target.body()).toBe("last good snapshot");
+  });
+
+  test("rejects read-back mismatches", async () => {
+    const target = { ...store(), readBytes: async () => strToU8("different snapshot") };
+    await rejects(
+      publishShuttles(target, async () => archive()),
+      /Read-back verification failed/,
+    );
+  });
+});
+
+describe("fetchShuttleStaticZip", () => {
+  test("rejects an HTTP failure", async () => {
+    await rejects(
+      fetchShuttleStaticZip(async () => new Response("unavailable", { status: 503 })),
+      /HTTP 503/,
+    );
+  });
+
+  test("rejects a download beyond the size limit", async () => {
+    await rejects(
+      fetchShuttleStaticZip(async () => new Response(new Uint8Array(16 * 1024 * 1024 + 1))),
+      /exceeds the download limit/,
+    );
   });
 });

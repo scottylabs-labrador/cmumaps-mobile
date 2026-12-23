@@ -21,6 +21,7 @@
     "scrape:25live": "bun src/scrapers/25live/25live.ts",
     "scrape:eateries": "secretspec run -P local -- bun src/scrapers/eateries/snapshot.ts",
     "scrape:printers": "secretspec run -P local -- bun src/scrapers/printers/printer.ts",
+    "scrape:shuttles": "secretspec run -P local -- bun src/scrapers/shuttles/snapshot.ts",
     "snapshot:local": "secretspec run -P local -f src/snapshot/secretspec.toml -- bun src/snapshot/snapshot.ts"
   },
   "type": "module"

@@ -121,6 +121,41 @@ export default defineRailway(() => {
     },
   });
 
+  const shuttles = service("@cmumaps/shuttles", {
+    source: repo,
+    build: {
+      builder: "DOCKERFILE",
+      dockerfilePath: "/apps/dataflow/Dockerfile",
+      watchPatterns: [
+        "/.dockerignore",
+        "/package.json",
+        "/bun.lock",
+        "/patches/**",
+        "/apps/dataflow/Dockerfile",
+        "/apps/dataflow/package.json",
+        "/apps/dataflow/src/utils/slack.ts",
+        "/apps/dataflow/src/utils/s3.ts",
+        "/apps/dataflow/src/schemas/shuttles.ts",
+        "/apps/dataflow/src/scrapers/shuttles/**",
+        "/packages/common/package.json",
+        "/packages/db/package.json",
+      ],
+    },
+    deploy: {
+      // Publish before the 06:00 UTC data repository mirror.
+      cronSchedule: "0 5 * * *",
+      restartPolicyType: "NEVER",
+      startCommand: "bun apps/dataflow/src/scrapers/shuttles/snapshot.ts",
+    },
+    env: {
+      S3_ACCESS_KEY: "${{shared.S3_ACCESS_KEY}}",
+      S3_BUCKET: "${{shared.S3_BUCKET}}",
+      S3_ENDPOINT: "${{shared.S3_ENDPOINT}}",
+      S3_SECRET_KEY: "${{shared.S3_SECRET_KEY}}",
+      SLACK_DATAFLOW_WEBHOOK_URL: "${{shared.SLACK_DATAFLOW_WEBHOOK_URL}}",
+    },
+  });
+
   // Mirrors the bucket's data files into the cmumaps-data repository at the same time
   // as the populate job. It is separate so neither job can block the other.
   const snapshot = service("@cmumaps/snapshot", {
@@ -201,6 +236,16 @@ export default defineRailway(() => {
   });
 
   return project("CMU Maps", {
-    resources: [db, server, deserializer, eateries, snapshot, printer, media, postgresVolume],
+    resources: [
+      db,
+      server,
+      deserializer,
+      eateries,
+      shuttles,
+      snapshot,
+      printer,
+      media,
+      postgresVolume,
+    ],
   });
 });

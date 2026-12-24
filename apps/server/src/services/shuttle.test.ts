@@ -114,7 +114,7 @@ test("builds the Pittsburgh week, retaining overnight seconds and exception over
   expect(days[2]?.frequencies.map(({ exact }) => exact)).toEqual([true, false]);
 });
 
-test("decodes protobuf enums, matches loop stops by sequence, and omits stale or mismatched vehicles", async () => {
+test("marks stale reports independently and decodes valid vehicles and loop stop updates", async () => {
   const network = await index();
   const feed = decodeShuttleRealtime(
     gtfs.FeedMessage.encode({
@@ -144,13 +144,31 @@ test("decodes protobuf enums, matches loop stops by sequence, and omits stale or
             ],
           },
         },
+        {
+          id: "stale-trip",
+          tripUpdate: {
+            trip: { tripId: "fixed" },
+            timestamp: now / 1000 - 91,
+            stopTimeUpdate: [{ stopSequence: 1, arrival: { time: now / 1000 + 60 } }],
+          },
+        },
       ],
     }).finish(),
   );
   const live = normalizeShuttleLive(feed, network, now);
+  expect(live.status).toBe("fresh");
   expect(live.vehicles).toMatchObject([
-    { id: "live", occupancyStatus: "EMPTY", bearing: 0, speedMetersPerSecond: 0 },
+    {
+      id: "live",
+      occupancyStatus: "EMPTY",
+      bearing: 0,
+      speedMetersPerSecond: 0,
+      lastKnown: false,
+      updatedAt: now,
+    },
+    { id: "stale", lastKnown: true, updatedAt: now - 91_000 },
   ]);
+  expect(live.trips).toHaveLength(1);
   expect(live.trips[0]?.visits).toEqual([
     {
       stopId: "s",
@@ -162,7 +180,10 @@ test("decodes protobuf enums, matches loop stops by sequence, and omits stale or
   ]);
   expect(normalizeShuttleLive(feed, network, now + 91_000)).toMatchObject({
     status: "stale",
-    vehicles: [],
+    vehicles: [
+      { id: "live", lastKnown: true, updatedAt: now },
+      { id: "stale", lastKnown: true, updatedAt: now - 91_000 },
+    ],
     trips: [],
   });
 });
@@ -295,4 +316,87 @@ test("coalesces realtime fetches and holds the last feed on failure", async () =
   clock += 100;
   expect(await cache.get()).toEqual({ header });
   expect(calls).toBe(2);
+});
+
+test("retains only the latest fresh full snapshot through outages and clears it on recovery", async () => {
+  const network = await index();
+  const vehicle = (id: string): gtfs.IFeedEntity => ({
+    id,
+    vehicle: { trip: { tripId: "fixed" }, position: { latitude: 40, longitude: -79 } },
+  });
+  const trip: gtfs.IFeedEntity = {
+    id: "trip",
+    tripUpdate: {
+      trip: { tripId: "fixed" },
+      stopTimeUpdate: [{ stopSequence: 1, arrival: { time: now / 1000 + 180 } }],
+    },
+  };
+  let clock = now;
+  let incoming = (): Promise<gtfs.IFeedMessage> => Promise.reject(new Error("outage"));
+  const cache = createShuttleLiveCache(
+    () => incoming(),
+    () => clock,
+  );
+  const live = async () => normalizeShuttleLive(await cache.get(), network, clock);
+  const publish = (entity: gtfs.IFeedEntity[], timestamp = clock) => {
+    incoming = () =>
+      Promise.resolve({ header: { ...header, timestamp: timestamp / 1000 }, entity });
+  };
+
+  expect(await live()).toMatchObject({
+    status: "unavailable",
+    feedAt: null,
+    vehicles: [],
+    trips: [],
+  });
+
+  clock += 15_000;
+  publish([vehicle("departed"), vehicle("retained"), trip]);
+  expect(await live()).toMatchObject({
+    status: "fresh",
+    vehicles: [
+      { id: "departed", lastKnown: false },
+      { id: "retained", lastKnown: false },
+    ],
+    trips: [{ tripId: "fixed" }],
+  });
+
+  clock += 15_000;
+  publish([vehicle("retained"), trip]);
+  const lastFeedAt = clock;
+  expect((await live()).vehicles).toMatchObject([{ id: "retained", lastKnown: false }]);
+
+  clock += 120_000;
+  incoming = () => Promise.reject(new Error("outage"));
+  const stale = await live();
+  expect(stale).toMatchObject({
+    status: "stale",
+    feedAt: lastFeedAt,
+    vehicles: [{ id: "retained", lastKnown: true, updatedAt: lastFeedAt }],
+    trips: [],
+  });
+  const upcoming = upcomingShuttleVisits(network.network, stale, "s", new Set(["r"]), clock);
+  expect(upcoming.realtimeStatus).toBe("stale");
+  expect(upcoming.visits.length).toBeGreaterThan(0);
+  expect(upcoming.visits.every((visit) => visit.source === "schedule")).toBe(true);
+
+  clock += 24 * 60 * 60 * 1000;
+  publish([], clock - 91_000);
+  expect(await live()).toEqual(stale);
+
+  clock += 15_000;
+  incoming = () =>
+    Promise.resolve({
+      header: {
+        ...header,
+        timestamp: clock / 1000,
+        incrementality: gtfs.FeedHeader.Incrementality.DIFFERENTIAL,
+      },
+      entity: [],
+    });
+  expect(await live()).toEqual(stale);
+
+  clock += 15_000;
+  publish([]);
+  expect(await live()).toMatchObject({ status: "fresh", feedAt: clock, vehicles: [], trips: [] });
 });

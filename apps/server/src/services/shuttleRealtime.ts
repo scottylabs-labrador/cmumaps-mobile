@@ -25,7 +25,9 @@ export interface ShuttleVehicle extends TripInstance {
   stopId: string | null;
   currentStatus: string;
   occupancyStatus: string | null;
+  /** Unix milliseconds. */
   updatedAt: number;
+  lastKnown: boolean;
 }
 
 export interface ShuttleTripUpdate extends TripInstance {
@@ -91,7 +93,7 @@ export function normalizeShuttleLive(
     vehicles: [],
     trips: [],
   };
-  if (!feed || feedAt === null || result.status !== "fresh") return result;
+  if (!feed || feedAt === null || feedAt - now > clockSkew) return result;
 
   for (const entity of feed.entity ?? []) {
     if (entity.isDeleted) continue;
@@ -102,7 +104,7 @@ export function normalizeShuttleLive(
       const updatedAt = epochMs(vehicle.timestamp) ?? feedAt;
       if (
         match &&
-        freshAt(updatedAt, now) &&
+        updatedAt - now <= clockSkew &&
         Math.abs(latitude) <= 90 &&
         Math.abs(longitude) <= 180 &&
         !["CANCELED", "DELETED"].includes(match.instance.scheduleRelationship)
@@ -125,11 +127,12 @@ export function normalizeShuttleLive(
               ? null
               : enumName(gtfs.VehiclePosition.OccupancyStatus, vehicle.occupancyStatus),
           updatedAt,
+          lastKnown: result.status !== "fresh" || !freshAt(updatedAt, now),
         });
       }
     }
     const update = entity.tripUpdate;
-    if (!update) continue;
+    if (!update || result.status !== "fresh") continue;
     const match = identifyTrip(index, update.trip);
     const updatedAt = epochMs(update.timestamp) ?? feedAt;
     if (!match || !freshAt(updatedAt, now)) continue;
@@ -216,9 +219,10 @@ export function createShuttleLiveCache(
         .then((feed) => {
           const incoming = epochMs(feed.header.timestamp);
           if (
+            feed.header.incrementality !== gtfs.FeedHeader.Incrementality.DIFFERENTIAL &&
             incoming !== null &&
             incoming >= (epochMs(current?.header.timestamp) ?? 0) &&
-            incoming - now() <= clockSkew
+            freshAt(incoming, now())
           )
             current = feed;
           return current;

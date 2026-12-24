@@ -80,6 +80,6 @@ export function visitTiming(visit: ShuttleUpcoming["visits"][number]) {
   if (visit.scheduleRelationship === "SKIPPED") return { arrival: null, departure: null };
   return {
     arrival: visit.arrivalAt,
-    departure: visit.departureAt !== visit.arrivalAt ? visit.departureAt : null,
+    departure: visit.departureAt,
   };
 }

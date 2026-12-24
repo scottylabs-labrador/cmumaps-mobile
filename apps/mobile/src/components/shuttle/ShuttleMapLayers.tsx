@@ -16,6 +16,7 @@ export interface ShuttleMapOverlay {
 }
 
 const inactiveColor = "#6B7280";
+const inactiveRouteDots = [1, 10];
 const fallbackColor = "#2563EB";
 const routeColor = (color: string | null | undefined) =>
   color && /^#[a-f\d]{6}$/i.test(color) ? color : fallbackColor;
@@ -82,20 +83,28 @@ export function ShuttleMapLayers({
   return (
     <>
       {lines.map(({ routeId, shapeId, color, coordinates }) => {
-        const strokeColor = active.has(routeId) ? color : inactiveColor;
-        const zIndex = active.has(routeId) ? 3 : 1;
+        const running = active.has(routeId);
+        const lineDashPattern = running ? undefined : inactiveRouteDots;
+        const zIndex = running ? 3 : 1;
+        // Android spaces round dots using stroke width, so a wider casing would drift out of sync.
         return (
-          <Fragment key={JSON.stringify([routeId, shapeId])}>
+          <Fragment key={JSON.stringify([routeId, shapeId, running])}>
+            {running || isApple ? (
+              <Polyline
+                coordinates={coordinates}
+                strokeColor={outlineColor(color)}
+                strokeWidth={8}
+                lineCap="round"
+                lineDashPattern={lineDashPattern}
+                zIndex={zIndex}
+              />
+            ) : null}
             <Polyline
               coordinates={coordinates}
-              strokeColor={outlineColor(strokeColor)}
-              strokeWidth={8}
-              zIndex={zIndex}
-            />
-            <Polyline
-              coordinates={coordinates}
-              strokeColor={strokeColor}
+              strokeColor={color}
               strokeWidth={5}
+              lineCap="round"
+              lineDashPattern={lineDashPattern}
               zIndex={zIndex + 1}
               tappable
               onPress={(event) => {

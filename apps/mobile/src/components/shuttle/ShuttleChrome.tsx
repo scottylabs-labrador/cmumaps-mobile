@@ -34,6 +34,7 @@ export function ShuttleSearch({
   onQuery,
   onBack,
   searching,
+  previewing,
   onBrowse,
   routes,
   added,
@@ -54,6 +55,7 @@ export function ShuttleSearch({
   onQuery: (value: string) => void;
   onBack: () => void;
   searching: boolean;
+  previewing: boolean;
   onBrowse: () => void;
   routes: readonly ShuttleRoute[];
   added: readonly ShuttleRoute[];
@@ -140,7 +142,7 @@ export function ShuttleSearch({
             <ShuttleMessage text={pending ? "Loading shuttle routes…" : "No matching routes"} />
           ) : null}
         </ScrollView>
-      ) : !searching && !networkError ? (
+      ) : !searching && !previewing && !networkError ? (
         <View className="rounded-2xl bg-paper">
           <Pressable
             accessibilityRole="button"

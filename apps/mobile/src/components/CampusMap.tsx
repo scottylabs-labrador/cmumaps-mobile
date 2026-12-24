@@ -227,7 +227,7 @@ export const CampusMap = ({
         onRegionChangeComplete(region);
       }}
     >
-      {buildings
+      {!shuttleActive && buildings
         ? Object.entries(buildings).map(([code, building]) => {
             const outer = ring(building.shape[0]);
             if (outer.length < 3) {
@@ -242,18 +242,14 @@ export const CampusMap = ({
                   .slice(1)
                   .map((hole) => ring(hole))
                   .filter((hole) => hole.length >= 3)}
-                tappable={!shuttleActive}
-                onPress={
-                  shuttleActive
-                    ? undefined
-                    : (event) => {
-                        lastFeaturePressAt.current = Date.now();
-                        if (hasRoomAt(event.nativeEvent.coordinate)) {
-                          return;
-                        }
-                        onSelectBuilding(code);
-                      }
-                }
+                tappable
+                onPress={(event) => {
+                  lastFeaturePressAt.current = Date.now();
+                  if (hasRoomAt(event.nativeEvent.coordinate)) {
+                    return;
+                  }
+                  onSelectBuilding(code);
+                }}
                 strokeColor={selected ? theme.green : "#475569"}
                 fillColor={selected ? "rgba(14,160,65,0.22)" : "rgba(100,116,139,0.24)"}
                 strokeWidth={selected ? 2.5 : 1}

@@ -71,7 +71,7 @@ test("uses Pittsburgh's service date around midnight, independent of device time
   expect(shiftShuttleDate(day, 7)).toBe("2027-01-03");
 });
 
-test("only shows distinct departures and never draws times on skipped visits", () => {
+test("keeps matching arrival and departure times without inventing missing or skipped times", () => {
   const visit = {
     routeId: "a",
     tripId: "b",
@@ -83,7 +83,8 @@ test("only shows distinct departures and never draws times on skipped visits", (
     pickupType: 0,
     dropOffType: 0,
   } as const;
-  expect(visitTiming(visit)).toEqual({ arrival: 1000, departure: null });
+  expect(visitTiming(visit)).toEqual({ arrival: 1000, departure: 1000 });
+  expect(visitTiming({ ...visit, departureAt: null })).toEqual({ arrival: 1000, departure: null });
   expect(visitTiming({ ...visit, departureAt: 1200 })).toEqual({ arrival: 1000, departure: 1200 });
   expect(visitTiming({ ...visit, departureAt: 1200, scheduleRelationship: "SKIPPED" })).toEqual({
     arrival: null,

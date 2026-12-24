@@ -186,7 +186,8 @@ export function useShuttleMode(account: string | null, viewRegion: Region | null
     toggle: () => setExpanded((value) => !value),
     browse: () => {
       setDetail(null);
-      setView({ kind: "search" });
+      if (view.kind === "route") restore(beforePreview.current);
+      if (view.kind !== "search") setView({ kind: "search" });
     },
     select,
     stack,

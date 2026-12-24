@@ -170,6 +170,32 @@ test("Shuttle layers coexist with walking directions and don't dismiss the selec
   ).toBe(false);
 });
 
+test("Shuttle mode hides building outlines even before shuttle data loads", () => {
+  const buildings = {
+    CUC: {
+      code: "CUC",
+      name: "Cohon University Center",
+      floors: ["1"],
+      defaultFloor: "1",
+      defaultOrdinal: 1,
+      labelLatitude: position.latitude,
+      labelLongitude: position.longitude,
+      shape: [[position, { ...position, latitude: 40.445 }, { ...position, longitude: -79.945 }]],
+      hitbox: [],
+      isMapped: true,
+    },
+  };
+  const outlines = (shuttleActive: boolean) =>
+    CampusMap({ ...props, buildings, shuttleActive })
+      .props.children.flat(Infinity)
+      .filter(
+        (child: { type?: unknown; key?: string } | null) =>
+          child?.type === "Polygon" && child.key === "CUC",
+      );
+  expect(outlines(false)).toHaveLength(1);
+  expect(outlines(true)).toHaveLength(0);
+});
+
 test("Shuttle layers filter to selected routes, reveal stops by zoom, and keep last-known vehicles tappable", () => {
   const now = Date.parse("2026-01-23T12:00:00Z");
   const shape = { id: "shape", points: [position, { ...position, latitude: 40.445 }] };
@@ -235,7 +261,10 @@ test("Shuttle layers filter to selected routes, reveal stops by zoom, and keep l
   expect(lines).toHaveLength(1);
   const [outline, line] = lines[0].props.children;
   expect(outline.props.strokeWidth).toBeGreaterThan(line.props.strokeWidth);
-  expect(line.props.strokeColor).toBe("#6B7280");
+  expect(line.props.strokeColor).toBe("#FF0000");
+  expect(line.props.lineCap).toBe("round");
+  expect(line.props.lineDashPattern).toEqual([1, 10]);
+  expect(outline.props.lineDashPattern).toEqual(line.props.lineDashPattern);
   line.props.onPress({ stopPropagation: vi.fn() });
   expect(overlay.onRoute).toHaveBeenCalledWith("red");
   expect(stops).toHaveLength(1);
@@ -253,5 +282,8 @@ test("Shuttle layers filter to selected routes, reveal stops by zoom, and keep l
     latitudeDelta: 0.1,
   });
   expect(overview.props.children[1]).toBeNull();
-  expect(overview.props.children[0][0].props.children[1].props.strokeColor).toBe("#FF0000");
+  const [runningOutline, runningLine] = overview.props.children[0][0].props.children;
+  expect(runningLine.props.strokeColor).toBe(line.props.strokeColor);
+  expect(runningLine.props.lineDashPattern).toBeUndefined();
+  expect(runningOutline.props.lineDashPattern).toBeUndefined();
 });

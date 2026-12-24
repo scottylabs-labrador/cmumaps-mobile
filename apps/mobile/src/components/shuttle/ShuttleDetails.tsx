@@ -1,4 +1,3 @@
-import { X } from "lucide-react-native";
 import type { ReactNode } from "react";
 import {
   ActivityIndicator,
@@ -50,11 +49,10 @@ const arrivalTime = new Intl.DateTimeFormat("en-US", {
 
 function DetailSheet({
   title,
-  subtitle,
   onClose,
   bottom,
   children,
-}: DetailSheetProps & { title: string; subtitle: string; children: ReactNode }) {
+}: DetailSheetProps & { title: string; children: ReactNode }) {
   const { height } = useWindowDimensions();
   return (
     <BottomSheet
@@ -65,30 +63,28 @@ function DetailSheet({
       className="absolute inset-x-0 bottom-0 overflow-hidden rounded-t-[20px] bg-paper"
       style={{ maxHeight: height * 0.72, paddingBottom: bottom }}
       dragHandle={
-        <View collapsable={false} className="items-center py-[10px]" accessible={false}>
+        <View
+          collapsable={false}
+          className="items-center py-[10px]"
+          accessible
+          accessibilityRole="button"
+          accessibilityLabel="Dismiss details"
+          accessibilityActions={[{ name: "activate" }]}
+          onAccessibilityAction={({ nativeEvent }) => {
+            if (nativeEvent.actionName === "activate") onClose();
+          }}
+          onAccessibilityEscape={onClose}
+        >
           <View className="h-[4px] w-[48px] rounded-full bg-line" />
         </View>
       }
     >
-      <View className="flex-row items-center gap-3 px-5 pb-2">
-        <View className="flex-1">
-          <Text
-            accessibilityRole="header"
-            className="font-inter-semibold text-[20px] leading-[28px] text-ink"
-          >
-            {title}
-          </Text>
-          <Text className={mutedText}>{subtitle}</Text>
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Close ${subtitle.toLowerCase()} details`}
-          className="h-[44px] w-[44px] items-center justify-center rounded-full bg-canvas active:bg-black/10"
-          onPress={onClose}
-        >
-          <X size={20} color={theme.ink} />
-        </Pressable>
-      </View>
+      <Text
+        accessibilityRole="header"
+        className="px-5 pb-2 font-inter-semibold text-[20px] leading-[28px] text-ink"
+      >
+        {title}
+      </Text>
       <ScrollView
         style={{ flexGrow: 0, flexShrink: 1 }}
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 16 }}
@@ -103,19 +99,19 @@ function DetailRow({ label, value }: { label: string; value: string }) {
   return (
     <View className="flex-row flex-wrap items-start justify-between gap-x-3">
       <Text className={mutedText}>{label}</Text>
-      <Text className={`shrink ${labelText}`}>{value}</Text>
+      <Text className={`ml-auto shrink text-right ${labelText}`}>{value}</Text>
     </View>
   );
 }
 
-function stopRule(type: number, event: "Pickup" | "Drop-off") {
+function stopRule(type: number) {
   switch (type) {
     case 1:
-      return `${event} not allowed`;
+      return "not allowed";
     case 2:
-      return `${event}: call operator to arrange`;
+      return "call operator to arrange";
     case 3:
-      return `${event}: arrange with driver`;
+      return "arrange with driver";
     default:
       return null;
   }
@@ -132,11 +128,8 @@ export function ShuttleStopDetails({
 }: ShuttleStopDetailsProps) {
   const routesById = new Map(routes.map((route) => [route.id, route]));
   return (
-    <DetailSheet title={stop.name} subtitle="Shuttle stop" onClose={onClose} bottom={bottom}>
-      {stop.description ? <Text className={mutedText}>{stop.description}</Text> : null}
-      <Text accessibilityRole="header" className={`mb-2 mt-3 ${labelText}`}>
-        Upcoming visits
-      </Text>
+    <DetailSheet title={stop.name} onClose={onClose} bottom={bottom}>
+      {stop.description ? <Text className={`mb-2 ${mutedText}`}>{stop.description}</Text> : null}
       {error ? (
         <View className="flex-row flex-wrap items-center justify-between gap-x-3">
           <Text accessibilityRole="alert" className={mutedText}>
@@ -166,10 +159,8 @@ export function ShuttleStopDetails({
         const { arrival, departure } = visitTiming(visit);
         const route = routesById.get(visit.routeId);
         const skipped = visit.scheduleRelationship === "SKIPPED";
-        const rules = [
-          stopRule(visit.pickupType, "Pickup"),
-          stopRule(visit.dropOffType, "Drop-off"),
-        ].filter(Boolean);
+        const pickup = stopRule(visit.pickupType);
+        const dropOff = stopRule(visit.dropOffType);
         return (
           <View
             key={JSON.stringify([
@@ -187,20 +178,16 @@ export function ShuttleStopDetails({
                 <Text className={mutedText}>{skipped ? "Skipped" : "Scheduled"}</Text>
               ) : null}
             </View>
-            {!skipped && arrival !== null ? (
-              <DetailRow label="Arrives" value={arrivalTime.format(arrival)} />
-            ) : null}
-            {!skipped && departure !== null ? (
-              <DetailRow label="Departs" value={arrivalTime.format(departure)} />
-            ) : null}
-            {!skipped && arrival === null && departure === null ? (
-              <Text className={mutedText}>Time unavailable</Text>
-            ) : null}
-            {rules.map((rule) => (
-              <Text key={rule} className={mutedText}>
-                {rule}
-              </Text>
-            ))}
+            <DetailRow
+              label="Arrives"
+              value={arrival === null ? "Unavailable" : arrivalTime.format(arrival)}
+            />
+            <DetailRow
+              label="Departs"
+              value={departure === null ? "Unavailable" : arrivalTime.format(departure)}
+            />
+            {pickup ? <DetailRow label="Pickup" value={pickup} /> : null}
+            {dropOff ? <DetailRow label="Drop-off" value={dropOff} /> : null}
           </View>
         );
       })}
@@ -229,7 +216,7 @@ function updateAge(updatedAt: number, now: number) {
   if (days > 0) return `${days} ${days === 1 ? "day" : "days"} ago`;
   if (hours > 0) return `${hours} hr ago`;
   if (minutes > 0) return `${minutes} min ago`;
-  return `${seconds} sec ago`;
+  return `${seconds} ${seconds === 1 ? "second" : "seconds"} ago`;
 }
 
 export function ShuttleVehicleDetails({
@@ -242,7 +229,7 @@ export function ShuttleVehicleDetails({
 }: ShuttleVehicleDetailsProps) {
   const lastKnown = isLastKnownVehicle(vehicle, now);
   const age = updateAge(vehicle.updatedAt, now);
-  const { occupancyStatus, speedMetersPerSecond, bearing, currentStatus } = vehicle;
+  const { occupancyStatus, speedMetersPerSecond, currentStatus } = vehicle;
   const occupancy = occupancyStatus ? occupancyLabels[occupancyStatus] : undefined;
   const status =
     currentStatus === "STOPPED_AT"
@@ -254,25 +241,16 @@ export function ShuttleVehicleDetails({
           : null;
   const stopName = stop?.name ?? vehicle.stopId;
   return (
-    <DetailSheet
-      title={vehicle.label || `Vehicle ${vehicle.id}`}
-      subtitle="Shuttle vehicle"
-      onClose={onClose}
-      bottom={bottom}
-    >
+    <DetailSheet title={vehicle.label || `Vehicle ${vehicle.id}`} onClose={onClose} bottom={bottom}>
       <View className="gap-2 border-t border-line pt-3">
         <Text
           className={
-            lastKnown ? mutedText : "font-inter-medium text-[14px] leading-[20px] text-greenDark"
+            lastKnown
+              ? "font-inter-bold text-[14px] leading-[20px] text-[#c00000]"
+              : "font-inter-medium text-[14px] leading-[20px] text-greenDark"
           }
         >
-          {lastKnown
-            ? age
-              ? `Last seen ${age}`
-              : "Last known position"
-            : age
-              ? `Updated ${age}`
-              : "Live"}
+          {lastKnown ? (age ? `Last seen ${age}` : "Last known position") : (age ?? "Live")}
         </Text>
         <DetailRow label="Route" value={route?.name ?? vehicle.routeId} />
         {status ? <DetailRow label="Status" value={status} /> : null}
@@ -285,9 +263,6 @@ export function ShuttleVehicleDetails({
         {occupancy ? <DetailRow label="Occupancy" value={occupancy} /> : null}
         {speedMetersPerSecond !== null ? (
           <DetailRow label="Speed" value={`${Math.round(speedMetersPerSecond * 2.236936)} mph`} />
-        ) : null}
-        {bearing !== null ? (
-          <DetailRow label="Bearing" value={`${Math.round(bearing) % 360}°`} />
         ) : null}
       </View>
     </DetailSheet>

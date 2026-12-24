@@ -1,11 +1,19 @@
-import { Printer } from "lucide-react-native";
+import { Bus, Printer } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Pressable, Text } from "react-native";
 
 const tagInk = "#0a6b94";
 const FADE_MS = 150;
 
-export const PrinterTag = ({ visible, onPress }: { visible: boolean; onPress: () => void }) => {
+function ScopeTag({
+  visible,
+  onPress,
+  shuttle = false,
+}: {
+  visible: boolean;
+  onPress: () => void;
+  shuttle?: boolean;
+}) {
   const opacity = useRef(new Animated.Value(0)).current;
   const [mounted, setMounted] = useState(visible);
 
@@ -48,11 +56,15 @@ export const PrinterTag = ({ visible, onPress }: { visible: boolean; onPress: ()
         hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
         className="h-[32px] flex-row items-center gap-[6px] self-start rounded-[4px] bg-[#e7f5fa] px-[10px] shadow-[0_2px_4px_#000000] [-rn-elevation:2] [-rn-shadow-opacity:0.14]"
       >
-        <Printer size={20} color={tagInk} />
+        {shuttle ? <Bus size={20} color={tagInk} /> : <Printer size={20} color={tagInk} />}
         <Text className="font-inter-semibold text-[14px] leading-[20px] text-[#0a6b94]">
-          Printers
+          {shuttle ? "Shuttle" : "Printers"}
         </Text>
       </Pressable>
     </Animated.View>
   );
-};
+}
+
+type TagProps = { visible: boolean; onPress: () => void };
+export const PrinterTag = (props: TagProps) => <ScopeTag {...props} />;
+export const ShuttleTag = (props: TagProps) => <ScopeTag {...props} shuttle />;

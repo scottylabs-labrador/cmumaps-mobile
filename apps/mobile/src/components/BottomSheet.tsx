@@ -69,6 +69,8 @@ interface SnapProps extends SurfaceProps {
   closing?: boolean;
   /** Snap targets for drag release. Defaults to collapsed, default, and expanded. */
   snaps?: readonly SheetState[];
+  /** When supplied, only this handle can start a drag. */
+  dragHandle?: ReactNode;
   children: ReactNode;
 }
 
@@ -115,6 +117,7 @@ const DraggableSheet = (props: DismissProps | SnapProps) => {
   const isSnap = props.mode === "snap";
   const snap = isSnap ? props : undefined;
   const dismiss = props.mode === "dismiss" ? props : undefined;
+  const dragHandle = dismiss?.dragHandle ?? snap?.dragHandle;
   const dismissLikeCollapsed = dismiss?.dismissLikeCollapsed ?? false;
   const activationDistance = isSnap || dismissLikeCollapsed ? 6 : 8;
   const { heights, sheet, onChange, snaps } = snap ?? {};
@@ -256,11 +259,9 @@ const DraggableSheet = (props: DismissProps | SnapProps) => {
       style={[props.style, motionStyle]}
       onLayout={dismissLikeCollapsed ? measureHeight : undefined}
     >
-      {dismiss?.dragHandle ? (
-        <GestureDetector gesture={pan}>{dismiss.dragHandle}</GestureDetector>
-      ) : null}
+      {dragHandle ? <GestureDetector gesture={pan}>{dragHandle}</GestureDetector> : null}
       {props.children}
     </Animated.View>
   );
-  return dismiss?.dragHandle ? surface : <GestureDetector gesture={pan}>{surface}</GestureDetector>;
+  return dragHandle ? surface : <GestureDetector gesture={pan}>{surface}</GestureDetector>;
 };

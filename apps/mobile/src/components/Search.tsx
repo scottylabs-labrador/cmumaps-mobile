@@ -2,7 +2,7 @@ import type { GeoCoordinate, PrinterCapability } from "@cmumaps/common";
 import { Pressable, View } from "react-native";
 import type { CampusTarget } from "@/lib/campusTarget";
 import { PrinterSearchResults } from "./PrinterSearchResults";
-import { PrinterTag } from "./PrinterTag";
+import { PrinterTag, ShuttleTag } from "./PrinterTag";
 import { SearchBar } from "./SearchBar";
 import { SearchResults } from "./SearchResults";
 
@@ -30,6 +30,7 @@ interface SearchProps {
   clearAccessibilityLabel?: string;
   onDismissResults: () => void;
   onPressPrinterTag: () => void;
+  onPressShuttleTag?: () => void;
   onToggleCapability: (capability: PrinterCapability) => void;
   onSelectTarget: (target: CampusTarget) => void;
   onPickWaypoint: (token: string) => void;
@@ -61,6 +62,7 @@ export const Search = ({
   clearAccessibilityLabel,
   onDismissResults,
   onPressPrinterTag,
+  onPressShuttleTag,
   onToggleCapability,
   onSelectTarget,
   onPickWaypoint,
@@ -100,8 +102,14 @@ export const Search = ({
             }}
             pointerEvents="box-none"
           >
-            <View className="absolute left-0 right-0 top-0" pointerEvents="box-none">
+            <View
+              className="absolute left-0 right-0 top-0 flex-row gap-[8px]"
+              pointerEvents="box-none"
+            >
               <PrinterTag visible={showTags} onPress={onPressPrinterTag} />
+              {onPressShuttleTag ? (
+                <ShuttleTag visible={showTags} onPress={onPressShuttleTag} />
+              ) : null}
             </View>
             {showResults ? (
               browsingPrinters && printerFilters !== null ? (

@@ -16,6 +16,8 @@ import { NavHeader, NavPanel, StepsSheet, TurnByTurnBanner } from "@/components/
 import { PlaceSheet } from "@/components/PlaceSheet";
 import { ReportSheet } from "@/components/ReportSheet";
 import { Search } from "@/components/Search";
+import { ShuttleMode } from "@/components/shuttle/ShuttleMode";
+import { useShuttleMode } from "@/components/shuttle/useShuttleMode";
 import { useDistancePreferences } from "@/distancePreferences";
 import { env } from "@/env";
 import { useRoutes } from "@/hooks/useRoutes";
@@ -101,12 +103,13 @@ export const MapScreen = () => {
 
   useUserLocation();
   const { user } = useSignedInUser();
+  const shuttle = useShuttleMode(user?.id ?? null, viewRegion);
   useShakeGesture(
     () => {
       if (activeModal === "about") setReportAboveAbout(true);
       else openModal("report");
     },
-    activeModal !== "report" && !reportAboveAbout,
+    !shuttle.active && activeModal !== "report" && !reportAboveAbout,
   );
 
   const buildings = useBuildings();
@@ -239,6 +242,7 @@ export const MapScreen = () => {
 
   const onRegionChangeComplete = (region: Region) => {
     setViewRegion(region);
+    if (shuttle.active) return;
     const focused = resolveViewportFloor(buildings.data, region, screenWidth, activeFloor);
     if (
       !navOpen &&
@@ -410,25 +414,35 @@ export const MapScreen = () => {
   return (
     <View className="flex-1">
       <CampusMap
+        mapRef={shuttle.mapRef}
+        shuttle={shuttle.overlay}
+        shuttleActive={shuttle.active}
         buildings={buildings.data}
-        rooms={mergedRooms}
-        roomLabels={roomLabels}
-        line={plan.line}
+        rooms={shuttle.active ? undefined : mergedRooms}
+        roomLabels={shuttle.active ? undefined : roomLabels}
+        line={shuttle.active ? [] : plan.line}
         completedLine={step.progressLines?.completed}
         remainingLine={step.progressLines?.remaining}
         selectedBuilding={buildingCode}
         selectedRoom={mappedRoom?.roomName}
         userPosition={userPosition}
-        camera={preserveViewport ? null : camera.region}
-        cameraIntent={preserveViewport ? "" : camera.intent}
-        onSelectBuilding={selectBuilding}
+        camera={preserveViewport || shuttle.active ? null : camera.region}
+        cameraIntent={preserveViewport || shuttle.active ? "" : camera.intent}
+        onSelectBuilding={(code) => {
+          if (!shuttle.active) selectBuilding(code);
+        }}
         onSelectRoom={(roomBuildingCode, roomName) => {
+          if (shuttle.active) return;
           const code = roomBuildingCode || targetBuilding || buildingCode;
           if (code) {
             selectRoom(code, roomName);
           }
         }}
         onPressMap={() => {
+          if (shuttle.active) {
+            shuttle.closeDetail();
+            return;
+          }
           setFloorplanTooltipKey((key) => key + 1);
           clearSearch();
           if (chrome.bottomPanel === "about" || exitingPanel === "about") {
@@ -453,277 +467,289 @@ export const MapScreen = () => {
           }
           closeModal();
         }}
-        onLongPress={(coordinate: GeoCoordinate) =>
-          open(`/${coordinate.latitude},${coordinate.longitude}`)
-        }
+        onLongPress={(coordinate: GeoCoordinate) => {
+          if (!shuttle.active) open(`/${coordinate.latitude},${coordinate.longitude}`);
+        }}
         onRegionChangeComplete={onRegionChangeComplete}
       />
 
-      {navigating && step.instructions.length > 0 ? (
-        // Runtime safe-area inset determines the overlay's vertical position.
-        <View className="absolute left-[16px] right-[16px] z-[20]" style={{ top: searchTop }}>
-          <TurnByTurnBanner
-            instructions={step.instructions}
+      {shuttle.active ? (
+        <ShuttleMode mode={shuttle} top={searchTop} bottom={insets.bottom} />
+      ) : (
+        <>
+          {navigating && step.instructions.length > 0 ? (
+            // Runtime safe-area inset determines the overlay's vertical position.
+            <View className="absolute left-[16px] right-[16px] z-[20]" style={{ top: searchTop }}>
+              <TurnByTurnBanner
+                instructions={step.instructions}
+                distanceUnit={distanceUnit}
+                index={instructionIndex}
+                destinationLabel={end.label || "Destination"}
+                buildingLabel={
+                  end.buildingCode
+                    ? buildings.data?.[end.buildingCode]?.name
+                    : (targetBuilding ?? buildingCode)
+                }
+                onPrev={() => stepNavigation(-1, step.instructions.length)}
+                onNext={() => stepNavigation(1, step.instructions.length)}
+              />
+            </View>
+          ) : navOpen ? (
+            <View className="absolute left-[16px] right-[16px] z-[20]" style={{ top: searchTop }}>
+              <NavHeader
+                src={src}
+                startLabel={start.label}
+                endLabel={end.label}
+                userLocationAvailable={Boolean(userPosition)}
+                editingField={navEdit}
+                searchQuery={searchQuery}
+                onBack={exitNavigation}
+                onFocusField={(field) => {
+                  setNavEdit(field);
+                  setPrinterFilters(null);
+                  setSearchOpen(true);
+                  setSearchQuery("");
+                }}
+                onChangeQuery={(field, value) => {
+                  setNavEdit(field);
+                  setPrinterFilters(null);
+                  setSearchQuery(value);
+                  setSearchOpen(true);
+                }}
+                onClearStart={() => {
+                  setPrinterFilters(null);
+                  if (navEdit === "src" && searchQuery.length > 0) {
+                    setSearchQuery("");
+                  } else {
+                    open(pathname, "", dst);
+                    setNavEdit("src");
+                    setSearchOpen(true);
+                    setSearchQuery("");
+                  }
+                }}
+                onSwap={() => {
+                  clearSearch();
+                  open(pathname, dst, src);
+                }}
+              />
+            </View>
+          ) : null}
+
+          {!(navigating && step.instructions.length > 0) && (!navOpen || showSearchResults) ? (
+            <Search
+              top={searchTop}
+              showBar={!navOpen}
+              query={searchQuery}
+              idleValue={selectedTargetTitle}
+              focused={searchFocused}
+              showResults={showSearchResults}
+              showTags={chrome.showSearchTags}
+              browsingPrinters={browsingPrinters}
+              printerFilters={printerFilters}
+              userPosition={userPosition}
+              nearbyPosition={nearbyRoomSearchPosition(navEdit, searchQuery, userPosition)}
+              showYourLocation={navEdit !== null}
+              pickingWaypoint={pickingWaypoint}
+              onFocus={() => {
+                setNavEdit(null);
+                setSearchOpen(true);
+                setSearchFocused(true);
+              }}
+              onBlur={() => setSearchFocused(false)}
+              onChangeQuery={(value) => {
+                setSearchQuery(value);
+                setSearchOpen(true);
+              }}
+              onClearBar={() => {
+                // Focused X clears typed query only; Back / scrim leave search.
+                if (searchFocused) {
+                  setPrinterFilters(null);
+                  setSearchQuery("");
+                  return;
+                }
+                // Query holds the selected title after pick, so length alone cannot
+                // mean "editing search". Clear selection when idle with a target.
+                if (selectedTargetTitle) {
+                  setMapFloor(null);
+                  open("/", src, dst, true);
+                } else if (searchQuery.length > 0) {
+                  clearSearch();
+                } else {
+                  setMapFloor(null);
+                  open("/", src, dst, true);
+                }
+              }}
+              onBack={onSearchBack}
+              clearAccessibilityLabel={
+                selectedTargetTitle && !searchFocused ? "Clear selection" : "Clear search"
+              }
+              onDismissResults={clearSearch}
+              onPressPrinterTag={startPrinterSearch}
+              onPressShuttleTag={user && target.kind === "home" ? shuttle.open : undefined}
+              onToggleCapability={togglePrinterCapability}
+              onSelectTarget={onSelectSearchTarget}
+              onPickWaypoint={onPickSearchWaypoint}
+            />
+          ) : null}
+
+          {showFloorplansUnavailable &&
+          !(chrome.bottomPanel === "place" && sheet === "expanded") ? (
+            // Runtime window height anchors the floor controls to the current viewport.
+            <View
+              className="absolute left-[36px] z-[16]"
+              style={{ top: Math.round(Dimensions.get("window").height * 0.34) + 81 }}
+            >
+              <FloorplansUnavailable key={floorplanTooltipKey} region={viewRegion} />
+            </View>
+          ) : chrome.showFloorSwitcher &&
+            switcherBuilding &&
+            !(chrome.bottomPanel === "place" && sheet === "expanded") ? (
+            <View
+              className="absolute left-[-120px] z-[16]"
+              style={{ top: Math.round(Dimensions.get("window").height * 0.34) }}
+            >
+              <FloorSwitcher
+                floors={switcherBuilding.floors}
+                current={switcherFloor?.floor}
+                onSelect={(level) => selectFloor(switcherBuilding.code, level)}
+              />
+            </View>
+          ) : null}
+
+          {chrome.showDialBackdrop ? (
+            <Pressable
+              accessibilityLabel="Close menu"
+              className="absolute inset-0 z-[24] bg-shadow/[0.28]"
+              onPress={closeModal}
+            />
+          ) : null}
+
+          {activeModal === "account" ? (
+            <SettingsCard
+              name={user?.name}
+              email={user?.email}
+              distanceUnit={distanceUnit}
+              onDistanceUnitChange={setDistanceUnit}
+              onSignOut={() => {
+                closeModal();
+                signOut().catch(() => undefined);
+              }}
+            />
+          ) : null}
+
+          {chrome.showAccountDial ? (
+            // Runtime safe-area inset keeps the account dial above the home indicator.
+            <View
+              className="absolute left-[10px] z-[25]"
+              style={{ bottom: insets.bottom + 36 }}
+              pointerEvents="box-none"
+            >
+              <AccountDial
+                state={
+                  activeModal === "account"
+                    ? "settings"
+                    : activeModal === "dial"
+                      ? "open"
+                      : "closed"
+                }
+                onToggle={activeModal === "account" ? closeModal : toggleDial}
+                onSettings={() => openModal(activeModal === "account" ? "dial" : "account")}
+                onAbout={() => openModal("about")}
+              />
+            </View>
+          ) : null}
+
+          <StepsSheet
+            visible={activeModal === "steps" && navigating}
+            plan={plan}
             distanceUnit={distanceUnit}
+            summary={step.summary}
             index={instructionIndex}
             destinationLabel={end.label || "Destination"}
-            buildingLabel={
-              end.buildingCode
-                ? buildings.data?.[end.buildingCode]?.name
-                : (targetBuilding ?? buildingCode)
-            }
-            onPrev={() => stepNavigation(-1, step.instructions.length)}
-            onNext={() => stepNavigation(1, step.instructions.length)}
-          />
-        </View>
-      ) : navOpen ? (
-        <View className="absolute left-[16px] right-[16px] z-[20]" style={{ top: searchTop }}>
-          <NavHeader
-            src={src}
-            startLabel={start.label}
-            endLabel={end.label}
-            userLocationAvailable={Boolean(userPosition)}
-            editingField={navEdit}
-            searchQuery={searchQuery}
-            onBack={exitNavigation}
-            onFocusField={(field) => {
-              setNavEdit(field);
-              setPrinterFilters(null);
-              setSearchOpen(true);
-              setSearchQuery("");
-            }}
-            onChangeQuery={(field, value) => {
-              setNavEdit(field);
-              setPrinterFilters(null);
-              setSearchQuery(value);
-              setSearchOpen(true);
-            }}
-            onClearStart={() => {
-              setPrinterFilters(null);
-              if (navEdit === "src" && searchQuery.length > 0) {
-                setSearchQuery("");
-              } else {
-                open(pathname, "", dst);
-                setNavEdit("src");
-                setSearchOpen(true);
-                setSearchQuery("");
-              }
-            }}
-            onSwap={() => {
-              clearSearch();
-              open(pathname, dst, src);
-            }}
-          />
-        </View>
-      ) : null}
-
-      {!(navigating && step.instructions.length > 0) && (!navOpen || showSearchResults) ? (
-        <Search
-          top={searchTop}
-          showBar={!navOpen}
-          query={searchQuery}
-          idleValue={selectedTargetTitle}
-          focused={searchFocused}
-          showResults={showSearchResults}
-          showTags={chrome.showSearchTags}
-          browsingPrinters={browsingPrinters}
-          printerFilters={printerFilters}
-          userPosition={userPosition}
-          nearbyPosition={nearbyRoomSearchPosition(navEdit, searchQuery, userPosition)}
-          showYourLocation={navEdit !== null}
-          pickingWaypoint={pickingWaypoint}
-          onFocus={() => {
-            setNavEdit(null);
-            setSearchOpen(true);
-            setSearchFocused(true);
-          }}
-          onBlur={() => setSearchFocused(false)}
-          onChangeQuery={(value) => {
-            setSearchQuery(value);
-            setSearchOpen(true);
-          }}
-          onClearBar={() => {
-            // Focused X clears typed query only; Back / scrim leave search.
-            if (searchFocused) {
-              setPrinterFilters(null);
-              setSearchQuery("");
-              return;
-            }
-            // Query holds the selected title after pick, so length alone cannot
-            // mean "editing search". Clear selection when idle with a target.
-            if (selectedTargetTitle) {
-              setMapFloor(null);
-              open("/", src, dst, true);
-            } else if (searchQuery.length > 0) {
-              clearSearch();
-            } else {
-              setMapFloor(null);
-              open("/", src, dst, true);
-            }
-          }}
-          onBack={onSearchBack}
-          clearAccessibilityLabel={
-            selectedTargetTitle && !searchFocused ? "Clear selection" : "Clear search"
-          }
-          onDismissResults={clearSearch}
-          onPressPrinterTag={startPrinterSearch}
-          onToggleCapability={togglePrinterCapability}
-          onSelectTarget={onSelectSearchTarget}
-          onPickWaypoint={onPickSearchWaypoint}
-        />
-      ) : null}
-
-      {showFloorplansUnavailable && !(chrome.bottomPanel === "place" && sheet === "expanded") ? (
-        // Runtime window height anchors the floor controls to the current viewport.
-        <View
-          className="absolute left-[36px] z-[16]"
-          style={{ top: Math.round(Dimensions.get("window").height * 0.34) + 81 }}
-        >
-          <FloorplansUnavailable key={floorplanTooltipKey} region={viewRegion} />
-        </View>
-      ) : chrome.showFloorSwitcher &&
-        switcherBuilding &&
-        !(chrome.bottomPanel === "place" && sheet === "expanded") ? (
-        <View
-          className="absolute left-[-120px] z-[16]"
-          style={{ top: Math.round(Dimensions.get("window").height * 0.34) }}
-        >
-          <FloorSwitcher
-            floors={switcherBuilding.floors}
-            current={switcherFloor?.floor}
-            onSelect={(level) => selectFloor(switcherBuilding.code, level)}
-          />
-        </View>
-      ) : null}
-
-      {chrome.showDialBackdrop ? (
-        <Pressable
-          accessibilityLabel="Close menu"
-          className="absolute inset-0 z-[24] bg-shadow/[0.28]"
-          onPress={closeModal}
-        />
-      ) : null}
-
-      {activeModal === "account" ? (
-        <SettingsCard
-          name={user?.name}
-          email={user?.email}
-          distanceUnit={distanceUnit}
-          onDistanceUnitChange={setDistanceUnit}
-          onSignOut={() => {
-            closeModal();
-            signOut().catch(() => undefined);
-          }}
-        />
-      ) : null}
-
-      {chrome.showAccountDial ? (
-        // Runtime safe-area inset keeps the account dial above the home indicator.
-        <View
-          className="absolute left-[10px] z-[25]"
-          style={{ bottom: insets.bottom + 36 }}
-          pointerEvents="box-none"
-        >
-          <AccountDial
-            state={
-              activeModal === "account" ? "settings" : activeModal === "dial" ? "open" : "closed"
-            }
-            onToggle={activeModal === "account" ? closeModal : toggleDial}
-            onSettings={() => openModal(activeModal === "account" ? "dial" : "account")}
-            onAbout={() => openModal("about")}
-          />
-        </View>
-      ) : null}
-
-      <StepsSheet
-        visible={activeModal === "steps" && navigating}
-        plan={plan}
-        distanceUnit={distanceUnit}
-        summary={step.summary}
-        index={instructionIndex}
-        destinationLabel={end.label || "Destination"}
-        onSelectStep={(stepIdx) => jumpToStep(stepIdx, step.instructions.length)}
-        onClose={closeModal}
-        onEnd={exitNavigation}
-      />
-
-      <ReportSheet
-        visible={activeModal === "report" || reportAboveAbout}
-        context={{
-          path: targetHref(pathname, src || undefined, dst || undefined),
-        }}
-        onDismiss={() => {
-          if (reportAboveAbout) setReportAboveAbout(false);
-          else closeModal();
-        }}
-      />
-
-      <View
-        pointerEvents="box-none"
-        className={
-          chrome.bottomPanel === "place" || exitingPanel === "place"
-            ? "absolute bottom-0 left-0 right-0 top-0 z-[17]"
-            : "absolute bottom-0 left-0 right-0 z-[17]"
-        }
-      >
-        {chrome.bottomPanel === "about" || exitingPanel === "about" ? (
-          <AboutPanel
-            visible
-            closing={exitingPanel === "about"}
+            onSelectStep={(stepIdx) => jumpToStep(stepIdx, step.instructions.length)}
             onClose={closeModal}
-            onReport={() => setReportAboveAbout(true)}
-          />
-        ) : chrome.bottomPanel === "nav" || exitingPanel === "nav" ? (
-          <NavPanel
-            plan={plan}
-            summary={step.summary}
-            navigating={navigating}
-            closing={exitingPanel === "nav"}
-            onSelect={setSelectedRoute}
-            onGo={startNavigation}
-            onOpenSteps={() => openModal("steps")}
             onEnd={exitNavigation}
-            onClose={exitNavigation}
           />
-        ) : chrome.bottomPanel === "place" || exitingPanel === "place" ? (
-          <PlaceSheet
-            key={sheetKey}
-            target={target}
-            printerUnavailable={printer.isError}
-            title={targetTitle(target, buildings.data, rooms.data)}
-            subtitle={targetSubtitle(target, buildings.data, rooms.data)}
-            roomType={target.kind === "room" ? rooms.data?.[target.roomName]?.type : undefined}
-            sheet={sheet}
-            top={searchTop + 84}
-            closing={exitingPanel === "place"}
-            onChange={setSheet}
-            onClose={() => {
-              setMapFloor((current) => mapFloorAfterClosingPlaceSheet(activeFloor, current));
-              open("/", src, dst, true);
+
+          <ReportSheet
+            visible={activeModal === "report" || reportAboveAbout}
+            context={{
+              path: targetHref(pathname, src || undefined, dst || undefined),
             }}
-            onDirections={() => {
-              const nextDst = targetWaypointToken(target);
-              if (!nextDst) {
-                return;
-              }
-              if (!userPosition) {
-                requestUserLocation().catch(() => undefined);
-              }
-              resetNav();
-              open(pathname, "user", nextDst);
-            }}
-            onShare={() => {
-              Share.share({
-                message: targetShareUrl(
-                  target,
-                  { src: src || undefined, dst: dst || undefined },
-                  env.webOrigin,
-                ),
-              }).catch(() => undefined);
+            onDismiss={() => {
+              if (reportAboveAbout) setReportAboveAbout(false);
+              else closeModal();
             }}
           />
-        ) : null}
-      </View>
+
+          <View
+            pointerEvents="box-none"
+            className={
+              chrome.bottomPanel === "place" || exitingPanel === "place"
+                ? "absolute bottom-0 left-0 right-0 top-0 z-[17]"
+                : "absolute bottom-0 left-0 right-0 z-[17]"
+            }
+          >
+            {chrome.bottomPanel === "about" || exitingPanel === "about" ? (
+              <AboutPanel
+                visible
+                closing={exitingPanel === "about"}
+                onClose={closeModal}
+                onReport={() => setReportAboveAbout(true)}
+              />
+            ) : chrome.bottomPanel === "nav" || exitingPanel === "nav" ? (
+              <NavPanel
+                plan={plan}
+                summary={step.summary}
+                navigating={navigating}
+                closing={exitingPanel === "nav"}
+                onSelect={setSelectedRoute}
+                onGo={startNavigation}
+                onOpenSteps={() => openModal("steps")}
+                onEnd={exitNavigation}
+                onClose={exitNavigation}
+              />
+            ) : chrome.bottomPanel === "place" || exitingPanel === "place" ? (
+              <PlaceSheet
+                key={sheetKey}
+                target={target}
+                printerUnavailable={printer.isError}
+                title={targetTitle(target, buildings.data, rooms.data)}
+                subtitle={targetSubtitle(target, buildings.data, rooms.data)}
+                roomType={target.kind === "room" ? rooms.data?.[target.roomName]?.type : undefined}
+                sheet={sheet}
+                top={searchTop + 84}
+                closing={exitingPanel === "place"}
+                onChange={setSheet}
+                onClose={() => {
+                  setMapFloor((current) => mapFloorAfterClosingPlaceSheet(activeFloor, current));
+                  open("/", src, dst, true);
+                }}
+                onDirections={() => {
+                  const nextDst = targetWaypointToken(target);
+                  if (!nextDst) {
+                    return;
+                  }
+                  if (!userPosition) {
+                    requestUserLocation().catch(() => undefined);
+                  }
+                  resetNav();
+                  open(pathname, "user", nextDst);
+                }}
+                onShare={() => {
+                  Share.share({
+                    message: targetShareUrl(
+                      target,
+                      { src: src || undefined, dst: dst || undefined },
+                      env.webOrigin,
+                    ),
+                  }).catch(() => undefined);
+                }}
+              />
+            ) : null}
+          </View>
+        </>
+      )}
     </View>
   );
 };

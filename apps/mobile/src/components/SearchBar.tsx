@@ -13,6 +13,8 @@ interface SearchBarProps {
   onClear: () => void;
   onBack: () => void;
   clearAccessibilityLabel?: string;
+  placeholder?: string;
+  onSubmit?: () => void;
 }
 
 /** Map search pill: leading icon, field, optional clear. Matches Figma Search bar. */
@@ -26,6 +28,8 @@ export const SearchBar = ({
   onClear,
   onBack,
   clearAccessibilityLabel = "Clear search",
+  placeholder = "Search...",
+  onSubmit,
 }: SearchBarProps) => (
   <View className="shadow-map-search h-[48px] flex-row items-center rounded-[100px] bg-paper pl-[16px] pr-[14px]">
     {focused || showBack ? (
@@ -45,12 +49,14 @@ export const SearchBar = ({
     )}
     <TextInput
       value={value}
-      placeholder="Search..."
+      placeholder={placeholder}
+      accessibilityLabel={placeholder}
       placeholderTextColor={theme.subtle}
       className="font-sans flex-1 py-[10px] text-[16px] text-ink"
       onFocus={onFocus}
       onBlur={onBlur}
       onChangeText={onChangeText}
+      onSubmitEditing={onSubmit}
     />
     {value.length > 0 ? (
       <Pressable

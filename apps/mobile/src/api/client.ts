@@ -11,8 +11,74 @@ import type { CampusDataAdapter, SearchDocument } from "@/api/adapter";
 import { authClient } from "@/auth/client";
 import { notifySession } from "@/auth/sessionEvents";
 import { env } from "@/env";
+import type { components } from "../../../server/build/swagger";
 
 export type { CampusDataAdapter, SearchDocument } from "@/api/adapter";
+
+export type ShuttleNetwork = components["schemas"]["ShuttleNetwork"];
+export type ShuttleRoute = ShuttleNetwork["routes"][number];
+export type ShuttleStop = ShuttleNetwork["stops"][number];
+export type ShuttleLive = components["schemas"]["ShuttleLive"];
+export type ShuttleVehicle = ShuttleLive["vehicles"][number];
+export type ShuttleWeek = components["schemas"]["ShuttleWeek"];
+export type ShuttleUpcoming = components["schemas"]["ShuttleUpcoming"];
+
+const shuttlePollMs = 15_000;
+
+export const useShuttleNetwork = (account: string | null, active: boolean) =>
+  useQuery({
+    queryKey: ["shuttle", account, "network"],
+    queryFn: ({ signal }) => apiGet<ShuttleNetwork>("/shuttle/network", signal),
+    enabled: account !== null && active,
+    staleTime: 60_000,
+    refetchInterval: active ? 60_000 : false,
+  });
+
+export const useShuttleLive = (account: string | null, active: boolean) =>
+  useQuery({
+    queryKey: ["shuttle", account, "live"],
+    queryFn: ({ signal }) => apiGet<ShuttleLive>("/shuttle/live", signal),
+    enabled: account !== null && active,
+    staleTime: shuttlePollMs,
+    refetchInterval: active ? shuttlePollMs : false,
+    retry: false,
+  });
+
+export const useShuttleWeek = (
+  account: string | null,
+  routeId: string | null,
+  weekStart: string,
+  active: boolean,
+) =>
+  useQuery({
+    queryKey: ["shuttle", account, "week", routeId, weekStart],
+    queryFn: ({ signal }) =>
+      apiGet<ShuttleWeek>(
+        `/shuttle/routes/${encodeURIComponent(routeId ?? "")}/week?${new URLSearchParams({ weekStart })}`,
+        signal,
+      ),
+    enabled: account !== null && routeId !== null && active,
+  });
+
+export const useShuttleUpcoming = (
+  account: string | null,
+  stopId: string | null,
+  routeIds: readonly string[],
+  active: boolean,
+) => {
+  const routes = [...routeIds].sort().join(",");
+  return useQuery({
+    queryKey: ["shuttle", account, "upcoming", stopId, routes],
+    queryFn: ({ signal }) =>
+      apiGet<ShuttleUpcoming>(
+        `/shuttle/stops/${encodeURIComponent(stopId ?? "")}/upcoming?${new URLSearchParams({ routeIds: routes })}`,
+        signal,
+      ),
+    enabled: account !== null && stopId !== null && active,
+    refetchInterval: active && stopId !== null ? shuttlePollMs : false,
+    retry: false,
+  });
+};
 
 const apiGet = async <T>(path: string, signal?: AbortSignal): Promise<T> => {
   const headers: Record<string, string> = { accept: "application/json" };

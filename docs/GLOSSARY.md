@@ -49,6 +49,18 @@ _Avoid_: Restaurant, food place
 The search constraint that limits results to Printers.
 _Avoid_: Printer mode, browse mode
 
+**Shuttle Mode**:
+The campus transit view for browsing shuttle routes, reading timetables, and seeing stops and vehicle positions.
+
+**Added Route**:
+A shuttle route a rider keeps on their Shuttle map. It remains added when the route list is collapsed or the route is not running.
+
+**Route Preview**:
+A temporary Shuttle map view centered on one route. Previewing a route does not add or remove any Added Routes.
+
+**Last-Known Vehicle Position**:
+A shuttle vehicle's most recent reported position when it is no longer current. It is distinct from the vehicle's live position and does not imply the route is running.
+
 **Food Scope**:
 The search constraint that limits results to Eateries. Eateries are grouped by Availability: those open now first, then those opening later today, then those closed for today, then those with no published hours. Within the first two groups the sooner closing or opening comes first, and relevance breaks ties.
 _Avoid_: Food mode, dining mode

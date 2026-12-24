@@ -1,6 +1,6 @@
 import type { Buildings, GeoCoordinate, GeoRooms } from "@cmumaps/common";
 import { getRoomTypeDetails } from "@cmumaps/common";
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { Dimensions, Platform, Text, View } from "react-native";
 import { cssInterop } from "nativewind";
 import MapView, { Marker, Polygon, Polyline, type Region } from "react-native-maps";
@@ -10,6 +10,9 @@ import { cameraForRegion, isInPolygon } from "@/lib/geometry";
 import type { VisibleRoomLabel } from "@/lib/mapSession";
 import { headingArrow, headingArrowRadius } from "@/lib/userHeading";
 import { theme } from "@/theme";
+import { ShuttleMapLayers, type ShuttleMapOverlay } from "./shuttle/ShuttleMapLayers";
+
+export type { ShuttleMapOverlay } from "./shuttle/ShuttleMapLayers";
 
 // MapView is a native third-party component, so explicitly map className to style.
 cssInterop(MapView, { className: "style" });
@@ -34,6 +37,9 @@ interface Props {
   camera: CameraTarget | null;
   /** Stable key for when to animate; same intent must not re-zoom. */
   cameraIntent: string;
+  shuttle?: ShuttleMapOverlay;
+  shuttleActive?: boolean;
+  mapRef?: RefObject<MapView | null>;
   onSelectBuilding: (code: string) => void;
   onSelectRoom: (buildingCode: string, roomName: string) => void;
   onPressMap?: () => void;
@@ -103,20 +109,26 @@ export const CampusMap = ({
   userPosition,
   camera,
   cameraIntent,
+  shuttle,
   onSelectBuilding,
   onSelectRoom,
   onPressMap,
   onLongPress,
   onRegionChangeComplete,
+  mapRef: externalMapRef,
+  shuttleActive = false,
 }: Props) => {
-  const mapRef = useRef<MapView>(null);
+  const internalMapRef = useRef<MapView>(null);
+  const mapRef = externalMapRef ?? internalMapRef;
   const lastCameraIntent = useRef("");
   const lastFeaturePressAt = useRef(0);
+  const headingRequest = useRef(0);
   const spoofedLocation = env.spoofedLocation;
   const showsNativeLocation = Boolean(userPosition && !spoofedLocation);
   const userHeading = useUserHeading(showsNativeLocation);
   const [latitudeDelta, setLatitudeDelta] = useState(initialRegion.latitudeDelta);
   const [mapHeight, setMapHeight] = useState(Dimensions.get("window").height);
+  const [mapHeading, setMapHeading] = useState(0);
   // Use the same native fix as the blue dot, not the slower Expo location watch.
   const [nativeUserPosition, setNativeUserPosition] = useState<GeoCoordinate | null>(null);
   const arrowPosition = nativeUserPosition ?? userPosition;
@@ -147,10 +159,31 @@ export const CampusMap = ({
     mapRef.current.animateCamera(cameraForRegion(camera, Dimensions.get("window")), {
       duration: 400,
     });
-  }, [cameraIntent, camera]);
+  }, [cameraIntent, camera, mapRef]);
 
   const progressLines =
-    completedLine && remainingLine ? { completed: completedLine, remaining: remainingLine } : null;
+    !shuttleActive && completedLine && remainingLine
+      ? { completed: completedLine, remaining: remainingLine }
+      : null;
+  const hasShuttleLayers = Boolean(shuttle?.routeIds.length);
+  const walkingZIndex = hasShuttleLayers ? 5 : undefined;
+
+  const updateMapHeading = useCallback(() => {
+    if (!hasShuttleLayers || Platform.OS !== "ios" || !mapRef.current) return;
+    const request = ++headingRequest.current;
+    void mapRef.current
+      .getCamera()
+      .then(({ heading }) => {
+        if (request === headingRequest.current) setMapHeading(heading);
+      })
+      .catch(() => {
+        // Leave the previous heading if native camera data is unavailable.
+      });
+  }, [hasShuttleLayers, mapRef]);
+
+  useEffect(() => {
+    updateMapHeading();
+  }, [updateMapHeading]);
 
   return (
     <MapView
@@ -185,11 +218,12 @@ export const CampusMap = ({
         }
         onPressMap?.();
       }}
-      onLongPress={(event) => onLongPress(event.nativeEvent.coordinate)}
+      onLongPress={shuttleActive ? undefined : (event) => onLongPress(event.nativeEvent.coordinate)}
       onLayout={(event) => setMapHeight(event.nativeEvent.layout.height)}
       onRegionChange={(region) => setLatitudeDelta(region.latitudeDelta)}
       onRegionChangeComplete={(region) => {
         setLatitudeDelta(region.latitudeDelta);
+        updateMapHeading();
         onRegionChangeComplete(region);
       }}
     >
@@ -208,14 +242,18 @@ export const CampusMap = ({
                   .slice(1)
                   .map((hole) => ring(hole))
                   .filter((hole) => hole.length >= 3)}
-                tappable
-                onPress={(event) => {
-                  lastFeaturePressAt.current = Date.now();
-                  if (hasRoomAt(event.nativeEvent.coordinate)) {
-                    return;
-                  }
-                  onSelectBuilding(code);
-                }}
+                tappable={!shuttleActive}
+                onPress={
+                  shuttleActive
+                    ? undefined
+                    : (event) => {
+                        lastFeaturePressAt.current = Date.now();
+                        if (hasRoomAt(event.nativeEvent.coordinate)) {
+                          return;
+                        }
+                        onSelectBuilding(code);
+                      }
+                }
                 strokeColor={selected ? theme.green : "#475569"}
                 fillColor={selected ? "rgba(14,160,65,0.22)" : "rgba(100,116,139,0.24)"}
                 strokeWidth={selected ? 2.5 : 1}
@@ -323,21 +361,43 @@ export const CampusMap = ({
             );
           })
         : null}
+      {shuttle && hasShuttleLayers ? (
+        <ShuttleMapLayers
+          overlay={shuttle}
+          latitudeDelta={latitudeDelta}
+          mapHeight={mapHeight}
+          heading={mapHeading}
+          onFeaturePress={() => {
+            lastFeaturePressAt.current = Date.now();
+          }}
+        />
+      ) : null}
       {progressLines ? (
         <>
           {progressLines.completed.length > 1 ? (
-            <Polyline coordinates={progressLines.completed} strokeColor="#94a3b8" strokeWidth={5} />
+            <Polyline
+              coordinates={progressLines.completed}
+              strokeColor="#94a3b8"
+              strokeWidth={5}
+              zIndex={walkingZIndex}
+            />
           ) : null}
           {progressLines.remaining.length > 1 ? (
             <Polyline
               coordinates={progressLines.remaining}
               strokeColor={theme.green}
               strokeWidth={5}
+              zIndex={walkingZIndex}
             />
           ) : null}
         </>
-      ) : line.length > 1 ? (
-        <Polyline coordinates={line} strokeColor={theme.green} strokeWidth={5} />
+      ) : !shuttleActive && line.length > 1 ? (
+        <Polyline
+          coordinates={line}
+          strokeColor={theme.green}
+          strokeWidth={5}
+          zIndex={walkingZIndex}
+        />
       ) : null}
       {spoofedLocation ? (
         <Marker coordinate={spoofedLocation} title="GHC (test location)" pinColor="#007AFF" />

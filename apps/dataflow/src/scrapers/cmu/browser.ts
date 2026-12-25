@@ -61,7 +61,45 @@ async function duoRequired(page: SignInPage) {
   );
 }
 
+export interface LoginPage extends SignInPage {
+  url(): string;
+}
+
+const loginSettleTimeout = 15_000;
+
+/**
+ * Waits for a redirected CMU login page to show its form or a Duo prompt, or to leave
+ * login.cmu.edu. A page that is still rendering would otherwise look like a failed form.
+ */
+export async function settleLoginPage(page: LoginPage) {
+  const deadline = Date.now() + loginSettleTimeout;
+  while (Date.now() < deadline) {
+    if (new URL(page.url()).origin !== CMU_LOGIN_ORIGIN) return;
+    if (await duoRequired(page)) return;
+    if (await page.locator("#username").isVisible()) return;
+    await new Promise<void>((resolve) => setTimeout(resolve, 500));
+  }
+}
+
+/** Describes the login page without query strings or field values, which can hold tokens or secrets. */
+export async function describeLoginPage(page: LoginPage) {
+  const { origin, pathname } = new URL(page.url());
+  const shown = (selector: string) =>
+    page
+      .locator(selector)
+      .first()
+      .isVisible()
+      .catch(() => false);
+  const visible = [
+    await shown("#username"),
+    await shown("#passwordinput"),
+    await shown(".loginbutton"),
+  ];
+  return `page ${origin}${pathname}; username, password, and login button visible: ${visible.join(", ")}`;
+}
+
 export async function submitCredentials(page: Page, credentials: Credentials | undefined) {
+  await settleLoginPage(page);
   if (await duoRequired(page)) return;
   if (new URL(page.url()).origin !== CMU_LOGIN_ORIGIN) return;
   if (!credentials) throw new Error("CMU sign-in required. Set ANDREW_ID and ANDREW_PASSWORD.");
@@ -76,7 +114,7 @@ export async function submitCredentials(page: Page, credentials: Credentials | u
     }
     await page.locator(".loginbutton").click({ timeout: 10_000, noWaitAfter: true });
   } catch {
-    throw new Error("Could not submit the CMU sign-in form.");
+    throw new Error(`Could not submit the CMU sign-in form (${await describeLoginPage(page)}).`);
   }
 }
 

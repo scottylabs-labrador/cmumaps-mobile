@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vite-plus/test";
-import { waitForSignIn } from "./browser.ts";
+import { describeLoginPage, settleLoginPage, waitForSignIn } from "./browser.ts";
 
 const appOrigin = "https://25live.collegenet.com";
 const signInOptions = { appOrigin, label: "25Live" };
@@ -72,4 +72,42 @@ test("times out without confirming a session when Duo approval never arrives", a
   await result;
   expect(flow.click).not.toHaveBeenCalled();
   expect(flow.checkSession).not.toHaveBeenCalled();
+});
+
+function loginPage(url: string, visible: Set<string>) {
+  return {
+    url: () => url,
+    isClosed: () => false,
+    frames: () => [],
+    getByRole: () => ({ isVisible: async () => false, click: async () => {} }),
+    locator: (selector: string) => ({
+      click: async () => {},
+      isVisible: async () => visible.has(selector),
+      first: () => ({ isVisible: async () => visible.has(selector) }),
+    }),
+  };
+}
+
+test("waits for a redirected CMU login form to render before submitting", async () => {
+  vi.useFakeTimers();
+  const visible = new Set<string>();
+  const settled = settleLoginPage(loginPage("https://login.cmu.edu/idp/x", visible));
+  let done = false;
+  void settled.then(() => {
+    done = true;
+  });
+  await vi.advanceTimersByTimeAsync(2_000);
+  expect(done).toBe(false);
+  visible.add("#username");
+  await vi.advanceTimersByTimeAsync(1_000);
+  await settled;
+  expect(done).toBe(true);
+});
+
+test("describes the login page without its query string", async () => {
+  const page = loginPage("https://login.cmu.edu/idp/x?token=secret", new Set(["#username"]));
+  const description = await describeLoginPage(page);
+  expect(description).toContain("https://login.cmu.edu/idp/x");
+  expect(description).toContain("username, password, and login button visible: true, false, false");
+  expect(description).not.toContain("secret");
 });

@@ -27,6 +27,7 @@ import {
 import { PRINTERS_KEY, printersSchema } from "../schemas/printers.ts";
 import { RESERVATIONS_KEY, reservationsSchema } from "../schemas/reservations.ts";
 import { SHUTTLES_KEY, shuttleStaticSchema } from "../schemas/shuttles.ts";
+import { STELLIC_COURSES_KEY, stellicCoursesSchema } from "../schemas/stellic-courses.ts";
 import {
   TARTANCONNECT_EVENTS_KEY,
   tartanConnectEventsSchema,
@@ -60,6 +61,7 @@ export const SNAPSHOT_SOURCES: readonly SnapshotSource[] = [
   { key: ROOM_TYPES_FILE, schema: roomTypesSchema },
   { key: ROOMS_FILE, schema: floorplanMetadataSchema, floorOrdered: true },
   { key: SHUTTLES_KEY, schema: shuttleStaticSchema },
+  { key: STELLIC_COURSES_KEY, schema: stellicCoursesSchema },
   { key: TARTANCONNECT_EVENTS_KEY, schema: tartanConnectEventsSchema },
 ];
 

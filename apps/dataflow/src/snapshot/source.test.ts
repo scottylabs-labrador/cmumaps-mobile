@@ -109,6 +109,39 @@ const objects: Record<string, unknown> = {
     },
   },
   "shuttles.json": shuttles,
+  "stellic-courses.json": {
+    "15-112": [
+      {
+        course: {
+          id: 5637,
+          code: "15-112",
+          name: "Fundamentals of Programming",
+          units: 12,
+        },
+        section_groups: [
+          {
+            group_name: "Lecture",
+            sections: [
+              {
+                id: 1001,
+                name: "1",
+                start_date: "2027-01-11",
+                end_date: "2027-04-30",
+                timings: [
+                  {
+                    time: { start: "09:30AM", end: "10:50AM", campus_timezone: "EST" },
+                    days: ["tuesday", "thursday"],
+                    building: "DH",
+                    room: "2210",
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
   "tartanconnect-events.json": [
     {
       eventId: "1",
@@ -176,6 +209,7 @@ test("lists, reads, and formats all required snapshots in alphabetical order", a
     "room-types.json",
     "rooms.json",
     "shuttles.json",
+    "stellic-courses.json",
     "tartanconnect-events.json",
   ];
   expect(SNAPSHOT_SOURCES.map(({ key }) => key)).toEqual(paths);
@@ -197,6 +231,27 @@ test("rejects a shuttle snapshot with a broken stop reference", async () => {
   await expect(readSnapshotFiles(reader({ [key]: encode(invalid) }))).rejects.toThrow(
     `Invalid ${key}`,
   );
+});
+
+test.each([
+  {},
+  {
+    "15-122": (objects["stellic-courses.json"] as Record<string, unknown>)["15-112"],
+  },
+  {
+    "15-112": [
+      {
+        ...(objects["stellic-courses.json"] as Record<string, Record<string, unknown>[]>)[
+          "15-112"
+        ]![0],
+        current: true,
+      },
+    ],
+  },
+])("rejects invalid Stellic course snapshots %#", async (invalid) => {
+  await expect(
+    readSnapshotFiles(reader({ "stellic-courses.json": encode(invalid) })),
+  ).rejects.toThrow("Invalid stellic-courses.json");
 });
 
 test("rejects duplicate FMS descriptions in the room type snapshot", async () => {

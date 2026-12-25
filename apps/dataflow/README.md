@@ -268,7 +268,7 @@ Set the shared Railway variable `SLACK_DATAFLOW_WEBHOOK_URL` in the main CMU Map
 environment to an incoming webhook for the existing anonymous-report Slack channel.
 The map sync, Eatery job, manual rebuild, snapshot cron, and printer deployment each
 attempt one Slack alert when a Railway run reports a failure. The separate
-[25Live project](src/scrapers/25live/README.md#railway) needs its own webhook for that
+[25Live project](src/scrapers/personal/README.md#schedule-and-railway) needs its own webhook for that
 channel. The alert includes the job, exit status, Railway deployment ID when available,
 and a shortened error message with URLs and known credentials redacted. It does not
 include the stack trace or full job logs.

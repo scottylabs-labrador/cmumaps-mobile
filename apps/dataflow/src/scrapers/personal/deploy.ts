@@ -91,12 +91,12 @@ async function main(): Promise<void> {
     runInherited(["git", "worktree", "add", "--detach", worktreeDir, sha], repoRoot);
 
     const dockerignore = await readFile(
-      join(worktreeDir, "apps/dataflow/src/scrapers/25live/Dockerfile.dockerignore"),
+      join(worktreeDir, "apps/dataflow/src/scrapers/personal/Dockerfile.dockerignore"),
       "utf8",
     );
     await writeFile(
       join(worktreeDir, ".railwayignore"),
-      `${dockerignore.trimEnd()}\n!apps/dataflow/src/scrapers/25live/Dockerfile\n!apps/dataflow/src/scrapers/25live/Dockerfile.dockerignore\n`,
+      `${dockerignore.trimEnd()}\n!apps/dataflow/src/scrapers/personal/Dockerfile\n!apps/dataflow/src/scrapers/personal/Dockerfile.dockerignore\n`,
     );
 
     runInherited(["railway", "up", "--ci", ...railwayFlags], worktreeDir);

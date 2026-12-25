@@ -1,4 +1,4 @@
-# 25Live daily room and reservation refresh
+# Personal scraper: 25Live and TartanConnect daily refresh
 
 This standalone job reads the extended CMU 25Live `spaces.json` endpoint and
 the reservation calendar, then writes `25live-rooms.json` and
@@ -15,7 +15,7 @@ connected GitHub source, public domain, or TCP proxy. A push does not deploy any
 Review the commit, including build and dependency changes, before deploying. Deployed code can access the service credentials and saved Chromium session. From the repository root, run the deploy script to upload `HEAD` from a temporary detached worktree and trigger a cron run without waiting for the 05:00 UTC schedule:
 
 ```sh
-bun run --filter @cmumaps/dataflow deploy:25live
+bun run --filter @cmumaps/dataflow deploy:personal
 ```
 
 Check the run in Railway and approve Duo if prompted. Do not use a pre-deploy
@@ -66,7 +66,7 @@ For a manual run with S3 credentials configured:
 ```sh
 bun install --frozen-lockfile
 node apps/dataflow/node_modules/playwright/cli.js install --no-shell chromium
-PROFILE_DIR=.cmumaps/25live-profile bun run --filter @cmumaps/dataflow scrape:25live
+PROFILE_DIR=.cmumaps/personal-profile bun run --filter @cmumaps/dataflow scrape:personal
 ```
 
 Set `PROFILE_DIR` to a dedicated Chromium profile directory for this command. Never commit a browser profile.

@@ -17,7 +17,7 @@ export default defineRailway(() => {
     // This prevents a malicious code change from stealing the service's secrets.
     build: {
       builder: "DOCKERFILE",
-      dockerfilePath: "/apps/dataflow/src/scrapers/25live/Dockerfile",
+      dockerfilePath: "/apps/dataflow/src/scrapers/personal/Dockerfile",
     },
     deploy: {
       // Daily at 05:00 UTC (midnight EST, 1:00 a.m. EDT), one hour before the deserializer.

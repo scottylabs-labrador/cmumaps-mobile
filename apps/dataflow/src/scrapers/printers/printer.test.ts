@@ -1,4 +1,7 @@
 import { expect, test, vi } from "vite-plus/test";
+
+vi.mock("bun", () => ({ S3Client: vi.fn() }));
+
 import { formatSupportPhone, parsePrinterTable, publishPrinters } from "./snapshot.ts";
 
 // Representative rows from the live CMU table, with layout attributes omitted.
@@ -102,12 +105,23 @@ test("splits multiple floors and mixed room and floor stops", () => {
   ]);
 });
 
+function memoryStore() {
+  const stored = new Map<string, string>();
+  return {
+    writeJson: vi.fn(async (key: string, body: string) => {
+      stored.set(key, body);
+    }),
+    readBytes: vi.fn(async (key: string) => new TextEncoder().encode(stored.get(key) ?? "")),
+  };
+}
+
 test("publishes minified, validated JSON at the agreed S3 key", async () => {
-  const write = vi.fn(async (_key: string, _body: string) => {});
+  const store = memoryStore();
   const fetchPage = vi.fn(async () => new Response(fixture));
-  await expect(publishPrinters(map, write, fetchPage)).resolves.toBe(9);
-  expect(write).toHaveBeenCalledExactlyOnceWith("printers.json", expect.any(String));
-  const body = write.mock.calls[0]?.[1] ?? "";
+  await expect(publishPrinters(map, store, fetchPage)).resolves.toBe(9);
+  expect(store.writeJson).toHaveBeenCalledExactlyOnceWith("printers.json", expect.any(String));
+  expect(store.readBytes).toHaveBeenCalledExactlyOnceWith("printers.json");
+  const body = store.writeJson.mock.calls[0]?.[1] ?? "";
   const data: unknown = JSON.parse(body);
   expect(body).toBe(JSON.stringify(data));
   expect(data).toMatchObject([
@@ -125,7 +139,7 @@ test("publishes minified, validated JSON at the agreed S3 key", async () => {
 
 test("maps Intersection Lounge to the verified Plaza floor without guessing a Room", async () => {
   const html = `<table>${header}${row("Margaret Morrison Plaza (MMP)", "Intersection Lounge", "101010", support)}</table>`;
-  const write = vi.fn(async (_key: string, _body: string) => {});
+  const store = memoryStore();
   await expect(
     publishPrinters(
       {
@@ -142,11 +156,11 @@ test("maps Intersection Lounge to the verified Plaza floor without guessing a Ro
           { buildingCode: "MMC", floorLevel: "A", name: "A22", aliases: [] },
         ],
       },
-      write,
+      store,
       async () => new Response(html),
     ),
   ).resolves.toBe(1);
-  expect(JSON.parse(write.mock.calls[0]?.[1] ?? "")).toMatchObject([
+  expect(JSON.parse(store.writeJson.mock.calls[0]?.[1] ?? "")).toMatchObject([
     { destination: "Intersection Lounge", buildingCode: "MMC", floorLevel: "A", roomName: null },
   ]);
 });
@@ -174,8 +188,8 @@ test("does not write an object when the HTTP response or source table is invalid
     new Response(`<table>${header}${baker}${row("Baker Hall", "140", "101010", support)}</table>`),
   ];
   for (const response of invalid) {
-    const write = vi.fn(async () => {});
-    await expect(publishPrinters(map, write, async () => response)).rejects.toThrow();
-    expect(write).not.toHaveBeenCalled();
+    const store = memoryStore();
+    await expect(publishPrinters(map, store, async () => response)).rejects.toThrow();
+    expect(store.writeJson).not.toHaveBeenCalled();
   }
 });

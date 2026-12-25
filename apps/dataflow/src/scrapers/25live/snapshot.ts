@@ -9,6 +9,7 @@ import {
   reservationSchema,
   reservationTimestampSchema,
 } from "../../schemas/reservations.ts";
+import { createS3Client, readS3Env, writeJsonVerified } from "../../utils/s3.ts";
 import { postSlackFailure, postSlackWarning } from "../../utils/slack.ts";
 import { SPACES_PATH, with25LiveSession } from "./browser.ts";
 
@@ -117,11 +118,13 @@ export async function refresh25Live(
     withSession: <T>(read: (endpoint: ReadEndpoint) => Promise<T>) => Promise<T>;
     readJson: (key: string) => Promise<unknown>;
     writeJson: (key: string, body: string) => Promise<unknown>;
+    readBytes: (key: string) => Promise<Uint8Array>;
     warnUnmapped: (ids: number[]) => Promise<void>;
   },
   now: Date,
 ) {
-  const { withSession, readJson, writeJson, warnUnmapped } = dependencies;
+  const { withSession, readJson, writeJson, readBytes, warnUnmapped } = dependencies;
+  const store = { writeJson, readBytes };
   const { rooms, unmapped, reservations, count } = await withSession(async (read) => {
     const source = await read(SPACES_PATH, "spaces");
     const previous = await readJson(TWENTY_FIVE_LIVE_ROOMS_KEY);
@@ -136,9 +139,9 @@ export async function refresh25Live(
       console.error("Could not send the unmapped 25Live location alert.");
     }
   }
-  await writeJson(TWENTY_FIVE_LIVE_ROOMS_KEY, JSON.stringify(rooms));
+  await writeJsonVerified(store, TWENTY_FIVE_LIVE_ROOMS_KEY, rooms);
   try {
-    await writeJson(RESERVATIONS_KEY, JSON.stringify(reservations));
+    await writeJsonVerified(store, RESERVATIONS_KEY, reservations);
   } catch {
     throw new Error("Published 25live-rooms.json, but could not publish reservations.json to S3.");
   }
@@ -149,13 +152,13 @@ async function main() {
   const { PROFILE_DIR: profile, ANDREW_ID: username, ANDREW_PASSWORD: password } = Bun.env;
   if (!profile) throw new Error("The 25Live scraper requires PROFILE_DIR.");
   const credentials = username && password ? { username, password } : undefined;
-  const { createS3Client, readS3Env } = await import("../../utils/s3.ts");
-  const { readJson, writeJson } = createS3Client(readS3Env());
+  const { readBytes, readJson, writeJson } = createS3Client(readS3Env());
   const { roomCount, reservationCount } = await refresh25Live(
     {
       withSession: (read) => with25LiveSession({ profile, credentials }, read),
       readJson,
       writeJson,
+      readBytes,
       warnUnmapped: async (ids) => {
         const shown = ids.slice(0, 50).join(", ");
         const suffix = ids.length > 50 ? ` (+${ids.length - 50} more)` : "";

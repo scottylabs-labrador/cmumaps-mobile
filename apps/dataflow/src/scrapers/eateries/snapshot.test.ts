@@ -17,40 +17,51 @@ const listing: ScrapedEatery = {
 };
 const now = new Date("2026-12-20T05:00:00Z");
 
+function memoryStore() {
+  const stored = new Map<string, string>();
+  return {
+    writeJson: vi.fn(async (key: string, body: string) => {
+      stored.set(key, body);
+    }),
+    readBytes: vi.fn(async (key: string) => new TextEncoder().encode(stored.get(key) ?? "")),
+  };
+}
+
 test("publishes one minified, timestamped S3 object after the scrape completes", async () => {
-  const write = vi.fn(async () => {});
-  await expect(publishEateries(write, async () => [listing], now)).resolves.toBe(1);
-  expect(write).toHaveBeenCalledExactlyOnceWith(
+  const store = memoryStore();
+  await expect(publishEateries(store, async () => [listing], now)).resolves.toBe(1);
+  expect(store.writeJson).toHaveBeenCalledExactlyOnceWith(
     "eateries.json",
     JSON.stringify({ scrapedAt: now.toISOString(), listings: [listing] }),
   );
+  expect(store.readBytes).toHaveBeenCalledExactlyOnceWith("eateries.json");
 });
 
 test("does not replace the prior snapshot on an empty, duplicate, or failed scrape", async () => {
-  const write = vi.fn(async () => {});
-  await expect(publishEateries(write, async () => [], now)).rejects.toThrow();
-  await expect(publishEateries(write, async () => [listing, listing], now)).rejects.toThrow();
+  const store = memoryStore();
+  await expect(publishEateries(store, async () => [], now)).rejects.toThrow();
+  await expect(publishEateries(store, async () => [listing, listing], now)).rejects.toThrow();
   await expect(
     publishEateries(
-      write,
+      store,
       async () => {
         throw new Error("Dining unavailable");
       },
       now,
     ),
   ).rejects.toThrow("Dining unavailable");
-  expect(write).not.toHaveBeenCalled();
+  expect(store.writeJson).not.toHaveBeenCalled();
 });
 
 test("rejects a schedule with no published dates or an invalid date key", async () => {
-  const write = vi.fn(async () => {});
+  const store = memoryStore();
   await expect(
-    publishEateries(write, async () => [{ ...listing, schedule: {} }], now),
+    publishEateries(store, async () => [{ ...listing, schedule: {} }], now),
   ).rejects.toThrow();
   await expect(
-    publishEateries(write, async () => [{ ...listing, schedule: { "2026-02-30": [] } }], now),
+    publishEateries(store, async () => [{ ...listing, schedule: { "2026-02-30": [] } }], now),
   ).rejects.toThrow();
-  expect(write).not.toHaveBeenCalled();
+  expect(store.writeJson).not.toHaveBeenCalled();
 });
 
 test("derives coverage and merges touching intervals at import without filling gaps", () => {

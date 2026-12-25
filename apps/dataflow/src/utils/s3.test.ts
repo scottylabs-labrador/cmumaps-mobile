@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from "vite-plus/test";
-import { createS3Client, readS3Env } from "./s3.ts";
+import { createS3Client, readS3Env, writeJsonVerified } from "./s3.ts";
 
 const { mockClient, file, write } = vi.hoisted(() => ({
   mockClient: vi.fn(),
@@ -73,4 +73,36 @@ test("reads bytes and JSON without changing the data or swallowing transport err
   await expect(client.readJson("valid.json")).resolves.toEqual({ valid: true });
   await expect(client.readJson("missing.json")).rejects.toBe(failure);
   expect(file.mock.calls).toEqual([["raw.json"], ["valid.json"], ["missing.json"]]);
+});
+
+function memoryStore() {
+  const stored = new Map<string, string>();
+  return {
+    stored,
+    writeJson: vi.fn(async (key: string, body: string) => {
+      stored.set(key, body);
+    }),
+    readBytes: vi.fn(async (key: string) => new TextEncoder().encode(stored.get(key) ?? "")),
+  };
+}
+
+test("writes minified JSON, then reads the same key back", async () => {
+  const store = memoryStore();
+  await writeJsonVerified(store, "data.json", { b: [1, 2], a: "é" });
+  expect(store.writeJson).toHaveBeenCalledExactlyOnceWith("data.json", '{"b":[1,2],"a":"é"}');
+  expect(store.readBytes).toHaveBeenCalledExactlyOnceWith("data.json");
+});
+
+test("rejects an object whose read-back bytes differ", async () => {
+  const store = { ...memoryStore(), readBytes: async () => new TextEncoder().encode("{}") };
+  await expect(writeJsonVerified(store, "data.json", { a: 1 })).rejects.toThrow(
+    "Read-back verification failed for data.json",
+  );
+});
+
+test("does not read back when the write fails", async () => {
+  const store = memoryStore();
+  store.writeJson.mockRejectedValueOnce(new Error("S3 unavailable"));
+  await expect(writeJsonVerified(store, "data.json", { a: 1 })).rejects.toThrow("S3 unavailable");
+  expect(store.readBytes).not.toHaveBeenCalled();
 });

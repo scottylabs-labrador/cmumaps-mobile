@@ -13,6 +13,7 @@ import {
   printerListingSchema,
   printersSchema,
 } from "../../schemas/printers.ts";
+import { type JsonStore, writeJsonVerified } from "../../utils/s3.ts";
 import { type PrinterMap, resolvePrinterTargets } from "./printerTargets.ts";
 
 const SOURCE_URL = "https://www.cmu.edu/computing/services/endpoint/printing-kiosks/locations.html";
@@ -250,7 +251,7 @@ export function parsePrinterTable(html: string): PrinterListing[] {
 
 export async function publishPrinters(
   map: PrinterMap,
-  write: (key: string, body: string) => Promise<unknown>,
+  store: JsonStore,
   fetchPage: (url: string, options: RequestInit) => Promise<Response> = fetch,
 ): Promise<number> {
   const response = await fetchPage(SOURCE_URL, { signal: AbortSignal.timeout(30_000) });
@@ -259,13 +260,14 @@ export async function publishPrinters(
     resolvePrinterTargets(parsePrinterTable(await response.text()), map),
   );
   buildPrinterRows(printers, map);
-  await write(PRINTERS_KEY, JSON.stringify(printers));
+  await writeJsonVerified(store, PRINTERS_KEY, printers);
   return printers.length;
 }
 
 async function run() {
   const { createS3Client, readS3Env } = await import("../../utils/s3.ts");
-  const { readJson, writeJson } = createS3Client(readS3Env());
+  const s3 = createS3Client(readS3Env());
+  const { readJson } = s3;
   const [rawBuildings, rawPlacements, floorplans] = await Promise.all([
     readJson(BUILDINGS_FILE),
     readJson(PLACEMENTS_FILE),
@@ -295,7 +297,7 @@ async function run() {
           ),
     ),
   };
-  const count = await publishPrinters(map, writeJson);
+  const count = await publishPrinters(map, s3);
   console.log(`Published ${count} printer destinations to ${PRINTERS_KEY}`);
 }
 

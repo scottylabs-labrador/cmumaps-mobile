@@ -1,4 +1,7 @@
 import { expect, test, vi } from "vite-plus/test";
+
+vi.mock("bun", () => ({ S3Client: vi.fn() }));
+
 import { SPACES_PATH } from "./browser.ts";
 import { calendarPath, groupReservations, refresh25Live, refreshRooms } from "./snapshot.ts";
 
@@ -82,11 +85,15 @@ test("drops space_favorite and preserves other fields, shared IDs, and unmapped 
 
 function dependencies(response: unknown) {
   const read = vi.fn(async (path: string) => (path === SPACES_PATH ? source : response));
+  const stored = new Map<string, string>();
   return {
     read,
     withSession: <T>(callback: (endpoint: typeof read) => Promise<T>) => callback(read),
     readJson: vi.fn(async () => previous),
-    writeJson: vi.fn(async (_key: string, _body: string) => {}),
+    writeJson: vi.fn(async (key: string, body: string) => {
+      stored.set(key, body);
+    }),
+    readBytes: vi.fn(async (key: string) => new TextEncoder().encode(stored.get(key) ?? "")),
     warnUnmapped: vi.fn(async (_ids: number[]) => {}),
   };
 }
@@ -107,6 +114,19 @@ test("publishes both minified objects even when notifying Slack fails", async ()
     ["25live-rooms.json", JSON.stringify(refreshRooms(previous, source).rooms)],
     ["reservations.json", JSON.stringify({ "44": [row], "46": [unmappedRow] })],
   ]);
+  expect(deps.readBytes.mock.calls).toEqual([["25live-rooms.json"], ["reservations.json"]]);
+});
+
+test("reports a partial publish when the reservations read-back differs", async () => {
+  const deps = dependencies(calendar([sourceRow]));
+  deps.readBytes.mockImplementation(async (key: string) =>
+    new TextEncoder().encode(
+      key === "reservations.json" ? "{}" : (deps.writeJson.mock.calls[0]?.[1] ?? ""),
+    ),
+  );
+  await expect(refresh25Live(deps, new Date(pubdate))).rejects.toThrow(
+    "Published 25live-rooms.json, but could not publish reservations.json to S3.",
+  );
 });
 
 test("does not start either write unless the calendar and session are valid", async () => {

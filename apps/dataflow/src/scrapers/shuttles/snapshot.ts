@@ -1,6 +1,6 @@
 import { Buffer } from "node:buffer";
 import { SHUTTLES_KEY } from "../../schemas/shuttles.ts";
-import { createS3Client, readS3Env } from "../../utils/s3.ts";
+import { createS3Client, type JsonStore, readS3Env, writeJsonVerified } from "../../utils/s3.ts";
 import { postSlackFailure } from "../../utils/slack.ts";
 import { parseShuttleStaticFeed } from "./staticFeed.ts";
 
@@ -27,19 +27,9 @@ export async function fetchShuttleStaticZip(
   return Buffer.concat(chunks, size);
 }
 
-type SnapshotStore = Pick<ReturnType<typeof createS3Client>, "writeJson" | "readBytes">;
-
-export async function publishShuttles(
-  { writeJson, readBytes }: SnapshotStore,
-  download = fetchShuttleStaticZip,
-) {
+export async function publishShuttles(store: JsonStore, download = fetchShuttleStaticZip) {
   const snapshot = parseShuttleStaticFeed(await download());
-  const body = JSON.stringify(snapshot);
-  await writeJson(SHUTTLES_KEY, body);
-  const uploaded = await readBytes(SHUTTLES_KEY);
-  if (!Buffer.from(uploaded).equals(Buffer.from(body))) {
-    throw new Error(`Read-back verification failed for ${SHUTTLES_KEY}`);
-  }
+  await writeJsonVerified(store, SHUTTLES_KEY, snapshot);
   return { routes: snapshot.routes.length, stops: snapshot.stops.length };
 }
 

@@ -24,6 +24,9 @@ A space listed in CMU's 25Live inventory. A 25Live Location does not necessarily
 **Reservation**:
 One scheduled use of a **25Live Location** for a time interval. The same event can reserve multiple locations or time intervals.
 
+**TartanConnect Event**:
+An event a student organization lists on TartanConnect. Its location is free text and need not match a mapped Room. Distinct from a **Reservation**.
+
 **Floor**:
 One level of a building.
 _Avoid_: Story

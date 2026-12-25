@@ -31,3 +31,5 @@ apps/dataflow/src/scrapers/tartanconnect/*.test.ts
 !packages/
 !packages/*/
 !packages/*/package.json
+!packages/common/src/
+!packages/common/src/**

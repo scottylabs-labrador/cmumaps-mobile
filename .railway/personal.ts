@@ -21,12 +21,13 @@ export default defineRailway(() => {
     },
     deploy: {
       // Daily at 05:00 UTC (midnight EST, 1:00 a.m. EDT), one hour before the deserializer.
+      // Runs 25Live and TartanConnect in one browser session, so one Duo approval covers both.
       // After a manual upload, trigger a cron run to use the mounted Chromium profile.
       cronSchedule: "0 5 * * *",
       requiredMountPath: "/profile",
       restartPolicyType: "NEVER",
       startCommand:
-        "sh -c 'umask 077; PROFILE_DIR=/profile/chromium exec bun apps/dataflow/src/scrapers/25live/snapshot.ts'",
+        "sh -c 'umask 077; PROFILE_DIR=/profile/chromium exec bun apps/dataflow/src/scrapers/personal/snapshot.ts'",
     },
     replicas: 1,
     volumeMounts: { "/profile": profile },

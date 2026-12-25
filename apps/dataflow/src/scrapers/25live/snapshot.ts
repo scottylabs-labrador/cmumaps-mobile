@@ -1,3 +1,4 @@
+import type { BrowserContext } from "playwright";
 import { z } from "zod";
 import {
   twentyFiveLiveRoomsSchema,
@@ -11,9 +12,10 @@ import {
 } from "../../schemas/reservations.ts";
 import { createS3Client, readS3Env, writeJsonVerified } from "../../utils/s3.ts";
 import { postSlackFailure, postSlackWarning } from "../../utils/slack.ts";
+import { type Credentials, withCmuBrowser } from "../cmu/browser.ts";
 import { SPACES_PATH, with25LiveSession } from "./browser.ts";
 
-const job = "@cmumaps/25live";
+export const TWENTY_FIVE_LIVE_JOB = "@cmumaps/25live";
 
 const dateInPittsburgh = new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/New_York",
@@ -148,30 +150,45 @@ export async function refresh25Live(
   return { roomCount: Object.keys(rooms).length, reservationCount: count };
 }
 
-async function main() {
-  const { PROFILE_DIR: profile, ANDREW_ID: username, ANDREW_PASSWORD: password } = Bun.env;
-  if (!profile) throw new Error("The 25Live scraper requires PROFILE_DIR.");
-  const credentials = username && password ? { username, password } : undefined;
-  const { readBytes, readJson, writeJson } = createS3Client(readS3Env());
+type S3Store = {
+  readJson: (key: string) => Promise<unknown>;
+  writeJson: (key: string, body: string) => Promise<unknown>;
+  readBytes: (key: string) => Promise<Uint8Array>;
+};
+
+export async function run25Live(
+  context: BrowserContext,
+  credentials: Credentials | undefined,
+  s3: S3Store,
+  now = new Date(),
+) {
   const { roomCount, reservationCount } = await refresh25Live(
     {
-      withSession: (read) => with25LiveSession({ profile, credentials }, read),
-      readJson,
-      writeJson,
-      readBytes,
+      withSession: (read) => with25LiveSession(context, credentials, read),
+      readJson: s3.readJson,
+      writeJson: s3.writeJson,
+      readBytes: s3.readBytes,
       warnUnmapped: async (ids) => {
         const shown = ids.slice(0, 50).join(", ");
         const suffix = ids.length > 50 ? ` (+${ids.length - 50} more)` : "";
         const warning = `${ids.length} 25Live locations have no map target. Add mappings for space IDs: ${shown}${suffix}.`;
         console.warn(warning);
-        await postSlackWarning(job, warning);
+        await postSlackWarning(TWENTY_FIVE_LIVE_JOB, warning);
       },
     },
-    new Date(),
+    now,
   );
   console.log(
     `Published ${roomCount} mapped 25Live locations and ${reservationCount} reservations.`,
   );
+}
+
+async function main() {
+  const { PROFILE_DIR: profile, ANDREW_ID: username, ANDREW_PASSWORD: password } = Bun.env;
+  if (!profile) throw new Error("The 25Live scraper requires PROFILE_DIR.");
+  const credentials = username && password ? { username, password } : undefined;
+  const s3 = createS3Client(readS3Env());
+  await withCmuBrowser(profile, (context) => run25Live(context, credentials, s3));
 }
 
 if (import.meta.main) {
@@ -179,7 +196,7 @@ if (import.meta.main) {
     await main();
   } catch (error) {
     console.error(error instanceof Error ? error.message : "25Live scraper failed.");
-    await postSlackFailure(job, 1, error);
+    await postSlackFailure(TWENTY_FIVE_LIVE_JOB, 1, error);
     process.exitCode = 1;
   }
 }

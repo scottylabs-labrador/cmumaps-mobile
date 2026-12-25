@@ -46,6 +46,19 @@ session and recognized empty calendar produce `{}`. Both responses are
 validated before the two minified S3 writes. If the second write fails, the
 next run can retry it; the two writes are not atomic.
 
+## TartanConnect events
+
+The same run also signs in to TartanConnect through its Andrew ID login, in the
+same browser session, so the CMU Duo approval above covers both. It reads the
+signed-in `mobile_events_list` once, keeps six fields per event, and writes
+minified `tartanconnect-events.json` to S3, then reads it back to verify it.
+The shared S3 credentials must allow writing that key.
+
+This step runs after the 25Live reads and never blocks them: 25Live publishes
+first. If TartanConnect fails, the job posts a separate Slack alert under
+`@cmumaps/tartanconnect` and exits non-zero. The endpoint is listed as
+disallowed in TartanConnect's `robots.txt`; the job makes one request per run.
+
 ## Local
 
 For a manual run with S3 credentials configured:

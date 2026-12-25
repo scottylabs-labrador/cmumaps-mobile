@@ -1,12 +1,15 @@
 import { afterEach, expect, test, vi } from "vite-plus/test";
 import { waitForSignIn } from "./browser.ts";
 
+const appOrigin = "https://25live.collegenet.com";
+const signInOptions = { appOrigin, label: "25Live" };
+
 function simulateSignIn(embedded = false) {
   const duoUrl = "https://api-example.duosecurity.com";
   let url = embedded ? "https://login.cmu.edu" : duoUrl;
   let approved = false;
   const click = vi.fn(async () => {
-    url = "https://25live.collegenet.com/pro/cmu";
+    url = `${appOrigin}/pro/cmu`;
   });
   const frame = (frameUrl: () => string, containsPrompt: boolean) => ({
     url: frameUrl,
@@ -45,7 +48,7 @@ test.each([false, true])(
   async (embedded) => {
     vi.useFakeTimers();
     const flow = simulateSignIn(embedded);
-    const result = waitForSignIn(flow.page, flow.checkSession);
+    const result = waitForSignIn(flow.page, flow.checkSession, signInOptions);
 
     await vi.advanceTimersByTimeAsync(45_000);
     expect(flow.click).not.toHaveBeenCalled();
@@ -62,7 +65,7 @@ test.each([false, true])(
 test("times out without confirming a session when Duo approval never arrives", async () => {
   vi.useFakeTimers();
   const flow = simulateSignIn();
-  const result = expect(waitForSignIn(flow.page, flow.checkSession)).rejects.toThrow(
+  const result = expect(waitForSignIn(flow.page, flow.checkSession, signInOptions)).rejects.toThrow(
     "Duo sign-in timed out before the 25Live session was confirmed. Snapshot not published.",
   );
   await vi.advanceTimersByTimeAsync(180_000);

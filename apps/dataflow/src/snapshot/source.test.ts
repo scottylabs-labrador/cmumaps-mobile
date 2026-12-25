@@ -109,6 +109,16 @@ const objects: Record<string, unknown> = {
     },
   },
   "shuttles.json": shuttles,
+  "tartanconnect-events.json": [
+    {
+      eventId: "1",
+      eventName: "Robot Night",
+      eventDates: "Sat, Dec 26, 2026 5 PM \u2013 6 PM",
+      eventCategory: "Academic",
+      eventLocation: "Gates Hillman 1115",
+      clubName: "CMU Robotics Club",
+    },
+  ],
   "outlines.json": { WEH: { "1": { "100": { coordinates: [[geo]] } } } },
   "graph.json": {
     n1: {
@@ -166,6 +176,7 @@ test("lists, reads, and formats all required snapshots in alphabetical order", a
     "room-types.json",
     "rooms.json",
     "shuttles.json",
+    "tartanconnect-events.json",
   ];
   expect(SNAPSHOT_SOURCES.map(({ key }) => key)).toEqual(paths);
   const read = reader();

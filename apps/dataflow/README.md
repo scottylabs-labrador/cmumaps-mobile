@@ -148,7 +148,7 @@ the street level shown on the [CMU Housing plan](https://www.cmu.edu/housing/our
 The `@cmumaps/snapshot` Railway job runs daily at 06:00 UTC, the same time as the
 deserializer. It reads `buildings.json`, `placements.json`, `rooms.json`, `room-types.json`, `outlines.json`,
 `graph.json`, `connections.json`, `printers.json`, `25live-rooms.json`, `eateries.json`,
-`eatery-menus.json`, `eatery-targets.json`, `reservations.json`, and `shuttles.json` from the S3 bucket root and mirrors them into the root of the
+`eatery-menus.json`, `eatery-targets.json`, `reservations.json`, `shuttles.json`, and `tartanconnect-events.json` from the S3 bucket root and mirrors them into the root of the
 `scottylabs-labrador/cmumaps-data` repository (the `data` submodule). It validates the
 files before committing and writes them with two-space indentation and a trailing newline,
 regardless of the input formatting. Fixed object fields follow their schema declaration order.

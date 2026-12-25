@@ -27,6 +27,10 @@ import {
 import { PRINTERS_KEY, printersSchema } from "../schemas/printers.ts";
 import { RESERVATIONS_KEY, reservationsSchema } from "../schemas/reservations.ts";
 import { SHUTTLES_KEY, shuttleStaticSchema } from "../schemas/shuttles.ts";
+import {
+  TARTANCONNECT_EVENTS_KEY,
+  tartanConnectEventsSchema,
+} from "../schemas/tartanconnect-events.ts";
 
 interface SnapshotSource {
   /** File name shared by the S3 bucket root and the data repository root. */
@@ -56,6 +60,7 @@ export const SNAPSHOT_SOURCES: readonly SnapshotSource[] = [
   { key: ROOM_TYPES_FILE, schema: roomTypesSchema },
   { key: ROOMS_FILE, schema: floorplanMetadataSchema, floorOrdered: true },
   { key: SHUTTLES_KEY, schema: shuttleStaticSchema },
+  { key: TARTANCONNECT_EVENTS_KEY, schema: tartanConnectEventsSchema },
 ];
 
 /** Reads one object as raw bytes. */

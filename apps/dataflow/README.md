@@ -244,6 +244,34 @@ bun run --filter @cmumaps/dataflow scrape:shuttles
 
 Confirm the first successful upload before making the object required by the daily mirror.
 
+## Stellic courses
+
+The on-demand Stellic scraper reads the target term's Pittsburgh courses from Stellic
+(`/planner/searchcourses/` for discovery and `/planner/getcoursesections/` for lectures,
+recitations, timings, rooms, and instructors), strips per-student registration and
+eligibility fields, validates the payload keyed by course code, and writes minified
+`stellic-courses.json` to the S3 bucket root with read-back verification. It does not run
+in the daily `personal` cron.
+
+```zsh
+bun run --filter @cmumaps/dataflow scrape:stellic
+```
+
+By default it reuses the shared CMU Playwright login (`PROFILE_DIR` defaults to
+`.cmumaps/personal-profile` locally). Set `ANDREW_ID` and `ANDREW_PASSWORD` for headless
+sign-in, or omit them (or pass `--headed`) to sign in interactively in Chromium. Once
+cookies are extracted, Chromium closes and Bun fetches the course sections in paced batches
+(`--concurrency 4`, `--batch-size 250`, `--batch-pause-ms 90000`, about 30 minutes for a
+full Pittsburgh term) with a shared HTTP 429 cooldown.
+
+Useful options:
+
+- `--semester <1|2|3|fall|spring|summer>` and `--year <YYYY>` override Stellic's current term.
+- `--campus <id|all>` overrides the default Pittsburgh campus (`1`).
+- `--out <path>` writes minified JSON locally instead of uploading to S3.
+- `--limit <n>` restricts the run to the first `n` courses (requires `--out`).
+- `--cookie-file <path>` authenticates from a private local Cookie header file instead of launching Chromium. Keep cookie files outside Git.
+
 ## Cache refresh rollout and recovery
 
 Verify the server's private URL from the deserializer, including with the server asleep.

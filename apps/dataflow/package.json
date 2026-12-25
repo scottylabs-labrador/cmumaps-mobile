@@ -22,6 +22,7 @@
     "scrape:personal": "bun src/scrapers/personal/snapshot.ts",
     "scrape:printers": "secretspec run -P local -- bun src/scrapers/printers/snapshot.ts",
     "scrape:shuttles": "secretspec run -P local -- bun src/scrapers/shuttles/snapshot.ts",
+    "scrape:stellic": "secretspec run -P local -- bun src/scrapers/stellic/snapshot.ts",
     "snapshot:local": "secretspec run -P local -f src/snapshot/secretspec.toml -- bun src/snapshot/snapshot.ts"
   },
   "type": "module"

@@ -123,14 +123,16 @@ export interface SignInOptions {
   appOrigin: string;
   /** Names the service in log and error messages. */
   label: string;
+  /** Override how long to wait before Duo appears (useful for interactive local login). */
+  signInTimeoutMs?: number;
 }
 
 export async function waitForSignIn(
   page: SignInPage,
   checkSession: () => Promise<boolean>,
-  { appOrigin, label }: SignInOptions,
+  { appOrigin, label, signInTimeoutMs = signInTimeout }: SignInOptions,
 ) {
-  let deadline = Date.now() + signInTimeout;
+  let deadline = Date.now() + signInTimeoutMs;
   let waitingForDuo = false;
   let checkedTrustBrowser = false;
   let clickedTrustBrowser = false;
@@ -191,6 +193,10 @@ export async function waitForSignIn(
   throw new Error(`${label} sign-in did not complete. Snapshot not published.`);
 }
 
+export interface BrowserOptions {
+  headless?: boolean;
+}
+
 /**
  * Launches a persistent Chromium context at `profile` and closes it when `run` finishes.
  * Multiple CMU scrapers can run inside `run` to reuse one `login.cmu.edu` session.
@@ -198,6 +204,7 @@ export async function waitForSignIn(
 export async function withCmuBrowser<T>(
   profile: string,
   run: (context: BrowserContext) => Promise<T>,
+  options: BrowserOptions = {},
 ): Promise<T> {
   await mkdir(profile, { recursive: true, mode: 0o700 });
   const profileExists = await stat(join(profile, "Default")).then(
@@ -209,7 +216,7 @@ export async function withCmuBrowser<T>(
   try {
     context = await chromium.launchPersistentContext(profile, {
       channel: "chromium",
-      headless: true,
+      headless: options.headless ?? true,
       timeout: 25_000,
     });
   } catch {

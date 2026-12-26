@@ -250,8 +250,9 @@ The on-demand Stellic scraper reads the target term's Pittsburgh courses from St
 (`/planner/searchcourses/` for discovery and `/planner/getcoursesections/` for lectures,
 recitations, timings, rooms, and instructors), strips per-student registration and
 eligibility fields, validates the payload keyed by course code, and writes minified
-`stellic-courses.json` to the S3 bucket root with read-back verification. It does not run
-in the daily `personal` cron.
+`stellic-courses.json` to the S3 bucket root with read-back verification. It is local-only
+and should not be deployed on Railway; see
+[src/scrapers/stellic/README.md](src/scrapers/stellic/README.md) for full instructions.
 
 ```zsh
 bun run --filter @cmumaps/dataflow scrape:stellic

@@ -26,6 +26,7 @@ import {
 import {
   readStellicSession,
   readStellicSessionFromCookieFile,
+  STELLIC_BROWSER_USER_AGENT,
   type StellicSession,
 } from "./session.ts";
 
@@ -302,7 +303,7 @@ async function acquireSession(options: StellicCliOptions): Promise<StellicSessio
   return withCmuBrowser(
     profile,
     (context) => readStellicSession(context, credentials, { interactive }),
-    { headless },
+    { headless, userAgent: STELLIC_BROWSER_USER_AGENT },
   );
 }
 

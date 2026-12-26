@@ -14,6 +14,10 @@ import {
 const navigateTimeoutMs = 30_000;
 const interactiveSignInTimeoutMs = 180_000;
 
+/** Standard Chrome User-Agent without "HeadlessChrome" (which Stellic's nginx blocks with HTTP 403). */
+export const STELLIC_BROWSER_USER_AGENT =
+  "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36";
+
 export interface StellicSession {
   credentials: StellicCredentials;
   profile: StellicStudentProfile;
@@ -63,13 +67,17 @@ export async function readStellicSession(
 
   const page = await context.newPage();
   try {
+    let response: Awaited<ReturnType<typeof page.goto>>;
     try {
-      await page.goto(STELLIC_COURSES_APP_URL, {
+      response = await page.goto(STELLIC_COURSES_APP_URL, {
         waitUntil: "domcontentloaded",
         timeout: navigateTimeoutMs,
       });
     } catch {
       throw new Error("Could not open CMU sign-in from Stellic.");
+    }
+    if (response && response.status() >= 400) {
+      throw new Error(`Stellic returned HTTP ${response.status()} before sign-in.`);
     }
 
     if (credentials || !options.interactive) {

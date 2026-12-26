@@ -190,11 +190,20 @@ export async function waitForSignIn(
       `${label} sign-in did not complete after the Duo trust prompt. Snapshot not published.`,
     );
   }
+  if (!page.isClosed()) {
+    try {
+      const { origin, pathname } = new URL(page.url());
+      console.error(`${label} sign-in timed out on ${origin}${pathname}.`);
+    } catch {
+      // Ignore unparseable URLs such as about:blank.
+    }
+  }
   throw new Error(`${label} sign-in did not complete. Snapshot not published.`);
 }
 
 export interface BrowserOptions {
   headless?: boolean;
+  userAgent?: string;
 }
 
 /**
@@ -217,6 +226,7 @@ export async function withCmuBrowser<T>(
     context = await chromium.launchPersistentContext(profile, {
       channel: "chromium",
       headless: options.headless ?? true,
+      userAgent: options.userAgent,
       timeout: 25_000,
     });
   } catch {

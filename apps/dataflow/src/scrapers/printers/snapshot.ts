@@ -260,7 +260,7 @@ export async function publishPrinters(
     resolvePrinterTargets(parsePrinterTable(await response.text()), map),
   );
   buildPrinterRows(printers, map);
-  await writeJsonVerified(store, PRINTERS_KEY, printers);
+  await writeJsonVerified(store, PRINTERS_KEY, printers, printersSchema);
   return printers.length;
 }
 

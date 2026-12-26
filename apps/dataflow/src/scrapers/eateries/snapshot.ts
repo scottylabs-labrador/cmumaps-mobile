@@ -5,7 +5,7 @@ import { fetchEateries } from "./source.ts";
 
 export async function publishEateries(store: JsonStore, scrape = fetchEateries, now = new Date()) {
   const snapshot = eateriesSchema.parse({ scrapedAt: now.toISOString(), listings: await scrape() });
-  await writeJsonVerified(store, EATERIES_KEY, snapshot);
+  await writeJsonVerified(store, EATERIES_KEY, snapshot, eateriesSchema);
   return snapshot.listings.length;
 }
 

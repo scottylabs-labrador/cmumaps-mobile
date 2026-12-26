@@ -1,4 +1,5 @@
 import { beforeEach, expect, test, vi } from "vite-plus/test";
+import { z } from "zod";
 import { createS3Client, readS3Env, writeJsonVerified } from "./s3.ts";
 
 const { mockClient, file, write } = vi.hoisted(() => ({
@@ -86,11 +87,35 @@ function memoryStore() {
   };
 }
 
-test("writes minified JSON, then reads the same key back", async () => {
+test("writes canonically ordered minified JSON, then reads the same key back", async () => {
   const store = memoryStore();
   await writeJsonVerified(store, "data.json", { b: [1, 2], a: "é" });
-  expect(store.writeJson).toHaveBeenCalledExactlyOnceWith("data.json", '{"b":[1,2],"a":"é"}');
+  expect(store.writeJson).toHaveBeenCalledExactlyOnceWith("data.json", '{"a":"é","b":[1,2]}');
   expect(store.readBytes).toHaveBeenCalledExactlyOnceWith("data.json");
+});
+
+test("uses schema declaration order first, then sorts extra and dynamic keys", async () => {
+  const store = memoryStore();
+  const schema = z.record(
+    z.string(),
+    z.looseObject({
+      second: z.number(),
+      first: z.string(),
+    }),
+  );
+  await writeJsonVerified(
+    store,
+    "ordered.json",
+    {
+      "95-851": { zExtra: 1, first: "a", aExtra: 2, second: 3 },
+      "15-112": { first: "b", second: 4 },
+    },
+    schema,
+  );
+  expect(store.writeJson).toHaveBeenCalledExactlyOnceWith(
+    "ordered.json",
+    '{"15-112":{"second":4,"first":"b"},"95-851":{"second":3,"first":"a","aExtra":2,"zExtra":1}}',
+  );
 });
 
 test("rejects an object whose read-back bytes differ", async () => {

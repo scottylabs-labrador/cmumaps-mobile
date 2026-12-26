@@ -6,6 +6,7 @@ import {
   type StellicCoursesSnapshot,
   stellicCoursesSchema,
 } from "../../schemas/stellic-courses.ts";
+import { stringifyOrderedJson } from "../../utils/json.ts";
 import { createS3Client, type JsonStore, readS3Env, writeJsonVerified } from "../../utils/s3.ts";
 import { postSlackFailure, postSlackWarning } from "../../utils/slack.ts";
 import { type Credentials, withCmuBrowser } from "../cmu/browser.ts";
@@ -164,7 +165,7 @@ export async function publishStellicCourses(
   store: JsonStore,
 ): Promise<number> {
   const validated = stellicCoursesSchema.parse(courses);
-  await writeJsonVerified(store, STELLIC_COURSES_KEY, validated);
+  await writeJsonVerified(store, STELLIC_COURSES_KEY, validated, stellicCoursesSchema);
   return Object.keys(validated).length;
 }
 
@@ -234,7 +235,11 @@ export async function runStellicWithSession(
   if ("outPath" in target) {
     const validated = stellicCoursesSchema.parse(result.courses);
     await mkdir(dirname(target.outPath), { recursive: true });
-    await writeFile(target.outPath, JSON.stringify(validated), "utf8");
+    await writeFile(
+      target.outPath,
+      stringifyOrderedJson(validated, { schema: stellicCoursesSchema }),
+      "utf8",
+    );
     courseCount = Object.keys(validated).length;
     console.log(`Wrote ${courseCount} Stellic courses to ${target.outPath}.`);
   } else {

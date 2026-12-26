@@ -139,18 +139,44 @@ describe("publishStellicCourses and runStellicWithSession", () => {
     });
   });
 
-  test("writes minified JSON to S3 and verifies read-back", async () => {
+  test("writes canonically ordered minified JSON to S3 and verifies read-back", async () => {
     const stored = new Map<string, string>();
     const writeJson = vi.fn(async (key: string, body: string) => {
       stored.set(key, body);
     });
     const readBytes = vi.fn(async (key: string) => new TextEncoder().encode(stored.get(key) ?? ""));
 
-    await expect(publishStellicCourses(sampleCourses, { writeJson, readBytes })).resolves.toBe(1);
-    expect(writeJson).toHaveBeenCalledExactlyOnceWith(
-      STELLIC_COURSES_KEY,
-      JSON.stringify(sampleCourses),
-    );
+    const unsorted = {
+      "95-851": [
+        {
+          section_groups: sampleCourses["15-112"][0]!.section_groups,
+          course: {
+            z_extra: true,
+            units: 12,
+            a_extra: 1,
+            name: "Course",
+            code: "95-851",
+            id: 999,
+          },
+        },
+      ],
+      "15-112": sampleCourses["15-112"],
+    };
+
+    await expect(publishStellicCourses(unsorted, { writeJson, readBytes })).resolves.toBe(2);
+    const body = writeJson.mock.calls[0]?.[1] ?? "";
+    const parsed = JSON.parse(body) as Record<string, Array<{ course: Record<string, unknown> }>>;
+    expect(Object.keys(parsed)).toEqual(["15-112", "95-851"]);
+    expect(Object.keys(parsed["95-851"]![0]!)).toEqual(["course", "section_groups"]);
+    expect(Object.keys(parsed["95-851"]![0]!.course)).toEqual([
+      "id",
+      "code",
+      "name",
+      "units",
+      "a_extra",
+      "z_extra",
+    ]);
+    expect(writeJson).toHaveBeenCalledExactlyOnceWith(STELLIC_COURSES_KEY, body);
   });
 
   test("fails when S3 read-back bytes do not match", async () => {

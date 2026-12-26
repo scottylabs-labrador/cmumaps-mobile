@@ -13,7 +13,7 @@ export const TARTANCONNECT_JOB = "@cmumaps/tartanconnect";
 
 export async function publishTartanConnectEvents(events: TartanConnectEvent[], store: JsonStore) {
   const validated = tartanConnectEventsSchema.parse(events);
-  await writeJsonVerified(store, TARTANCONNECT_EVENTS_KEY, validated);
+  await writeJsonVerified(store, TARTANCONNECT_EVENTS_KEY, validated, tartanConnectEventsSchema);
   return validated.length;
 }
 

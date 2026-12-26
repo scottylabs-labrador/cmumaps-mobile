@@ -8,6 +8,7 @@ import {
 import {
   RESERVATIONS_KEY,
   reservationSchema,
+  reservationsSchema,
   reservationTimestampSchema,
 } from "../../schemas/reservations.ts";
 import { createS3Client, readS3Env, writeJsonVerified } from "../../utils/s3.ts";
@@ -141,9 +142,9 @@ export async function refresh25Live(
       console.error("Could not send the unmapped 25Live location alert.");
     }
   }
-  await writeJsonVerified(store, TWENTY_FIVE_LIVE_ROOMS_KEY, rooms);
+  await writeJsonVerified(store, TWENTY_FIVE_LIVE_ROOMS_KEY, rooms, twentyFiveLiveRoomsSchema);
   try {
-    await writeJsonVerified(store, RESERVATIONS_KEY, reservations);
+    await writeJsonVerified(store, RESERVATIONS_KEY, reservations, reservationsSchema);
   } catch {
     throw new Error("Published 25live-rooms.json, but could not publish reservations.json to S3.");
   }

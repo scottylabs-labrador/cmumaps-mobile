@@ -1,5 +1,5 @@
 import { Buffer } from "node:buffer";
-import { SHUTTLES_KEY } from "../../schemas/shuttles.ts";
+import { SHUTTLES_KEY, shuttleStaticSchema } from "../../schemas/shuttles.ts";
 import { createS3Client, type JsonStore, readS3Env, writeJsonVerified } from "../../utils/s3.ts";
 import { postSlackFailure } from "../../utils/slack.ts";
 import { parseShuttleStaticFeed } from "./staticFeed.ts";
@@ -29,7 +29,7 @@ export async function fetchShuttleStaticZip(
 
 export async function publishShuttles(store: JsonStore, download = fetchShuttleStaticZip) {
   const snapshot = parseShuttleStaticFeed(await download());
-  await writeJsonVerified(store, SHUTTLES_KEY, snapshot);
+  await writeJsonVerified(store, SHUTTLES_KEY, snapshot, shuttleStaticSchema);
   return { routes: snapshot.routes.length, stops: snapshot.stops.length };
 }
 

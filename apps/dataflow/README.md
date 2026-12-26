@@ -160,7 +160,7 @@ floor key is unlisted, the job reports the file, building, and floor and exits w
 code 1 before committing anything. All listed files are required for the snapshot job. A
 missing or invalid file aborts the sync before any commit. `25live-rooms.json` stores the
 CMU Maps targets and extended 25Live room metadata keyed by 25Live space ID.
-Upload minified JSON to the bucket; the snapshot job does not rewrite S3 objects.
+Upload minified JSON to the bucket (scraper jobs do this with the same schema-driven key ordering via `writeJsonVerified`); the snapshot job does not rewrite S3 objects.
 
 The job shallow-clones the branch, writes the files, and when `git` sees any difference makes a
 single commit (`chore: sync floorplan data YYYY-MM-DD`, with the changed files listed in the

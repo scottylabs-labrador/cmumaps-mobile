@@ -9,6 +9,7 @@
 !apps/dataflow/src/
 !apps/dataflow/src/utils/
 apps/dataflow/src/utils/**
+!apps/dataflow/src/utils/json.ts
 !apps/dataflow/src/utils/slack.ts
 !apps/dataflow/src/utils/s3.ts
 !apps/dataflow/src/schemas/

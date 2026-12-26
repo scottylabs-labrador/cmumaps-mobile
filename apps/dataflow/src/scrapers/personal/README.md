@@ -59,26 +59,6 @@ first. If TartanConnect fails, the job posts a separate Slack alert under
 `@cmumaps/tartanconnect` and exits non-zero. The endpoint is listed as
 disallowed in TartanConnect's `robots.txt`; the job makes one request per run.
 
-## Stellic courses (`@cmumaps/stellic`)
-
-[.railway/personal.ts](../../../../../.railway/personal.ts) also declares an
-on-demand `@cmumaps/stellic` service in the same separate Railway project, built
-from [apps/dataflow/src/scrapers/stellic/Dockerfile](../stellic/Dockerfile) and
-[Dockerfile.dockerignore](../stellic/Dockerfile.dockerignore). It has no cron
-schedule and no persistent volume: each run uses an ephemeral `/tmp/chromium`
-profile (`restartPolicyType: "NEVER"`), extracts the Stellic session cookies,
-closes Chromium, scrapes the term's course sections, and publishes
-`stellic-courses.json` to S3.
-
-From the repository root, upload `HEAD` and run it once:
-
-```sh
-bun run --filter @cmumaps/dataflow deploy:stellic
-```
-
-Watch the deployment logs for `Detected Duo` and approve the push when prompted.
-The shared S3 credentials must allow writing `stellic-courses.json`.
-
 ## Local
 
 For a manual run with S3 credentials configured:

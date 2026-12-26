@@ -14,7 +14,6 @@
   "private": true,
   "scripts": {
     "deploy:personal": "secretspec run -P local -f src/scrapers/personal/secretspec.toml -- bun src/scrapers/personal/deploy.ts",
-    "deploy:stellic": "secretspec run -P local -f src/scrapers/personal/secretspec.toml -- bun src/scrapers/stellic/deploy.ts",
     "populate": "secretspec run -P local -f src/deserializer/secretspec.toml -- bun src/deserializer/populate.ts",
     "populate:daily": "bun src/deserializer/populate.ts --require-refresh",
     "populate:full": "secretspec run -P local -f src/deserializer/secretspec.toml -- bun src/deserializer/populate.ts --full-rebuild",

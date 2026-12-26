@@ -272,10 +272,6 @@ Useful options:
 - `--limit <n>` restricts the run to the first `n` courses (requires `--out`).
 - `--cookie-file <path>` authenticates from a private local Cookie header file instead of launching Chromium. Keep cookie files outside Git.
 
-To run it on Railway as an on-demand service (`@cmumaps/stellic`, no cron schedule or
-persistent volume), see [src/scrapers/personal/README.md](src/scrapers/personal/README.md)
-and run `bun run --filter @cmumaps/dataflow deploy:stellic`.
-
 ## Cache refresh rollout and recovery
 
 Verify the server's private URL from the deserializer, including with the server asleep.

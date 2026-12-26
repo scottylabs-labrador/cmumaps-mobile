@@ -34,22 +34,7 @@ export default defineRailway(() => {
     env: { ...scraperEnv },
   });
 
-  const stellic = service("@cmumaps/stellic", {
-    // Manual uploads only. Runs once on deploy or Redeploy without a persistent volume.
-    build: {
-      builder: "DOCKERFILE",
-      dockerfilePath: "/apps/dataflow/src/scrapers/stellic/Dockerfile",
-    },
-    deploy: {
-      restartPolicyType: "NEVER",
-      startCommand:
-        "sh -c 'umask 077; PROFILE_DIR=/tmp/chromium exec bun apps/dataflow/src/scrapers/stellic/snapshot.ts'",
-    },
-    replicas: 1,
-    env: { ...scraperEnv },
-  });
-
   return project("CMU Maps (25 Live)", {
-    resources: [scraper, stellic, profile],
+    resources: [scraper, profile],
   });
 });

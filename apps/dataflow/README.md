@@ -257,12 +257,14 @@ in the daily `personal` cron.
 bun run --filter @cmumaps/dataflow scrape:stellic
 ```
 
-By default it reuses the shared CMU Playwright login (`PROFILE_DIR` defaults to
-`.cmumaps/personal-profile` locally). Set `ANDREW_ID` and `ANDREW_PASSWORD` for headless
-sign-in, or omit them (or pass `--headed`) to sign in interactively in Chromium. Once
-cookies are extracted, Chromium closes and Bun fetches the course sections in paced batches
-(`--concurrency 4`, `--batch-size 250`, `--batch-pause-ms 90000`, about 30 minutes for a
-full Pittsburgh term) with a shared HTTP 429 cooldown.
+By default it prompts you to paste the request `Cookie` header from an active browser
+session on `https://academicaudit.andrew.cmu.edu/app/courses` (DevTools -> Network ->
+`Cookie`). You can also pipe the header via stdin (`pbpaste | bun run --filter
+@cmumaps/dataflow scrape:stellic`) or pass `--cookie-file <path>` (or
+`STELLIC_COOKIE_FILE`). Cookies are never stored in `secretspec.toml` or Git. Bun fetches
+the course sections in paced batches (`--concurrency 4`, `--batch-size 250`,
+`--batch-pause-ms 90000`, about 25 to 30 minutes for a full Pittsburgh term) with a shared
+HTTP 429 cooldown.
 
 Useful options:
 
@@ -270,7 +272,7 @@ Useful options:
 - `--campus <id|all>` overrides the default Pittsburgh campus (`1`).
 - `--out <path>` writes minified JSON locally instead of uploading to S3.
 - `--limit <n>` restricts the run to the first `n` courses (requires `--out`).
-- `--cookie-file <path>` authenticates from a private local Cookie header file instead of launching Chromium. Keep cookie files outside Git.
+- `--cookie-file <path>` reads the `Cookie` header from a private local file instead of prompting. Keep cookie files outside Git.
 
 ## Cache refresh rollout and recovery
 

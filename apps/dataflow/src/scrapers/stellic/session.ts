@@ -1,118 +1,66 @@
+import { Buffer } from "node:buffer";
 import { readFile } from "node:fs/promises";
-import type { BrowserContext } from "playwright";
-import { type Credentials, submitCredentials, waitForSignIn } from "../cmu/browser.ts";
+import { createInterface } from "node:readline/promises";
 import {
   createStellicRequester,
   extractCsrfToken,
   fetchStudentProfile,
   STELLIC_COURSES_APP_URL,
-  STELLIC_ORIGIN,
   type StellicCredentials,
   type StellicStudentProfile,
 } from "./client.ts";
-
-const navigateTimeoutMs = 30_000;
-const interactiveSignInTimeoutMs = 180_000;
-
-/** Standard Chrome User-Agent without "HeadlessChrome" (which Stellic's nginx blocks with HTTP 403). */
-export const STELLIC_BROWSER_USER_AGENT =
-  "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36";
 
 export interface StellicSession {
   credentials: StellicCredentials;
   profile: StellicStudentProfile;
 }
 
-export async function extractStellicCredentials(
-  context: BrowserContext,
-): Promise<StellicCredentials | undefined> {
-  const cookies = await context.cookies([STELLIC_ORIGIN]);
-  const hasSession = cookies.some(({ name, value }) => name === "sessionid" && value.length > 0);
-  const csrf = cookies.find(({ name, value }) => name === "csrftoken" && value.length > 0);
-  if (!hasSession || !csrf) return undefined;
-  return {
-    cookie: cookies.map(({ name, value }) => `${name}=${value}`).join("; "),
-    csrfToken: csrf.value,
-  };
-}
-
-async function verifySession(credentials: StellicCredentials): Promise<StellicSession | undefined> {
-  try {
-    const requester = createStellicRequester(credentials, { maxAttempts: 2 });
-    const profile = await fetchStudentProfile(requester);
-    return { credentials, profile };
-  } catch {
-    return undefined;
-  }
-}
-
 /**
- * Signs in to Stellic inside an existing CMU Chromium context (reusing saved cookies or
- * login.cmu.edu SSO when available) and returns the extracted Cookie header, CSRF token,
- * and student profile.
+ * Normalizes a pasted Cookie header string (accepting an optional leading "Cookie:" prefix
+ * or surrounding quotes) and extracts the required csrftoken and sessionid cookies.
  */
-export async function readStellicSession(
-  context: BrowserContext,
-  credentials?: Credentials,
-  options: { interactive?: boolean } = {},
-): Promise<StellicSession> {
-  const existingCookies = await extractStellicCredentials(context);
-  if (existingCookies) {
-    const verified = await verifySession(existingCookies);
-    if (verified) {
-      console.log("Reusing the saved Stellic session. No Duo sign-in needed.");
-      return verified;
-    }
+export function parseStellicCookieInput(raw: string): StellicCredentials {
+  let cookie = raw.trim();
+  if (/^cookie\s*:/i.test(cookie)) {
+    cookie = cookie.replace(/^cookie\s*:/i, "").trim();
   }
-
-  const page = await context.newPage();
-  try {
-    let response: Awaited<ReturnType<typeof page.goto>>;
-    try {
-      response = await page.goto(STELLIC_COURSES_APP_URL, {
-        waitUntil: "domcontentloaded",
-        timeout: navigateTimeoutMs,
-      });
-    } catch {
-      throw new Error("Could not open CMU sign-in from Stellic.");
-    }
-    if (response && response.status() >= 400) {
-      throw new Error(`Stellic returned HTTP ${response.status()} before sign-in.`);
-    }
-
-    if (credentials || !options.interactive) {
-      await submitCredentials(page, credentials);
-    } else {
-      console.log(
-        "Waiting for interactive CMU sign-in in Chromium (up to 3 minutes). Complete login and Duo in the browser window.",
-      );
-    }
-
-    let confirmed: StellicSession | undefined;
-    await waitForSignIn(
-      page,
-      async () => {
-        const extracted = await extractStellicCredentials(context);
-        if (!extracted) return false;
-        const verified = await verifySession(extracted);
-        if (!verified) return false;
-        confirmed = verified;
-        return true;
-      },
-      {
-        appOrigin: STELLIC_ORIGIN,
-        label: "Stellic",
-        signInTimeoutMs: options.interactive ? interactiveSignInTimeoutMs : undefined,
-      },
+  if (
+    (cookie.startsWith('"') && cookie.endsWith('"')) ||
+    (cookie.startsWith("'") && cookie.endsWith("'"))
+  ) {
+    cookie = cookie.slice(1, -1).trim();
+  }
+  if (!cookie) {
+    throw new Error("Stellic Cookie input is empty.");
+  }
+  const hasSessionId = cookie.split(";").some((part) => {
+    const trimmed = part.trim();
+    const eq = trimmed.indexOf("=");
+    return (
+      eq > 0 && trimmed.slice(0, eq).trim() === "sessionid" && trimmed.slice(eq + 1).length > 0
     );
-
-    if (!confirmed) {
-      throw new Error("Stellic sign-in completed without a verified session.");
-    }
-    return confirmed;
-  } finally {
-    await page.close().catch(() => {});
+  });
+  if (!hasSessionId) {
+    throw new Error(
+      'Stellic Cookie header is missing "sessionid". Copy the full Cookie header from DevTools on academicaudit.andrew.cmu.edu.',
+    );
   }
+  const csrfToken = extractCsrfToken(cookie);
+  return { cookie, csrfToken };
+}
+
+export async function verifyStellicCookieInput(
+  raw: string,
+  fetchImpl?: Parameters<typeof createStellicRequester>[1] extends infer O
+    ? O extends { fetchImpl?: infer F }
+      ? F
+      : never
+    : never,
+): Promise<StellicSession> {
+  const credentials = parseStellicCookieInput(raw);
+  const requester = createStellicRequester(credentials, { maxAttempts: 2, fetchImpl });
+  const profile = await fetchStudentProfile(requester);
+  return { credentials, profile };
 }
 
 /**
@@ -122,13 +70,42 @@ export async function readStellicSession(
 export async function readStellicSessionFromCookieFile(
   cookieFilePath: string,
 ): Promise<StellicSession> {
-  const cookie = (await readFile(cookieFilePath, "utf8")).trim();
-  if (!cookie) {
-    throw new Error(`Stellic cookie file is empty: ${cookieFilePath}`);
+  const raw = await readFile(cookieFilePath, "utf8");
+  return verifyStellicCookieInput(raw);
+}
+
+/**
+ * Reads a Stellic Cookie header from piped stdin or prompts interactively in the terminal,
+ * then verifies it against getstudentprofile.
+ */
+export async function promptStellicSession(
+  io: {
+    input?: NodeJS.ReadableStream & { isTTY?: boolean };
+    output?: NodeJS.WritableStream;
+    fetchImpl?: Parameters<typeof verifyStellicCookieInput>[1];
+  } = {},
+): Promise<StellicSession> {
+  const input = io.input ?? process.stdin;
+  const output = io.output ?? process.stderr;
+
+  let raw: string;
+  if (input.isTTY) {
+    output.write(
+      `Sign in to ${STELLIC_COURSES_APP_URL} in your browser, open DevTools -> Network, and copy the request "Cookie" header.\n`,
+    );
+    const rl = createInterface({ input, output });
+    try {
+      raw = await rl.question("Paste Stellic Cookie header: ");
+    } finally {
+      rl.close();
+    }
+  } else {
+    const chunks: string[] = [];
+    for await (const chunk of input) {
+      chunks.push(typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8"));
+    }
+    raw = chunks.join("");
   }
-  const csrfToken = extractCsrfToken(cookie);
-  const credentials: StellicCredentials = { cookie, csrfToken };
-  const requester = createStellicRequester(credentials, { maxAttempts: 2 });
-  const profile = await fetchStudentProfile(requester);
-  return { credentials, profile };
+
+  return verifyStellicCookieInput(raw, io.fetchImpl);
 }

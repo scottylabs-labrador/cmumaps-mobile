@@ -1,6 +1,5 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import type { BrowserContext } from "playwright";
 import {
   STELLIC_COURSES_KEY,
   type StellicCoursesSnapshot,
@@ -8,8 +7,6 @@ import {
 } from "../../schemas/stellic-courses.ts";
 import { stringifyOrderedJson } from "../../utils/json.ts";
 import { createS3Client, type JsonStore, readS3Env, writeJsonVerified } from "../../utils/s3.ts";
-import { postSlackFailure, postSlackWarning } from "../../utils/slack.ts";
-import { type Credentials, withCmuBrowser } from "../cmu/browser.ts";
 import {
   computeLogicalYear,
   createStellicRequester,
@@ -24,14 +21,10 @@ import {
   type StellicTargetTerm,
 } from "./client.ts";
 import {
-  readStellicSession,
+  promptStellicSession,
   readStellicSessionFromCookieFile,
-  STELLIC_BROWSER_USER_AGENT,
   type StellicSession,
 } from "./session.ts";
-
-export const STELLIC_JOB = "@cmumaps/stellic";
-const DEFAULT_LOCAL_PROFILE_DIR = ".cmumaps/personal-profile";
 
 export interface StellicCliOptions {
   semester?: StellicSemester;
@@ -43,7 +36,6 @@ export interface StellicCliOptions {
   outPath?: string;
   limit?: number;
   cookieFile?: string;
-  headed: boolean;
 }
 
 function parsePositiveInt(raw: string, flag: string): number {
@@ -97,7 +89,6 @@ export function parseStellicCliArgs(
   let outPath: string | undefined;
   let limit: number | undefined;
   let cookieFile = env["STELLIC_COOKIE_FILE"]?.trim() || undefined;
-  let headed = env["HEADED"] === "1" || env["HEADED"] === "true";
 
   const nextValue = (index: number, flag: string): string => {
     const value = argv[index + 1];
@@ -136,8 +127,6 @@ export function parseStellicCliArgs(
     } else if (arg === "--cookie-file") {
       cookieFile = nextValue(i, arg);
       i += 1;
-    } else if (arg === "--headed") {
-      headed = true;
     } else {
       throw new Error(`Unknown Stellic CLI argument: ${arg}`);
     }
@@ -157,7 +146,6 @@ export function parseStellicCliArgs(
     outPath,
     limit,
     cookieFile,
-    headed,
   };
 }
 
@@ -189,9 +177,8 @@ export function resolveTargetTerm(
 export async function runStellicWithSession(
   session: StellicSession,
   target: { store: JsonStore } | { outPath: string },
-  options: Omit<StellicCliOptions, "outPath" | "cookieFile" | "headed">,
+  options: Omit<StellicCliOptions, "outPath" | "cookieFile">,
   deps: {
-    warn?: (message: string) => Promise<void>;
     fetchImpl?: Parameters<typeof createStellicRequester>[1] extends infer O
       ? O extends { fetchImpl?: infer F }
         ? F
@@ -222,14 +209,9 @@ export async function runStellicWithSession(
     const shown = result.failedCodes.slice(0, 50).join(", ");
     const suffix =
       result.failedCodes.length > 50 ? ` (+${result.failedCodes.length - 50} more)` : "";
-    const warning = `${result.failedCodes.length}/${result.totalCodes} Stellic courses failed after retries and were skipped: ${shown}${suffix}.`;
-    console.warn(warning);
-    const warn = deps.warn ?? ((message) => postSlackWarning(STELLIC_JOB, message));
-    try {
-      await warn(warning);
-    } catch {
-      console.error("Could not send the Stellic partial-failure warning.");
-    }
+    console.warn(
+      `${result.failedCodes.length}/${result.totalCodes} Stellic courses failed after retries and were skipped: ${shown}${suffix}.`,
+    );
   }
 
   let courseCount: number;
@@ -255,56 +237,12 @@ export async function runStellicWithSession(
   };
 }
 
-export async function runStellic(
-  context: BrowserContext,
-  credentials: Credentials | undefined,
-  store: JsonStore,
-  options: Partial<Omit<StellicCliOptions, "outPath" | "cookieFile" | "headed">> = {},
-) {
-  const session = await readStellicSession(context, credentials);
-  return runStellicWithSession(
-    session,
-    { store },
-    {
-      semester: options.semester,
-      physicalYear: options.physicalYear,
-      campusId: options.campusId ?? PITTSBURGH_CAMPUS_ID,
-      concurrency: options.concurrency ?? DEFAULT_CONCURRENCY,
-      batchSize: options.batchSize ?? DEFAULT_BATCH_SIZE,
-      batchPauseMs: options.batchPauseMs ?? DEFAULT_BATCH_PAUSE_MS,
-      limit: options.limit,
-    },
-  );
-}
-
 async function acquireSession(options: StellicCliOptions): Promise<StellicSession> {
   if (options.cookieFile) {
     console.log(`[stellic] Authenticating with cookie file ${options.cookieFile}.`);
     return readStellicSessionFromCookieFile(options.cookieFile);
   }
-
-  const {
-    PROFILE_DIR: envProfile,
-    ANDREW_ID: username,
-    ANDREW_PASSWORD: password,
-    RAILWAY_ENVIRONMENT_ID: railwayEnv,
-  } = Bun.env;
-
-  const profile = envProfile?.trim() || (railwayEnv ? undefined : DEFAULT_LOCAL_PROFILE_DIR);
-  if (!profile) {
-    throw new Error("The Stellic scraper requires PROFILE_DIR.");
-  }
-
-  const credentials = username && password ? { username, password } : undefined;
-  const interactive = !railwayEnv && (options.headed || !credentials);
-  const headless = !interactive;
-
-  // Close Chromium right after extracting cookies + profile so the long HTTP loop runs in Bun alone.
-  return withCmuBrowser(
-    profile,
-    (context) => readStellicSession(context, credentials, { interactive }),
-    { headless, userAgent: STELLIC_BROWSER_USER_AGENT },
-  );
+  return promptStellicSession();
 }
 
 async function main() {
@@ -321,7 +259,6 @@ if (import.meta.main) {
     await main();
   } catch (error) {
     console.error(error instanceof Error ? error.message : "Stellic scraper failed.");
-    await postSlackFailure(STELLIC_JOB, 1, error);
     process.exitCode = 1;
   }
 }

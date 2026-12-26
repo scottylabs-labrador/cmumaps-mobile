@@ -123,16 +123,14 @@ export interface SignInOptions {
   appOrigin: string;
   /** Names the service in log and error messages. */
   label: string;
-  /** Override how long to wait before Duo appears (useful for interactive local login). */
-  signInTimeoutMs?: number;
 }
 
 export async function waitForSignIn(
   page: SignInPage,
   checkSession: () => Promise<boolean>,
-  { appOrigin, label, signInTimeoutMs = signInTimeout }: SignInOptions,
+  { appOrigin, label }: SignInOptions,
 ) {
-  let deadline = Date.now() + signInTimeoutMs;
+  let deadline = Date.now() + signInTimeout;
   let waitingForDuo = false;
   let checkedTrustBrowser = false;
   let clickedTrustBrowser = false;
@@ -190,20 +188,7 @@ export async function waitForSignIn(
       `${label} sign-in did not complete after the Duo trust prompt. Snapshot not published.`,
     );
   }
-  if (!page.isClosed()) {
-    try {
-      const { origin, pathname } = new URL(page.url());
-      console.error(`${label} sign-in timed out on ${origin}${pathname}.`);
-    } catch {
-      // Ignore unparseable URLs such as about:blank.
-    }
-  }
   throw new Error(`${label} sign-in did not complete. Snapshot not published.`);
-}
-
-export interface BrowserOptions {
-  headless?: boolean;
-  userAgent?: string;
 }
 
 /**
@@ -213,7 +198,6 @@ export interface BrowserOptions {
 export async function withCmuBrowser<T>(
   profile: string,
   run: (context: BrowserContext) => Promise<T>,
-  options: BrowserOptions = {},
 ): Promise<T> {
   await mkdir(profile, { recursive: true, mode: 0o700 });
   const profileExists = await stat(join(profile, "Default")).then(
@@ -225,8 +209,7 @@ export async function withCmuBrowser<T>(
   try {
     context = await chromium.launchPersistentContext(profile, {
       channel: "chromium",
-      headless: options.headless ?? true,
-      userAgent: options.userAgent,
+      headless: true,
       timeout: 25_000,
     });
   } catch {

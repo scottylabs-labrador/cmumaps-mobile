@@ -1,6 +1,7 @@
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { PassThrough, Readable } from "node:stream";
 import { describe, expect, test, vi } from "vite-plus/test";
 
 vi.mock("bun", () => ({ S3Client: vi.fn() }));
@@ -12,7 +13,7 @@ import {
   DEFAULT_CONCURRENCY,
   PITTSBURGH_CAMPUS_ID,
 } from "./client.ts";
-import type { StellicSession } from "./session.ts";
+import { parseStellicCookieInput, promptStellicSession, type StellicSession } from "./session.ts";
 import {
   parseStellicCliArgs,
   publishStellicCourses,
@@ -80,7 +81,6 @@ describe("parseStellicCliArgs", () => {
       outPath: undefined,
       limit: undefined,
       cookieFile: undefined,
-      headed: false,
     });
 
     expect(
@@ -103,7 +103,6 @@ describe("parseStellicCliArgs", () => {
         "5",
         "--cookie-file",
         "/tmp/cookie.txt",
-        "--headed",
       ]),
     ).toEqual({
       semester: 2,
@@ -115,7 +114,6 @@ describe("parseStellicCliArgs", () => {
       outPath: "/tmp/out.json",
       limit: 5,
       cookieFile: "/tmp/cookie.txt",
-      headed: true,
     });
   });
 
@@ -125,6 +123,69 @@ describe("parseStellicCliArgs", () => {
 
   test("rejects unknown arguments", () => {
     expect(() => parseStellicCliArgs(["--bogus"])).toThrow("Unknown Stellic CLI argument");
+  });
+});
+
+describe("parseStellicCookieInput and promptStellicSession", () => {
+  test("normalizes raw, prefixed, and quoted Cookie headers", () => {
+    expect(parseStellicCookieInput("csrftoken=tok123; sessionid=sess456")).toEqual({
+      cookie: "csrftoken=tok123; sessionid=sess456",
+      csrfToken: "tok123",
+    });
+    expect(parseStellicCookieInput('  Cookie: "csrftoken=tok123; sessionid=sess456" \n')).toEqual({
+      cookie: "csrftoken=tok123; sessionid=sess456",
+      csrfToken: "tok123",
+    });
+  });
+
+  test("rejects empty input or missing sessionid / csrftoken", () => {
+    expect(() => parseStellicCookieInput("   ")).toThrow("empty");
+    expect(() => parseStellicCookieInput("csrftoken=tok123")).toThrow("sessionid");
+    expect(() => parseStellicCookieInput("sessionid=sess456")).toThrow("csrftoken");
+  });
+
+  test("reads a Cookie header from piped stdin and verifies against getstudentprofile", async () => {
+    const fetchImpl = vi.fn(
+      async () =>
+        new Response(
+          xssi({
+            default_plan_id: "plan-123",
+            term_joined: { semester: 1, year: 2023 },
+            current_semester: 2,
+            current_year: 2027,
+          }),
+          { status: 200 },
+        ),
+    );
+    const input = Readable.from(["Cookie: csrftoken=tok; sessionid=abc\n"]);
+    const result = await promptStellicSession({ input, fetchImpl });
+    expect(result).toEqual(session);
+  });
+
+  test("prompts interactively when stdin is a TTY", async () => {
+    const fetchImpl = vi.fn(
+      async () =>
+        new Response(
+          xssi({
+            default_plan_id: "plan-123",
+            term_joined: { semester: 1, year: 2023 },
+            current_semester: 2,
+            current_year: 2027,
+          }),
+          { status: 200 },
+        ),
+    );
+    const input = Object.assign(new PassThrough(), { isTTY: true });
+    const output = new PassThrough();
+    let prompted = "";
+    output.on("data", (chunk) => {
+      prompted += String(chunk);
+    });
+    const pending = promptStellicSession({ input, output, fetchImpl });
+    input.end("csrftoken=tok; sessionid=abc\n");
+    const result = await pending;
+    expect(result).toEqual(session);
+    expect(prompted).toContain("Paste Stellic Cookie header:");
   });
 });
 
@@ -214,7 +275,7 @@ describe("publishStellicCourses and runStellicWithSession", () => {
         session,
         { outPath },
         { campusId: 1, concurrency: 2, batchSize: 10, batchPauseMs: 0 },
-        { fetchImpl, sleep: async () => {}, warn: async () => {} },
+        { fetchImpl, sleep: async () => {} },
       );
 
       expect(summary).toEqual({ courseCount: 1, failedCodes: [], emptyCodes: [] });

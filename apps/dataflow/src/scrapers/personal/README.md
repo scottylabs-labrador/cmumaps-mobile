@@ -8,7 +8,7 @@ the reservation calendar, then writes `25live-rooms.json` and
 
 Use [.railway/personal.ts](../../../../../.railway/personal.ts) only with a **separate** Railway project. Confirm the linked project and environment before using `railway config plan --file <absolute-path-to-.railway/personal.ts>`. Never target the existing CMU Maps project with this file. Keep access to the project restricted to trusted operators.
 
-The `@cmumaps/25live` service runs daily at 05:00 UTC (midnight EST, 1 a.m. EDT),
+The `@cmumaps/personal` service runs daily at 05:00 UTC (midnight EST, 1 a.m. EDT),
 one hour before the deserializer and snapshot jobs. It is manual-deploy only, with no
 connected GitHub source, public domain, or TCP proxy. A push does not deploy anything.
 
@@ -58,6 +58,26 @@ This step runs after the 25Live reads and never blocks them: 25Live publishes
 first. If TartanConnect fails, the job posts a separate Slack alert under
 `@cmumaps/tartanconnect` and exits non-zero. The endpoint is listed as
 disallowed in TartanConnect's `robots.txt`; the job makes one request per run.
+
+## Stellic courses (`@cmumaps/stellic`)
+
+[.railway/personal.ts](../../../../../.railway/personal.ts) also declares an
+on-demand `@cmumaps/stellic` service in the same separate Railway project, built
+from [apps/dataflow/src/scrapers/stellic/Dockerfile](../stellic/Dockerfile) and
+[Dockerfile.dockerignore](../stellic/Dockerfile.dockerignore). It has no cron
+schedule and no persistent volume: each run uses an ephemeral `/tmp/chromium`
+profile (`restartPolicyType: "NEVER"`), extracts the Stellic session cookies,
+closes Chromium, scrapes the term's course sections, and publishes
+`stellic-courses.json` to S3.
+
+From the repository root, upload `HEAD` and run it once:
+
+```sh
+bun run --filter @cmumaps/dataflow deploy:stellic
+```
+
+Watch the deployment logs for `Detected Duo` and approve the push when prompted.
+The shared S3 credentials must allow writing `stellic-courses.json`.
 
 ## Local
 

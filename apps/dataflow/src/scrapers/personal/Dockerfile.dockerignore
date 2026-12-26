@@ -20,6 +20,7 @@ apps/dataflow/src/utils/**
 !apps/dataflow/src/scrapers/personal/
 !apps/dataflow/src/scrapers/personal/*.ts
 apps/dataflow/src/scrapers/personal/*.test.ts
+apps/dataflow/src/scrapers/personal/deploy.ts
 !apps/dataflow/src/scrapers/cmu/
 !apps/dataflow/src/scrapers/cmu/*.ts
 apps/dataflow/src/scrapers/cmu/*.test.ts
